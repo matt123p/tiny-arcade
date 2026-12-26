@@ -39,7 +39,7 @@ fn room(screen: Screen) -> Room {
         Screen::Cabinet(Kind::Quarry) => Room::Quarry,
         Screen::Cabinet(Kind::Ferry) => Room::Ember,
         Screen::Solitaire => Room::Desk,
-        Screen::Golf => Room::Garden,
+        Screen::Racing | Screen::Golf => Room::Garden,
         Screen::Reef => Room::Reef,
         Screen::Climb | Screen::Cabinet(Kind::Coil) | Screen::Crossing => Room::Garden,
     }
@@ -426,6 +426,9 @@ pub fn preview(gpu: &Gpu, scene: Scene, game: &str, eye: f32) -> tiny_skia::Pixm
         "quarry" => Screen::Cabinet(Kind::Quarry),
         "ferry" => Screen::Cabinet(Kind::Ferry),
         "prism" | "breakout" | "shield" => Screen::Prism,
+        "solo" | "duo" | "trio" | "race" | "garage" | "grid" | "results" | "pause" => {
+            Screen::Racing
+        }
         "golf" => Screen::Golf,
         "reef" => Screen::Reef,
         "climb" | "ascent" => Screen::Climb,

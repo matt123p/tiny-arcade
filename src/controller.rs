@@ -67,7 +67,7 @@ fn bindings(mode: &str, stick: Vec2, pressed: impl Fn(Button) -> bool) -> Input 
     let (main, secondary) = match mode {
         "launcher" => (Enter, Some(ContextMenu)),
         "about" => (ArrowRight, Some(Tab)),
-        "paused" | "board-paused" | "scores" => (Enter, None),
+        "resume" | "race" | "paused" | "board-paused" | "scores" => (Enter, None),
         "cards" => (Space, Some(Space)),
         "volt" => (Space, Some(KeyZ)),
         "golf" => (Space, Some(KeyX)),
@@ -145,6 +145,9 @@ fn hand_bindings(mode: &str, h: crate::vr::Hands, stick_mode: &mut bool, old: &I
             mode,
             "launcher"
                 | "tables"
+                | "garage"
+                | "race"
+                | "resume"
                 | "about"
                 | "paused"
                 | "board-paused"
@@ -242,6 +245,56 @@ impl Controller {
         }
     }
 
+    fn rally_devices(&self) -> crate::racing::Devices {
+        use Button::*;
+        let mut result = crate::racing::Devices::default();
+        let Some(devices) = &self.devices else {
+            return result;
+        };
+        for (slot, (id, pad)) in result.pads.iter_mut().zip(devices.gamepads()) {
+            let mut buttons = 0;
+            for (i, b) in [
+                South,
+                East,
+                West,
+                North,
+                LeftTrigger,
+                RightTrigger,
+                LeftTrigger2,
+                RightTrigger2,
+                Button::Select,
+                Start,
+                LeftThumb,
+                RightThumb,
+                DPadUp,
+                DPadDown,
+                DPadLeft,
+                DPadRight,
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                if pad.is_pressed(b) {
+                    buttons |= 1 << i;
+                }
+            }
+            if buttons == 0
+                && pad.button_code(South).is_none()
+                && pad.state().buttons().any(|(_, b)| b.is_pressed())
+            {
+                buttons = 1;
+            }
+            let x = pad.value(Axis::LeftStickX);
+            let y = pad.value(Axis::LeftStickY);
+            *slot = Some(crate::racing::Pad {
+                id: id.into(),
+                stick: vec2(x, -y),
+                buttons,
+            });
+        }
+        result
+    }
+
     fn read(&mut self, mode: &'static str, focus: bool, hands: Input, hands_active: bool) -> Input {
         if !focus || (mode != self.mode && !self.mode.is_empty()) {
             self.wait_for_release = true;
@@ -257,6 +310,11 @@ impl Controller {
         };
         while devices.next_event().is_some() {}
         devices.inc();
+        if matches!(mode, "garage" | "driving" | "resume") {
+            self.connected = devices.gamepads().next().is_some();
+            self.wait_for_release = !focus;
+            return if focus { hands } else { Input::default() };
+        }
         self.connected = false;
         for (_, pad) in devices.gamepads() {
             self.connected = true;
@@ -337,6 +395,13 @@ impl Arcade {
         let (hands, active) = (Input::default(), false);
         let same_mode = self.controller.mode == mode;
         let next = self.controller.read(mode, self.focus, hands, active);
+        if matches!(mode, "garage" | "driving" | "resume")
+            && self.focus
+            && self.transition.is_none()
+            && self.rally.devices(self.controller.rally_devices())
+        {
+            self.switch(crate::Screen::Launcher);
+        }
         if matches!(mode, "launcher" | "demo") && !next.keys.is_empty() && self.wake_launcher() {
             self.controller.wait_for_release = true;
             return;

@@ -25,6 +25,7 @@ mod pause;
 mod pinball;
 mod prism;
 mod prompts;
+mod racing;
 mod reef;
 mod render;
 mod shooter;
@@ -66,6 +67,7 @@ enum Screen {
     Crossing,
     Pinball,
     Prism,
+    Racing,
     Golf,
     Reef,
     Cabinet(cabinets::Kind),
@@ -89,6 +91,7 @@ struct Arcade {
     patrol: shooter::Patrol,
     climb: climb::Climb,
     crossing: crossing::Crossing,
+    rally: racing::Rally,
     golf: golf::Golf,
     reef: reef::Reef,
     pinball: pinball::Pinball,
@@ -165,6 +168,7 @@ impl Arcade {
             patrol: shooter::Patrol::load(),
             climb: climb::Climb::load(),
             crossing: crossing::Crossing::load(),
+            rally: racing::Rally::load(),
             golf: golf::Golf::new(),
             reef: reef::Reef::load(),
             pinball: pinball::Pinball::load(),
@@ -284,6 +288,7 @@ impl Arcade {
             Screen::Climb => self.climb.paused(),
             Screen::Crossing => self.crossing.paused(),
             Screen::Shooter => self.patrol.paused(),
+            Screen::Racing => self.rally.paused(),
             Screen::Golf => self.golf.paused(),
             Screen::Reef => self.reef.paused(),
             Screen::Pinball => self.pinball.paused,
@@ -319,6 +324,7 @@ impl Arcade {
                 Screen::Shooter => self.patrol.music(),
                 Screen::Climb => Theme::Acorn,
                 Screen::Crossing => Theme::Puddle,
+                Screen::Racing => self.rally.music(),
                 Screen::Golf | Screen::Reef => Theme::Bossa,
                 Screen::Pinball => self.pinball.music(),
                 Screen::Prism => self.prism.music(),
@@ -340,6 +346,12 @@ impl Arcade {
     }
     fn switch(&mut self, screen: Screen) {
         if self.transition.is_none() && self.screen != screen {
+            if self.screen == Screen::Racing
+                && let Some(audio) = &self.audio
+            {
+                audio.engine(0.);
+                audio.crowd(0.);
+            }
             let mut transition = Transition::new(screen);
             transition.outgoing = self.audio.as_ref().map(|a| a.music.selection());
             self.transition = Some(transition);
@@ -368,6 +380,11 @@ impl Arcade {
                 cards.dirty = true;
                 cards.pointer(self.mouse);
                 "Tiny Arcade Solitaire"
+            }
+            Screen::Racing => {
+                self.rally.show();
+                self.rally.pointer(self.mouse);
+                "Pocket Rally"
             }
             Screen::Golf => {
                 self.golf.show(self.mouse);
@@ -402,7 +419,7 @@ impl Arcade {
         self.sync_music();
         self.window.request_redraw();
     }
-    const GAMES: [Screen; 12] = [
+    const GAMES: [Screen; 13] = [
         Screen::Solitaire,
         Screen::Shooter,
         Screen::Climb,
@@ -415,6 +432,7 @@ impl Arcade {
         Screen::Reef,
         Screen::Golf,
         Screen::Pinball,
+        Screen::Racing,
     ];
     // Consume the waking input so a tap on the demo cannot launch a game.
     fn wake_launcher(&mut self) -> bool {
@@ -455,6 +473,7 @@ impl Arcade {
             Screen::Shooter => self.patrol.pointer(p),
             Screen::Climb => self.climb.pointer(p),
             Screen::Crossing => self.crossing.pointer(p),
+            Screen::Racing => self.rally.pointer(p),
             Screen::Golf => self.golf.pointer(p),
             Screen::Reef => self.reef.pointer(p),
             Screen::Pinball => self.pinball.mouse = p,
@@ -555,6 +574,14 @@ impl Arcade {
             }
             Screen::Cabinet(k) if !right && down && self.cabinets[k as usize].click() => {
                 self.switch(Screen::Launcher)
+            }
+            Screen::Racing if !right => {
+                self.rally.pointer(self.mouse);
+                if self.rally.mouse(down) {
+                    self.switch(Screen::Launcher);
+                } else {
+                    self.rally.pointer(self.mouse);
+                }
             }
             Screen::Golf if !right && self.golf.click(down) => self.switch(Screen::Launcher),
             Screen::Reef if down && self.reef.click(right) => self.switch(Screen::Launcher),
@@ -666,6 +693,16 @@ impl Arcade {
             Screen::Cabinet(k) if self.cabinets[k as usize].key(code, &logical, down) => {
                 self.switch(Screen::Launcher)
             }
+            #[cfg(target_arch = "wasm32")]
+            Screen::Racing
+                if !self.rally.paused()
+                    && self.rally.touch_driver()
+                    && matches!(logical, Key::Unidentified(_))
+                    && matches!(code, ArrowUp | ArrowDown | ArrowLeft | ArrowRight | Space) =>
+            {
+                self.rally.touch_key(code, down)
+            }
+            Screen::Racing if self.rally.key(code, down) => self.switch(Screen::Launcher),
             Screen::Golf if self.golf.key(code, down) => self.switch(Screen::Launcher),
             Screen::Reef if self.reef.scores_visible() => {
                 if down {
@@ -722,8 +759,12 @@ impl Arcade {
             Screen::Prism if self.prism.board.visible() => "scores",
             Screen::Cabinet(k) if self.cabinets[k as usize].scores_visible() => "scores",
             Screen::Solitaire | Screen::Reef if self.paused() => "board-paused",
+            Screen::Racing if self.paused() => "resume",
             _ if self.paused() => "paused",
             Screen::Solitaire => "cards",
+            Screen::Racing if self.rally.garage() => "garage",
+            Screen::Racing if self.rally.driving() => "driving",
+            Screen::Racing => "race",
             Screen::Golf => self.golf.layout(),
             Screen::Reef => "reef",
             Screen::Shooter => "shooter",
@@ -741,6 +782,22 @@ impl Arcade {
     #[cfg(target_arch = "wasm32")]
     fn sync_controls(&mut self) {
         let mode = self.layout();
+        if self.screen == Screen::Racing {
+            let canvas = web_sys::window()
+                .unwrap()
+                .document()
+                .unwrap()
+                .get_element_by_id("arcade")
+                .unwrap();
+            let value = if self.rally.touch_driver() {
+                "on"
+            } else {
+                "off"
+            };
+            if canvas.get_attribute("data-rally-touch").as_deref() != Some(value) {
+                canvas.set_attribute("data-rally-touch", value).unwrap();
+            }
+        }
         if mode != self.control_mode {
             self.control_mode = mode;
             let doc = web_sys::window().unwrap().document().unwrap();
@@ -860,6 +917,7 @@ impl Arcade {
                 let c = &mut self.cabinets[k as usize];
                 (c.render(&self.gpu, w, h), c.interactive())
             }
+            Screen::Racing => (self.rally.render(&self.gpu, w, h), self.rally.interactive()),
             Screen::Golf => (
                 self.golf.render(&self.gpu, w, h, self.in_vr()),
                 self.golf.interactive(),
@@ -934,6 +992,10 @@ impl Arcade {
             self.window.request_redraw();
             return 12;
         }
+        #[cfg(target_arch = "wasm32")]
+        if self.screen == Screen::Racing && self.focus && self.rally.web_devices() {
+            self.switch(Screen::Launcher);
+        }
         if self.title_timer > 0. {
             self.title_timer -= dt;
             if self.title_timer <= 0. {
@@ -976,6 +1038,7 @@ impl Arcade {
                 )
             }
             Screen::Cabinet(k) => (self.cabinets[k as usize].tick(dt, self.audio.as_ref()), 12),
+            Screen::Racing => (self.rally.tick(dt, self.audio.as_ref()), 12),
             Screen::Golf => (self.golf.tick(dt, self.audio.as_ref()), 12),
             Screen::Reef => (self.reef.tick(dt, self.audio.as_ref()), 32),
             Screen::Pinball => (self.pinball.tick(dt, self.audio.as_ref()), 8),
@@ -1135,6 +1198,13 @@ impl ApplicationHandler<Ready> for App {
                 t.last = Instant::now();
                 if !focus && let Screen::Cabinet(k) = t.screen {
                     t.cabinets[k as usize].pause();
+                }
+                if !focus && t.screen == Screen::Racing {
+                    t.rally.focus_lost();
+                    if let Some(audio) = &t.audio {
+                        audio.crowd(0.);
+                        audio.engine(0.);
+                    }
                 }
                 if !focus && t.screen == Screen::Golf {
                     t.golf.pause()
@@ -1314,6 +1384,18 @@ fn preview(file: &str, args: &[String]) {
             gpu.overlay(&reader.draw(&gpu.fonts, gpu.prompts));
             render::Scene::about(1200, 800)
         }
+        Some(
+            mode @ ("solo" | "duo" | "trio" | "race" | "garage" | "pause" | "results" | "grid"),
+        ) => {
+            let course = args
+                .get(1)
+                .and_then(|s| s.parse::<usize>().ok())
+                .unwrap_or(1)
+                .clamp(1, racing::TRACKS.len())
+                - 1;
+            let seconds = args.get(2).and_then(|time| time.parse().ok());
+            racing::Rally::preview(mode, course, seconds).render(&gpu, 1200, 800)
+        }
         Some("golf") => {
             #[cfg(any(target_os = "windows", target_os = "linux"))]
             let vr = eye.is_some();
@@ -1433,6 +1515,7 @@ fn main() {
     for arg in args {
         match arg.as_str() {
             "--smoke-test" => app.smoke = Some(Instant::now()),
+            "--racing" | "--rally" => app.screen = Screen::Racing,
             "--golf" => app.screen = Screen::Golf,
             "--reef" => app.screen = Screen::Reef,
             "--quarry" => app.screen = Screen::Cabinet(cabinets::Kind::Quarry),

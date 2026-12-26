@@ -6,6 +6,10 @@ const layouts = {
   about: [['Next', 'ArrowRight'], ['Section', 'Tab'], ['Privacy', 'KeyP']],
   scores: [['OK', 'Enter']],
   cards: [['Select', 'Click'], ['Draw', 'Space'], ['Undo', 'KeyZ']],
+  garage: [['Ready', 'Space']],
+  race: [['Start', 'Space']],
+  driving: [['Jump', 'Space'], ['Brake', 'ArrowDown']],
+  resume: [['Select', 'Enter']],
   paused: [['Select', 'Enter']],
   'board-paused': [['Select', 'Enter']],
   shooter: [['Fire', 'Space']],
@@ -24,7 +28,7 @@ const layouts = {
 const preference = 'tinyarcade:joystick';
 const clamp = (x, min, max) => Math.max(min, Math.min(max, x));
 
-export function installControls(canvas, setInputDevices) {
+export function installControls(canvas, setInputDevices, rallyDevices) {
   const controls = document.querySelector('#controls');
   const settings = document.querySelector('#settings');
   const dialog = document.querySelector('#controller-settings');
@@ -42,6 +46,8 @@ export function installControls(canvas, setInputDevices) {
     /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const mobileTouch = mobile && navigator.maxTouchPoints > 0;
+  let keyboard = !mobile;
+  window.addEventListener('keydown', e => { if (e.isTrusted) keyboard = true; });
   toggle.parentElement.hidden = !mobile;
   toggle.checked = mobile;
   try {
@@ -64,6 +70,7 @@ export function installControls(canvas, setInputDevices) {
       'Tiny Arcade. Choose with the arrow keys and press Enter to play.');
     controls.hidden = !mobile && !connected;
     pad.hidden = !mobile || !toggle.checked ||
+      (['garage','driving','resume','race'].includes(mode) && canvas.dataset.rallyTouch === 'off') ||
       ['demo', 'launcher', 'about', 'cards', 'reef', 'board-paused', 'paused', 'scores'].includes(mode);
     controls.classList.toggle('compact', pad.hidden);
     document.body.classList.toggle('pad-on', !pad.hidden);
@@ -90,7 +97,8 @@ export function installControls(canvas, setInputDevices) {
       }));
       return;
     }
-    const key = code === 'ContextMenu' ? 'Unidentified' :
+    const touchDrive = ['garage','driving'].includes(mode) && (code.startsWith('Arrow') || code === 'Space');
+    const key = code === 'ContextMenu' || touchDrive ? 'Unidentified' :
       code === 'Space' ? ' ' : code.startsWith('Key') ? code.slice(3).toLowerCase() : code;
     canvas.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup',
       {code, key, bubbles: true, cancelable: true}));
@@ -128,9 +136,9 @@ export function installControls(canvas, setInputDevices) {
     display();
     const actions = layouts[mode];
     codes = actions.map(action => action[1]);
-    if (!['demo', 'launcher', 'board-paused'].includes(mode)) codes[3] = 'Escape';
+    if (!['demo', 'launcher', 'resume', 'board-paused'].includes(mode)) codes[3] = 'Escape';
     const start = ['paused','board-paused'].includes(mode) ? 'KeyP' :
-      mode === 'launcher' ? 'Enter' : 'Escape';
+      ['launcher','resume','race'].includes(mode) ? 'Enter' : 'Escape';
     // Standard gamepad order: A/B/X/Y, shoulders, triggers, Select, Start.
     const hasScores = ['shooter', 'climb', 'crossing', 'prism', 'pinball', 'tables', 'volt', 'flight', 'coil', 'cards'].includes(mode);
     const select = hasScores ? 'KeyL' : undefined;
@@ -141,14 +149,18 @@ export function installControls(canvas, setInputDevices) {
       // Puddle Dash uses the on-canvas Start button and only needs movement during play.
       button.hidden = !codes[i] || (mode === 'crossing' && i === 0);
       button.textContent = i < 3 ? actions[i]?.[0] :
-        mode === 'paused' ? 'Arcade' : ['about','scores'].includes(mode) ? 'Back' : 'Pause';
+        mode === 'paused' ? 'Arcade' : ['about','scores','race','garage'].includes(mode) ? 'Back' : 'Pause';
     });
     buttons[0].classList.toggle('solo', actions.length === 1);
-    document.querySelector('#bindings').textContent = actions.map(([name], i) =>
+    document.querySelector('#bindings').textContent = mode === 'driving' ?
+      (canvas.dataset.rallyTouch === 'on' ? 'Point to drive · Release to coast · Jump over hazards · Hold Brake to reverse' :
+        'Stick / D-pad · Steer    A / RT · Gas    B / LT · Brake    X / Y · Jump    Start · Pause') :
+      mode === 'garage' ?
+      '← / → · Car     ↑ / ↓ · Players\nA · Ready     B · Back     Y · Devices\nShoulders · Course' : actions.map(([name], i) =>
       ['A', 'X', 'Y'][i] + ' · ' + name).join('    ') + '\nB · Back    Start · Pause / resume';
   }
   layout();
-  new MutationObserver(layout).observe(canvas, {attributes:true, attributeFilter:['data-controls']});
+  new MutationObserver(layout).observe(canvas, {attributes:true, attributeFilter:['data-controls','data-rally-touch']});
 
   function openSettings() {
     reset();
@@ -215,7 +227,7 @@ export function installControls(canvas, setInputDevices) {
     knob.style.transform = 'translate(' + stickX * radius + 'px,' + stickY * radius + 'px)';
     // Start at 10% of travel, then allow a little jitter before stopping.
     const deadZone = sources.has('stick') ? .06 : stickThreshold;
-    setInput('stick', directions(stickX, stickY, deadZone));
+    if (mode !== 'driving') setInput('stick', directions(stickX, stickY, deadZone));
   }
   stick.addEventListener('pointerdown', e => {
     if (stickId !== undefined) return;
@@ -266,6 +278,22 @@ export function installControls(canvas, setInputDevices) {
       display();
     }
     const active = !document.hidden && !dialog.open && document.hasFocus();
+    if (['garage','driving','resume'].includes(mode)) {
+      // Send independent samples with their browser slots, including gaps.
+      const axes = new Float32Array(pads.length * 2);
+      // Only the on-screen stick supplies a target heading.
+      const drive = active && mode === 'driving' && !pad.hidden;
+      rallyDevices(mobile, keyboard, drive ? stickX : 0, drive ? stickY : 0, Uint32Array.from(pads, (g, index) => {
+        if (!g?.connected) return 0xffffffff;
+        if (!active) return 0;
+        let mask = 0;
+        for (let i=0; i<16; i++) if (g.buttons[i]?.pressed) mask |= 1 << i;
+        axes[index * 2] = g.axes[0] || 0;
+        axes[index * 2 + 1] = g.axes[1] || 0;
+        return mask;
+      }), axes);
+      return;
+    }
     if (!active) return;
     let x = 0, y = 0;
     if (device) {

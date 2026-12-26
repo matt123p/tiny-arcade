@@ -29,6 +29,20 @@ the original recordings, including alternate arrangements. Times are rounded for
 
 Selections are saved separately in `volt-music.txt`, `quarry-music.txt`, `ferry-music.txt` and `coil-music.txt`. The web version uses the corresponding browser storage keys.
 
+## Pocket Rally
+
+[Racing Game Menu](https://opengameart.org/content/racing-game-menu) loops in the garage (116.36 s).
+MintoDog’s [Racing Game Finish & Jingle](https://opengameart.org/content/racing-game-finish-jingle)
+marks the grid, final lap and result. [Pure Raceway](https://opengameart.org/content/pure-raceway)
+matches the music in the pack’s race preview.
+
+- Start Grid plays over the countdown. At green, crossfade to the 96 s, 160 BPM race loop.
+- When the first human driver reaches lap three, play Final Lap once, then repeat the
+  faster Climax arrangement (87.77 s, 175 BPM).
+- Once all humans finish, use the best human finishing position. First gets Best, second
+  or third gets Good and fourth through sixth get Bad. Each jingle leads into its matching results loop
+  (41.82 s, 40.62 s or 43.20 s respectively).
+
 ## Nova Patrol
 
 [Oblidivm’s Space Shooter Music](https://opengameart.org/content/space-shooter-music)
@@ -47,7 +61,7 @@ A new personal best earns Victory Tune. Otherwise Defeated plays once at game ov
 
 ## Playback and assets
 
-The executable embeds 30 stereo Ogg Vorbis files at 44.1 kHz from [assets/music](../assets/music).
+The executable embeds 39 stereo Ogg Vorbis files at 44.1 kHz from [assets/music](../assets/music).
 The mixer decodes packets as needed and repeats each loop at its file boundary.
 It uses short fades at Prism Break’s tempo changes, fades between other cues over 380 ms, remembers playheads across game switches and reduces
 volume while paused. **0** mutes or restores music, **− / +** adjust volume and **M**

@@ -16,7 +16,8 @@ struct Varying {
 // XY and Z encode eye displacement in board coordinates, W the viewing distance.
 @group(0) @binding(7) var<uniform> relief: vec4f;
 @vertex fn vs(@location(0) pos:vec3f, @location(1) uv:vec2f,
-              @location(2) tint:vec4f, @location(3) kind:i32) -> Varying {
+              @location(2) tint:vec4f, @location(3) kind:i32,
+              @location(4) camera:vec3f) -> Varying {
     var xy=pos.xy;
     if kind == -35 && relief.w>0. {
         // Only local surface height contributes to stereo. The footprint
@@ -24,7 +25,7 @@ struct Varying {
         let h=min(uv.x,select(16.,48.,relief.z==1.))*.001;
         xy+=(relief.xy+pos.xy*relief.z)*h/max(.1,relief.w-h);
     }
-    return Varying(vec4f(xy,pos.z,1.),uv,tint,kind);
+    return Varying(vec4f(xy * camera.z + camera.xy,pos.z,1.),uv,tint,kind);
 }
 
 // Coordinates in this section use the illustrations' 100 by 140 grid.

@@ -49,6 +49,11 @@ soundtrack! {
     Launcher => "vintage_intro", Some(clip!("vintage")), "Vintage Menu", "iamoneabe";
     Solitaire => "snowland", Some(clip!("snowland")), "Snowland Town", "Matthew Pablo";
     Garage => "garage", Some(clip!("garage")), "Racing Game Menu", "MintoDog";
+    Grid => "grid", None, "Start Grid", "MintoDog";
+    FinalLap => "final", Some(clip!("pure_fast")), "Final Lap", "MintoDog";
+    Best => "best", Some(clip!("best_loop")), "Race Finish Best", "MintoDog";
+    Good => "good", Some(clip!("good_loop")), "Race Finish Good", "MintoDog";
+    Bad => "bad", Some(clip!("bad_loop")), "Race Finish Bad", "MintoDog";
     Raceway => "pure", Some(clip!("pure")), "Pure Raceway", "MintoDog";
     Nova => "sky", Some(clip!("pilots")), "SkyFire / Brave Pilots", "Oblidivm";
     Heroes => "heroes", Some(clip!("heroes")), "Space Heroes", "Oblidivm";
@@ -680,7 +685,7 @@ mod tests {
                 count += 1;
             }
         }
-        assert_eq!(count, 30);
+        assert_eq!(count, 39);
     }
 
     #[test]
@@ -704,5 +709,19 @@ mod tests {
             sum
         };
         assert!(energy(repeat) > 4. * energy(intro));
+    }
+    #[test]
+    fn jingle_leads_to_loop_or_silence() {
+        let mut player = Player::start(Theme::Best);
+        for _ in 0..RATE * 6 {
+            player.frame();
+        }
+        assert!(player.decoder.is_some());
+        let mut grid = Player::start(Theme::Grid);
+        for _ in 0..RATE * 4 {
+            grid.frame();
+        }
+        assert!(grid.decoder.is_none());
+        assert_eq!(grid.frame(), [0.; 2]);
     }
 }

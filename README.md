@@ -1,8 +1,8 @@
 # Tiny Arcade
 
-**12 games · Windows, Linux & macOS · Web browsers · Seated VR on Windows & Linux**
+**13 games · Windows, Linux & macOS · Web browsers · Seated VR on Windows & Linux**
 
-Flip through ten tables in [Pinball](#pinball), blast through asteroid belts in [Comet Quarry](#comet-quarry), dodge trains in [Puddle Dash](#puddle-dash) or settle in for a hand of [Solitaire](#tiny-arcade-solitaire). Tiny Arcade brings [90 mini-golf holes](#mini-golf), nine arcade games, a reef full of mines and a deck of animated cards together in one free, open-source collection.
+Race up to three friends in [Pocket Rally](#pocket-rally), flip through ten tables in [Pinball](#pinball), blast through asteroid belts in [Comet Quarry](#comet-quarry), dodge trains in [Puddle Dash](#puddle-dash) or settle in for a hand of [Solitaire](#tiny-arcade-solitaire). Tiny Arcade brings [90 mini-golf holes](#mini-golf), ten arcade games, a reef full of mines and a deck of animated cards together in one free, open-source collection.
 
 **[Play now in your browser](https://matt123p.github.io/tiny-arcade/)** · [Build the desktop app](#build-and-run) · [Set up VR](#seated-vr-on-windows-and-linux)
 
@@ -290,6 +290,12 @@ Press **Space** to start. Steer the centipede with the **arrow keys**, **WASD** 
 Eat eight fruits to clear the garden. Each fruit earns 100 points and grows the centipede by one segment. A golden pear appears for five seconds after the third and sixth fruits. Catch it for 400 bonus points and an extra segment. Avoid the fence, rocks and your own tail. Five garden layouts cycle as you speed up.
 
 All three games start with three lives and pay 500 points per remaining life for clearing a stage. **P** pauses or resumes, **R** restarts while paused, **L** opens the scores, and **Esc** pauses during play. Press it again to return to the launcher.
+
+## Pocket Rally
+
+Choose a car with **Left / Right** and a course with **[ / ]**. Press **R** to change the rivals and **Enter** to get ready. Six toys race three laps. Hold **Up** for extra speed, **Down** to brake or reverse and tap **Space** to jump. Press **Esc** for the pause menu.
+
+![Pocket Rally garage](docs/Garage.png)
 
 ## Pinball
 

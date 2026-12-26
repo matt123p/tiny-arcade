@@ -77,11 +77,16 @@ https://opengameart.org/content/pleasant-creek
 Flowerbed Fields — Zane Little Music · CC0 1.0
 https://opengameart.org/content/flowerbed-fields-loop
 
-## Additional music choices
-Racing Game Menu and Pure Raceway — MintoDog · CC0 1.0
+## Pocket Rally
+Racing Game Menu and Pure Raceway (regular and Climax) — MintoDog · CC0 1.0
 https://opengameart.org/content/racing-game-menu
 https://opengameart.org/content/pure-raceway
 
+Racing Game Finish & Jingle — MintoDog · CC0 1.0
+Start Grid, Final Lap and Race Finish Best, Good and Bad (jingles and loops).
+https://opengameart.org/content/racing-game-finish-jingle
+
+## Additional music choices
 Hot Roadway (regular and Climax) — MintoDog · CC0 1.0
 https://opengameart.org/content/hot-roadway
 
