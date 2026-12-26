@@ -13,6 +13,53 @@ pub enum Location {
     Space,
 }
 
+#[derive(Clone, Copy)]
+pub enum Road {
+    Smooth,
+    Loose,
+    Sticky,
+    Damp,
+}
+
+impl Road {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Smooth => "Smooth",
+            Self::Loose => "Loose",
+            Self::Sticky => "Sticky",
+            Self::Damp => "Damp",
+        }
+    }
+}
+
+impl Location {
+    pub fn road(self) -> Road {
+        match self {
+            Self::Desktop | Self::Snooker | Self::Vinyl => Road::Smooth,
+            Self::Beach | Self::Blackboard | Self::Space => Road::Loose,
+            Self::Bedroom | Self::Candy => Road::Sticky,
+            Self::Dining | Self::Backseat => Road::Damp,
+        }
+    }
+
+    // Scale the painted tabletop and its landmarks together. Cars, road width
+    // and jump distance stay fixed, so short circuits have tighter bends.
+    pub fn scale(self) -> f32 {
+        match self {
+            Self::Desktop => 2.65,
+            Self::Dining => 3.10,
+            Self::Bedroom => 3.30,
+            Self::Snooker => 2.90,
+            Self::Vinyl => 3.50,
+            Self::Backseat => 3.45,
+            Self::Beach => 3.25,
+            Self::Blackboard => 3.65,
+            Self::Candy => 3.05,
+            Self::Space => 4.0,
+        }
+    }
+}
+
 pub struct Course {
     pub name: &'static str,
     pub palette: [u32; 2],

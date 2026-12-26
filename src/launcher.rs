@@ -719,7 +719,7 @@ pub fn scene(w: u32, h: u32, t: f32, selected: usize) -> Scene {
                 s,
                 0,
                 0,
-                vec2(x, 405.),
+                vec2(x, 437.),
                 0.54 + 0.09 * (1.4 * t).sin(),
                 2.65,
                 t,

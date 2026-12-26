@@ -1394,7 +1394,10 @@ fn preview(file: &str, args: &[String]) {
                 .clamp(1, racing::TRACKS.len())
                 - 1;
             let seconds = args.get(2).and_then(|time| time.parse().ok());
-            racing::Rally::preview(mode, course, seconds).render(&gpu, 1200, 800)
+            let [w, h] = [1200, 800];
+            #[cfg(any(target_os = "windows", target_os = "linux"))]
+            let [w, h] = if eye.is_some() { vr::BOARD } else { [w, h] };
+            racing::Rally::preview(mode, course, seconds).render(&gpu, w, h)
         }
         Some("golf") => {
             #[cfg(any(target_os = "windows", target_os = "linux"))]

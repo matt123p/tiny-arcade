@@ -60,6 +60,7 @@ cargo run --release --locked -- --vr
 Sit facing forward. Press **F8** to recenter at any time. Keep the desktop mirror in focus. You can use motion controllers, a mouse, a keyboard or a gamepad. If OpenXR setup fails, the console explains why and the game opens in desktop mode.
 
 - **Mini-Golf** puts you on a full nine-hole course. Follow the paths between numbered tees, scout a bank shot or teleport back to the ball. The desktop mirror shows the current hole from above.
+- **Pocket Rally** puts the race on a wide screen in the garden. Use a keyboard or gamepad to steer.
 - **Nova Patrol, Volt Vixen, Prism Break, Comet Quarry and Ember Ferry** float in themed environments. The music pans as you turn your head, and its volume drives the glow around the playfield.
 - **Pinball** puts an inclined cabinet in front of you with metal rails, a spring plunger and solid flippers. Each table has its own [illustrated backglass](docs/Pinball.md#vr-backbox). Look between the speakers for the amber score, ball count and active bonus. Select a table with the right trigger. Hold A to pull the plunger and release it to launch. Use each trigger for its own flipper.
 - **Solitaire and Reef Sweep** sit on a tilted board on a wooden desk overlooking a lake. Watch clouds drift and birds fly past the windows as the water ripples below. A brief shower passes through about every 20 minutes.
@@ -68,7 +69,7 @@ Sit facing forward. Press **F8** to recenter at any time. Keep the desktop mirro
 
 In Orchard Coil, the caterpillar’s rounded segments and the bevelled stones rise from the same grid, so you can judge collisions even when you lean to the side. Menus open in front of the playfield. Point at the floating controls and squeeze the right trigger to select one. Look for the four gold squares to return to the launcher. Prism Break keeps them on its separate right panel. The desktop mirror keeps the original mouse layout.
 
-Add a game flag such as `--vr --reef` to start directly. To inspect a single view without a headset, use `cargo run --locked -- --preview room.png --vr patrol`. Replace `patrol` with `volt`, `prism`, `pinball 4 2.6`, `quarry`, `ferry`, `solitaire`, `reef`, `climb` or `coil`.
+Add a game flag such as `--vr --reef` to start directly. To inspect a single view without a headset, use `cargo run --locked -- --preview room.png --vr patrol`. Replace `patrol` with `solo 1 2.6`, `volt`, `prism`, `pinball 4 2.6`, `quarry`, `ferry`, `solitaire`, `reef`, `climb` or `coil`.
 
 To preview a specific Acorn Ascent level, run `cargo run --locked -- --preview falls.png --vr ascent 3`. Use `--vr-left` or `--vr-right` in place of `--vr` in preview commands to inspect the two eye views.
 
@@ -293,9 +294,13 @@ All three games start with three lives and pay 500 points per remaining life for
 
 ## Pocket Rally
 
-Choose a car with **Left / Right** and a course with **[ / ]**. Press **R** to change the rivals and **Enter** to get ready. Six toys race three laps. Hold **Up** for extra speed, **Down** to brake or reverse and tap **Space** to jump. Press **Esc** for the pause menu.
+Race six toys over three laps on ten tabletop circuits. Start with the Roadster on Desktop Dash, then try the Buggy on sand or the Tank on sticky roads. Two drivers can share a keyboard. Add controllers for up to four players in split screen.
 
-![Pocket Rally garage](docs/Garage.png)
+Choose a car with **Left / Right** and a course with **[ / ]**. Press **R** to change the rivals and **Enter** to get ready. Your car accelerates automatically. Steer with **Left / Right**, hold **Up** for extra speed, use **Down** to brake or reverse and tap **Space** to jump. Press **Esc** to pause.
+
+| Choose a car | Race on Desktop Dash |
+| --- | --- |
+| [![Pocket Rally garage](docs/Garage.png)](docs/Garage.png) | [![Six cars on Desktop Dash](docs/Racing.png)](docs/Racing.png) |
 
 ## Pinball
 
@@ -536,6 +541,8 @@ cargo run --release --locked -- --volt
 cargo run --release --locked -- --golf
 cargo run --release --locked -- --vr --golf
 cargo run --release --locked -- --reef
+cargo run --release --locked -- --rally
+cargo run --release --locked -- --preview target/rally.png solo 1 2.6
 cargo run --release --locked -- --preview target/golf.png golf 1 1 0.4
 cargo run --release --locked -- --preview target/course.png --vr golf 4 1
 cargo run --release --locked -- --preview target/reef.png reef 1
@@ -563,6 +570,7 @@ The [Tiny Arcade skill](skills/tinyarcade/SKILL.md) covers controls, menus, anim
 - `src/neon.rs` and `src/neon.wgsl` animate the backgrounds for Nova Patrol and Prism Break.
 - `src/golf/` contains course layouts, shot simulation and the geometry shared by desktop and VR. `src/vr/golf.rs` renders the course for each eye.
 - `src/reef/` contains Reef Sweep board generation, clue logic, controls and underwater artwork.
+- `src/racing/` contains Pocket Rally courses, handling, rivals, split-screen views and garage controls.
 - `src/prism/` contains Prism Break physics, court layouts, paddle controls and graphics.
 - `src/music/` contains the soundtrack cues, streaming Vorbis decoder and playback controls.
 - `src/crossing/` contains Puddle Dash movement, traffic, river currents and animated models. It shares the stage controls and score display in `src/stage_ui.rs` with Acorn Ascent.

@@ -90,6 +90,10 @@ impl Layout {
             }
             return l;
         }
+        // Keep the garage, split screens and timing strip on one surface.
+        if screen == Screen::Racing {
+            return l;
+        }
         if screen == Screen::Launcher {
             if layers.about {
                 l.body = [117., 55., 966., 690.];

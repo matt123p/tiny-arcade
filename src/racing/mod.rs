@@ -224,7 +224,13 @@ impl Rally {
                 "trio" => 3,
                 _ => 4,
             };
-            r.seats = [Device::Wasd, Device::Arrows, Device::Pad(0), Device::Pad(1)];
+            r.devices.pads = std::array::from_fn(|id| {
+                (id + 2 < r.players).then_some(Pad {
+                    id,
+                    ..Pad::default()
+                })
+            });
+            r.assign(false);
             r.race.players = r.players;
             if mode == "results" {
                 r.time = seconds.unwrap_or(6.).clamp(0., 10.);
@@ -516,9 +522,9 @@ impl Rally {
                     &mut s,
                     model,
                     i,
-                    glam::vec2(ui::car_x(i), 360.),
+                    glam::vec2(ui::car_x(i), 368.),
                     0.56 + 0.23 * (self.time * 1.4 + i as f32).sin(),
-                    2.3,
+                    2.02,
                     self.time,
                 );
             }
@@ -534,7 +540,7 @@ impl Rally {
                 TRACKS[self.course].location,
                 self.race.time + elapsed,
             );
-            s.scale_table(SCALE, desk::BOARD_HEIGHT / 800.);
+            s.scale_table(self.race.track.location.scale(), desk::BOARD_HEIGHT / 800.);
             desk::markings(&mut s, &self.race.track);
             models::trackside(&mut s, &self.race);
             for (i, d) in self.race.drivers.iter().enumerate() {
@@ -577,6 +583,9 @@ impl Rally {
                 finish::scene(&mut s, self);
             } else {
                 s.controls(true);
+                if self.driving() {
+                    ui::instruments(&mut s, self);
+                }
             }
         }
         s
@@ -854,6 +863,53 @@ mod tests {
     }
 
     #[test]
+    fn pointer_setup_can_start_and_unlock_each_seat() {
+        let mut rally = Rally::new();
+        click(&mut rally, 940., 602.);
+        assert!(rally.driving());
+        rally.focus_lost();
+        rally.key(KeyG, true);
+        click(&mut rally, 567., 169.);
+        let x = ui::car_x(0);
+        click(&mut rally, x, 491.);
+        assert!(rally.ready[0]);
+        click(&mut rally, x + 65., 425.);
+        assert_eq!(rally.models[0], 0);
+        click(&mut rally, x, 491.);
+        click(&mut rally, x + 65., 425.);
+        assert_eq!(rally.models[0], 1);
+        click(&mut rally, ui::car_x(1), 491.);
+        assert!(rally.garage());
+        click(&mut rally, x, 491.);
+        assert!(rally.driving());
+    }
+
+    #[test]
+    fn thumbstick_deflection_is_proportional_and_dpad_overrides_it() {
+        let mut r = Rally::new();
+        let mut devices = pads(1, true);
+        r.devices(devices);
+        r.act(Action::Start);
+        let pad = devices.pads[0].as_mut().unwrap();
+        pad.stick.x = 0.34;
+        r.devices(devices);
+        assert!((r.inputs[0].analog.unwrap() - 0.25).abs() < 0.001);
+        devices.pads[0].as_mut().unwrap().buttons = 1 << 14;
+        r.devices(devices);
+        assert!(r.inputs[0].left && r.inputs[0].analog.is_none());
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn paused_preview_has_all_four_drivers_connected() {
+        let mut r = Rally::preview("pause", 0, Some(0.));
+        assert_eq!(r.players, 4);
+        assert!(r.paused() && r.missing_pad().is_none());
+        r.key(Enter, true);
+        assert!(r.driving());
+    }
+
+    #[test]
     fn pause_cycles_visible_actions_and_accepts_an_unassigned_controller() {
         use Action::*;
         let mut r = Rally::new();
@@ -982,6 +1038,8 @@ mod tests {
             let mut r = Rally::new();
             click(&mut r, 502. + 65. * (n - 1) as f32, 169.);
             click(&mut r, ui::car_x(0) + 65., 425.);
+            assert_eq!(r.models[0], 1);
+            r.key(KeyA, true);
             assert_eq!(r.models[0], 0);
             r.key(KeyD, true);
             click(&mut r, 414., 602.);

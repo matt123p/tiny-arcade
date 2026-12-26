@@ -127,11 +127,16 @@ impl Hazard {
             Some(Kind::Bumper),
             Some(Kind::Boost),
         ];
-        let mut s = 100.;
-        while s < track.length - 365. {
-            s += 120. + rng.f32() * 30.;
+        // Leave at least a second between hazards at cruising speed.
+        let spacing = if track.location == Location::Desktop {
+            320.
+        } else {
+            245.
+        };
+        let mut s = 350.;
+        while s < track.length - 360. {
             let (center, dir) = track.sample(s);
-            if track.pads.iter().any(|pad| (s - pad.s).abs() < 78.)
+            if track.pads.iter().any(|pad| (s - pad.s).abs() < 125.)
                 || track
                     .crossings
                     .iter()
@@ -141,7 +146,7 @@ impl Hazard {
                     .iter()
                     .any(|t| center.distance_squared(t.pos) < 82. * 82.)
             {
-                s -= 95.;
+                s += 32.;
                 continue;
             }
             let n = hazards.len() % kinds.len();
@@ -168,6 +173,7 @@ impl Hazard {
                 },
                 s,
             });
+            s += spacing + rng.f32() * 70.;
         }
         hazards
     }

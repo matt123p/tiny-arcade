@@ -156,7 +156,7 @@ export function installControls(canvas, setInputDevices, rallyDevices) {
       (canvas.dataset.rallyTouch === 'on' ? 'Point to drive · Release to coast · Jump over hazards · Hold Brake to reverse' :
         'Stick / D-pad · Steer    A / RT · Gas    B / LT · Brake    X / Y · Jump    Start · Pause') :
       mode === 'garage' ?
-      '← / → · Car     ↑ / ↓ · Players\nA · Ready     B · Back     Y · Devices\nShoulders · Course' : actions.map(([name], i) =>
+      '← / → · Car     ↑ / ↓ · Players\nA · Ready     B · Back     X · Rivals     Y · Devices\nShoulders · Course' : actions.map(([name], i) =>
       ['A', 'X', 'Y'][i] + ' · ' + name).join('    ') + '\nB · Back    Start · Pause / resume';
   }
   layout();

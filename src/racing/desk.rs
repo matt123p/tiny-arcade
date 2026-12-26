@@ -2,7 +2,7 @@
 use super::hazards::Kind;
 use super::{
     TRACKS,
-    race::{PAD_RADIUS, Power, RACERS, SCALE, Track, WIDTH},
+    race::{PAD_RADIUS, Power, RACERS, Track, WIDTH},
 };
 use crate::render::Scene;
 use crate::{
@@ -100,7 +100,8 @@ pub fn draw(track: &Track, course: usize, f: &Fonts) -> Pixmap {
         &[(0., info.palette[0]), (1., info.palette[1])],
     );
     super::scenery::draw(&mut c, info.location, f);
-    let t = c.t.pre_scale(1. / SCALE, 1. / SCALE);
+    let scale = track.location.scale().recip();
+    let t = c.t.pre_scale(scale, scale);
     let curve = path(
         &track.path.iter().map(|p| (p.x, p.y)).collect::<Vec<_>>(),
         true,
@@ -108,12 +109,18 @@ pub fn draw(track: &Track, course: usize, f: &Fonts) -> Pixmap {
     c.t = t.pre_translate(4., 8.);
     c.stroke(&curve, WIDTH * 2. + 20., 0x24192f, 94);
     c.t = t;
+    let asphalt = match track.location.road() {
+        super::tracks::Road::Smooth => 0x394358,
+        super::tracks::Road::Loose => 0x785643,
+        super::tracks::Road::Sticky => 0x614262,
+        super::tracks::Road::Damp => 0x28485b,
+    };
     for (extra, col) in [
         (18., 0x252a3a),
         (12., 0xfff3cb),
         (-10., 0x232a3c),
         (-16., 0x424b61),
-        (-28., 0x394358),
+        (-28., asphalt),
     ] {
         c.stroke(&curve, WIDTH * 2. + extra, col, 255);
     }

@@ -6,14 +6,17 @@ issues: https://github.com/matt123p/tiny-arcade/issues
 contact: https://github.com/matt123p/tiny-arcade/issues
 base: core24
 version: '@VERSION@'
-summary: Ten classic-inspired arcade and puzzle games, playable completely offline
+summary: 13 offline games including Pocket Rally, Pinball and Mini-Golf
 description: |
   Bring the golden age of the arcade to your Linux desktop.
 
-  Tiny Arcade is a collection of ten lovingly crafted games, combining retro-inspired gameplay with colourful graphics, animated backgrounds and individual soundtracks. Chase a new high score, tackle a challenging puzzle or settle down for a relaxing game of Solitaire.
+  Tiny Arcade is a collection of thirteen lovingly crafted games, combining retro-inspired gameplay with colourful graphics, animated backgrounds and individual soundtracks. Chase a new high score, tackle a challenging puzzle or settle down for a relaxing game of Solitaire.
 
-  **Ten games in one collection**
+  **Thirteen games in one collection**
 
+  - Pocket Rally – Race six toy cars on ten tabletop tracks with up to four local players.
+  - Mini-Golf – Play 90 holes across ten courses.
+  - Pinball – Flip through ten tables and chase multiball bonuses.
   - Nova Patrol – Defend the galaxy against increasingly challenging waves of alien robots.
   - Volt Vixen – Battle enemies in both directions above a neon city.
   - Prism Break – Smash colourful bricks with carefully aimed rebounds.
@@ -27,7 +30,7 @@ description: |
 
   **Features**
 
-  - Ten complete games in a single application.
+  - Thirteen complete games in a single application.
   - Keyboard, mouse and game controller support.
   - Individual soundtracks and sound effects.
   - Local high-score tables.

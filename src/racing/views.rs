@@ -1,7 +1,7 @@
 //! Each local driver gets a north-up camera. The same rectangles place HUD labels.
 use super::{
     Rally,
-    race::{Crash, Driver, PAINT, SCALE, STEP},
+    race::{Crash, Driver, PAINT, STEP},
 };
 use crate::{
     model::{color, streak},
@@ -38,7 +38,7 @@ impl Camera {
         self.fade = (self.fade - STEP * 4.).max(0.);
         // Filter the look-ahead separately so an impulse can't reverse the
         // view instantly. Follow the ground position even during jumps.
-        let target = d.velocity.clamp_length_max(250.) * 0.16;
+        let target = d.velocity.clamp_length_max(300.) * 0.34;
         self.lead = self.lead.lerp(target, STEP * 4.);
         let delta = d.pos + self.lead - self.focus;
         self.focus += (delta * 12.).clamp_length_max(400.) * STEP;
@@ -58,11 +58,11 @@ pub fn panel(players: usize, i: usize) -> (Vec2, Vec2) {
 
 pub fn draw(scene: &mut Scene, r: &Rally, ending: bool) {
     let players = if ending { 1 } else { r.players };
-    let world = vec2(1200., 800.) * SCALE;
+    let world = vec2(1200., 800.) * r.race.track.location.scale();
     let zoom = match players {
-        1 => 1.72,
-        2 => 1.38,
-        _ => 1.04,
+        1 => 1.27,
+        2 => 1.04,
+        _ => 0.89,
     };
     for i in 0..players {
         let (center, size) = panel(players, i);

@@ -90,6 +90,9 @@ impl Input {
             self.direction = None;
             self.coast = false;
         }
+        if keys.left || keys.right {
+            self.analog = None;
+        }
         self.gas |= keys.gas;
         self.brake |= keys.brake;
         self.left |= keys.left;
@@ -318,6 +321,10 @@ impl Rally {
                     }
                     self.inputs[i] = Input {
                         jump: held(2) || held(3),
+                        analog: (pad.buttons & (3 << 14) == 0).then(|| {
+                            let x = pad.stick.x;
+                            x.signum() * ((x.abs() - 0.12) / 0.88).clamp(0., 1.)
+                        }),
                         left: held(14),
                         right: held(15),
                         gas: held(0) || held(7) || held(12),
@@ -330,6 +337,8 @@ impl Rally {
             let action = if (pressed(12) || pressed(13)) && buttons & (3 << 14) == 0 {
                 let max = self.capacity();
                 Action::Count((self.players - 1 + if pressed(12) { 1 } else { max - 1 }) % max + 1)
+            } else if pressed(2) {
+                Action::Rivals
             } else if pressed(3) {
                 Action::Devices
             } else if pressed(4) || pressed(5) {

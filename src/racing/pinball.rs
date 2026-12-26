@@ -1,6 +1,6 @@
 //! Shared pinball targets. Each toy can light each target once per lap.
 use super::{
-    race::{Cue, Driver, RACERS, SCALE, STEP, Track},
+    race::{Cue, Driver, RACERS, STEP, Track},
     tracks::Location,
     trails::Trail,
 };
@@ -65,7 +65,7 @@ pub struct Crossing {
 impl Crossing {
     fn new(track: &Track, route: usize, returning: bool) -> Self {
         let location = track.location;
-        let trail = location.trails()[route].scaled(SCALE);
+        let trail = location.trails()[route].scaled(location.scale());
         let (center, tangent) = track.sample(track.crossings[route]);
         Self {
             location,

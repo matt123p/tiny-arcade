@@ -194,7 +194,7 @@ fn lip(c: &mut Canvas, x: f32, color: u32, rim: u32) {
 // corners keeps rotated banks continuous with the beach at every turn.
 const SAND: [f32; 3] = [218., 184., 124.];
 fn sand_tint(y: f32) -> [f32; 4] {
-    let t = (y / (800. * SCALE)).clamp(0., 1.);
+    let t = (y / (800. * Location::Beach.scale())).clamp(0., 1.);
     let [top, bottom] = crate::racing::tracks::BEACH_SAND;
     let mut tint = [1.; 4];
     for (i, shift) in [16, 8, 0].into_iter().enumerate() {
