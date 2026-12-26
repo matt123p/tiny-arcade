@@ -112,70 +112,197 @@ pub fn spill_outline() -> &'static [(f32, f32)] {
 }
 
 impl Hazard {
-    pub fn layout(track: &Track, pinball: &super::pinball::Pinball, seed: u64) -> Vec<Self> {
-        let mut rng = fastrand::Rng::with_seed(seed);
-        let mut hazards = Vec::new();
-        // Keep the grid, ramps, animals and pinball targets clear. Shuffle each
-        // group separately so every sector has both risks and rewards.
-        let mut areas = track.location.surfaces().iter().copied().cycle();
-        let mut kinds = [
-            None,
-            Some(Kind::Hole),
-            Some(Kind::Bumper),
-            Some(Kind::Boost),
-            None,
-            Some(Kind::Bumper),
-            Some(Kind::Boost),
-        ];
-        // Leave at least a second between hazards at cruising speed.
-        let spacing = if track.location == Location::Desktop {
-            320.
-        } else {
-            245.
+    // Percent of a lap, positive on the right. Keep boost strips on exits,
+    // put spills on tempting inside lines and leave a clean alternative.
+    // Only lateral placement varies between races so the line can be learned.
+    pub fn layout(track: &Track, seed: u64) -> Vec<Self> {
+        use Kind::{Area, Boost, Bumper, Hole};
+        use Location::*;
+        use Surface::*;
+        let obstacles: &[(i8, Kind)] = match track.location {
+            Desktop => &[
+                (11, Boost),
+                (-19, Bumper),
+                (30, Area(Coffee)),
+                (-38, Area(Water)),
+                (46, Bumper),
+                (50, Boost),
+                (-64, Hole),
+                (69, Area(Coffee)),
+                (-76, Boost),
+                (-88, Area(Water)),
+                (94, Boost),
+            ],
+            Dining => &[
+                (11, Area(Water)),
+                (-18, Bumper),
+                (-25, Area(Syrup)),
+                (32, Hole),
+                (37, Boost),
+                (-44, Area(Syrup)),
+                (-52, Area(Water)),
+                (63, Hole),
+                (-73, Bumper),
+                (76, Boost),
+                (-81, Area(Syrup)),
+                (89, Bumper),
+                (94, Boost),
+            ],
+            Bedroom => &[
+                (-10, Area(Paint(0xff438b))),
+                (16, Area(Chalk)),
+                (28, Bumper),
+                (-35, Hole),
+                (39, Boost),
+                (-46, Area(Paint(0x70ed4c))),
+                (53, Bumper),
+                (60, Hole),
+                (-66, Area(Chalk)),
+                (73, Area(Paint(0xff438b))),
+                (-78, Boost),
+                (86, Hole),
+                (-92, Area(Paint(0x70ed4c))),
+                (95, Boost),
+            ],
+            Snooker => &[
+                (-11, Hole),
+                (15, Area(Chalk)),
+                (25, Boost),
+                (-32, Hole),
+                (39, Bumper),
+                (-44, Bumper),
+                (49, Area(Water)),
+                (62, Boost),
+                (-66, Hole),
+                (76, Area(Chalk)),
+                (-85, Hole),
+                (91, Boost),
+            ],
+            Vinyl => &[
+                (-6, Area(Oil)),
+                (13, Boost),
+                (21, Area(Water)),
+                (-26, Bumper),
+                (31, Boost),
+                (-38, Hole),
+                (43, Area(Oil)),
+                (50, Bumper),
+                (-56, Boost),
+                (63, Area(Water)),
+                (-70, Hole),
+                (74, Area(Oil)),
+                (-87, Bumper),
+                (94, Boost),
+            ],
+            Backseat => &[
+                (5, Area(Juice)),
+                (-12, Area(Oil)),
+                (17, Bumper),
+                (-27, Hole),
+                (33, Area(Juice)),
+                (-39, Area(Juice)),
+                (52, Boost),
+                (-58, Hole),
+                (65, Area(Oil)),
+                (-69, Boost),
+                (78, Bumper),
+                (86, Hole),
+                (-93, Boost),
+            ],
+            Beach => &[
+                (11, Area(Sand)),
+                (-17, Area(Dune)),
+                (22, Area(Water)),
+                (-30, Bumper),
+                (-36, Area(Sand)),
+                (42, Hole),
+                (-46, Boost),
+                (58, Area(Sand)),
+                (69, Area(Water)),
+                (-78, Area(Dune)),
+                (84, Area(Sand)),
+                (88, Boost),
+                (-94, Area(Dune)),
+            ],
+            Blackboard => &[
+                (-5, Boost),
+                (10, Hole),
+                (16, Area(Chalk)),
+                (-24, Area(Paint(0xff438b))),
+                (-28, Bumper),
+                (37, Boost),
+                (-42, Area(Paint(0xffb912))),
+                (46, Hole),
+                (49, Area(Chalk)),
+                (-56, Area(Paint(0xff438b))),
+                (60, Boost),
+                (-69, Bumper),
+                (73, Area(Chalk)),
+                (-84, Hole),
+                (88, Area(Paint(0xffb912))),
+                (93, Boost),
+            ],
+            Candy => &[
+                (10, Area(Syrup)),
+                (-16, Boost),
+                (21, Area(Chocolate)),
+                (-26, Bumper),
+                (32, Boost),
+                (-38, Hole),
+                (42, Area(Syrup)),
+                (-46, Boost),
+                (-57, Area(Chocolate)),
+                (64, Bumper),
+                (68, Hole),
+                (-74, Area(Syrup)),
+                (82, Area(Chocolate)),
+                (-87, Hole),
+                (93, Boost),
+            ],
+            Space => &[
+                (5, Area(Oil)),
+                (-12, Boost),
+                (17, Hole),
+                (-21, Bumper),
+                (-28, Area(Oil)),
+                (36, Hole),
+                (-40, Boost),
+                (44, Area(Dune)),
+                (-49, Hole),
+                (-60, Area(Oil)),
+                (65, Bumper),
+                (-68, Boost),
+                (81, Hole),
+                (86, Area(Dune)),
+                (-91, Area(Oil)),
+                (95, Boost),
+            ],
         };
-        let mut s = 350.;
-        while s < track.length - 360. {
-            let (center, dir) = track.sample(s);
-            if track.pads.iter().any(|pad| (s - pad.s).abs() < 125.)
-                || track
-                    .crossings
-                    .iter()
-                    .any(|&cross| (s - cross).abs() < 132.)
-                || pinball
-                    .targets
-                    .iter()
-                    .any(|t| center.distance_squared(t.pos) < 82. * 82.)
-            {
-                s += 32.;
-                continue;
-            }
-            let n = hazards.len() % kinds.len();
-            if n == 0 {
-                rng.shuffle(&mut kinds);
-            }
-            let kind = kinds[n].unwrap_or_else(|| Kind::Area(areas.next().unwrap()));
-            let side = if rng.bool() { 1. } else { -1. };
-            let lane = side
-                * match kind {
-                    Kind::Area(_) => 24. + rng.f32() * 10.,
-                    Kind::Hole => 18. + rng.f32() * 22.,
-                    Kind::Bumper => WIDTH - 30. - rng.f32() * 16.,
-                    Kind::Boost => rng.f32() * 32.,
-                };
-            hazards.push(Self {
-                kind,
-                pos: center + dir.perp() * lane,
-                // For spills +X points back towards the source on the verge.
-                dir: if matches!(kind, Kind::Area(_)) {
-                    dir.perp() * side
-                } else {
-                    dir
-                },
-                s,
-            });
-            s += spacing + rng.f32() * 70.;
-        }
-        hazards
+        let mut rng = fastrand::Rng::with_seed(seed);
+        obstacles
+            .iter()
+            .map(|&(percent, kind)| {
+                let s = track.length * percent.abs() as f32 / 100.;
+                let (center, dir) = track.sample(s);
+                let side = percent.signum() as f32;
+                let lane = match kind {
+                    Area(_) => 30.,
+                    Hole => 32.,
+                    Bumper => WIDTH - 28.,
+                    Boost => 23.,
+                } + 8. * (rng.f32() - 0.5);
+                Self {
+                    kind,
+                    pos: center + dir.perp() * side * lane,
+                    dir: if matches!(kind, Area(_)) {
+                        dir.perp() * side
+                    } else {
+                        dir
+                    },
+                    s,
+                }
+            })
+            .collect()
     }
 
     pub fn touches(&self, pos: Vec2) -> bool {

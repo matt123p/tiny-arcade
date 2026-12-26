@@ -1392,7 +1392,8 @@ fn preview(file: &str, args: &[String]) {
             render::Scene::about(1200, 800)
         }
         Some(
-            mode @ ("solo" | "duo" | "trio" | "race" | "garage" | "pause" | "results" | "grid"),
+            mode @ ("solo" | "duo" | "trio" | "race" | "garage" | "courses" | "pause" | "results"
+            | "grid"),
         ) => {
             let course = args
                 .get(1)

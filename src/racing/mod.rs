@@ -39,6 +39,8 @@ enum Action {
     Back(usize),
     Vehicle(usize, usize),
     Track(usize),
+    Courses,
+    Choose(usize),
     Rivals,
     Start,
     NextRace,
@@ -59,6 +61,7 @@ pub struct Rally {
     ready: [bool; 4],
     keyboard_input: [Input; 2],
     course: usize,
+    browsing: Option<usize>,
     difficulty: Difficulty,
     race: Race,
     cameras: [views::Camera; 4],
@@ -171,6 +174,7 @@ impl Rally {
             ready: [false; 4],
             keyboard_input: Default::default(),
             course: 0,
+            browsing: None,
             difficulty: Difficulty::default(),
             cameras: Default::default(),
             race: Race::new(0, 1, [0, 1, 2, 3, 1, 0], 0),
@@ -190,7 +194,9 @@ impl Rally {
         let mut r = Self::new();
         r.course = course;
         r.cpu_models = [0, 1, 2, 3, 1, 0];
-        if mode == "garage" {
+        if mode == "courses" {
+            r.browsing = Some(course);
+        } else if mode == "garage" {
             r.devices(Devices {
                 pads: [Some(Pad::default()), None, None, None],
                 ..Default::default()
@@ -274,6 +280,32 @@ impl Rally {
         }
     }
     pub fn key(&mut self, key: KeyCode, down: bool) -> bool {
+        if let Some(index) = self.browsing {
+            if !down {
+                return false;
+            }
+            let offset = match key {
+                KeyC | Escape => return self.act(Action::Courses),
+                Space | Enter | NumpadEnter => {
+                    let choice = if let Some(Action::Choose(i)) = self.hover {
+                        i
+                    } else {
+                        index
+                    };
+                    return self.act(Action::Choose(choice));
+                }
+                KeyA | ArrowLeft | BracketLeft => TRACKS.len() - 1,
+                KeyD | ArrowRight | BracketRight => 1,
+                KeyS | ArrowDown | KeyW | ArrowUp => TRACKS.len() / 2,
+                KeyM => return self.act(Action::Sound),
+                _ => return false,
+            };
+            self.browsing = Some((index + offset) % TRACKS.len());
+            self.dirty = true;
+            self.hover = None;
+            self.pressed = None;
+            return false;
+        }
         if self.driving() || self.garage() {
             self.keyboard(key, down);
         }
@@ -292,6 +324,7 @@ impl Rally {
             (_, KeyM) => Sound,
             (Stage::Finish, Enter | Space | Escape) => Skip,
             (Stage::Garage, Escape) => Home,
+            (Stage::Garage, KeyC) => Courses,
             (Stage::Garage, BracketLeft) => Track(TRACKS.len() - 1),
             (Stage::Garage, BracketRight) => Track(1),
             (Stage::Garage, Digit1) => Count(1),
@@ -347,6 +380,7 @@ impl Rally {
         }
         match act {
             Home => {
+                self.browsing = None;
                 self.stage = Stage::Garage;
                 self.assign(false);
                 return true;
@@ -383,6 +417,11 @@ impl Rally {
                 }
                 self.models[i] = (self.models[i] + change) % NAMES.len();
             }
+            Courses => self.browsing = self.browsing.is_none().then_some(self.course),
+            Choose(index) => {
+                self.course = index;
+                self.browsing = None;
+            }
             Track(change) => self.course = (self.course + change) % TRACKS.len(),
             Rivals => self.difficulty = self.difficulty.next(),
             Sound => self.muted = !self.muted,
@@ -410,7 +449,7 @@ impl Rally {
         }
         if matches!(
             act,
-            Count(_) | Vehicle(..) | Track(_) | Rivals | Sound | NextRace
+            Count(_) | Vehicle(..) | Track(_) | Choose(_) | Rivals | Sound | NextRace
         ) {
             self.save_settings();
         }
@@ -517,6 +556,9 @@ impl Rally {
         let mut s = Scene::arcade(w, h, track);
         if !track {
             crate::launcher::twinkle(&mut s, self.time);
+            if self.browsing.is_some() {
+                return s;
+            }
             for (i, model) in self.grid_models().into_iter().enumerate() {
                 models::vehicle(
                     &mut s,
@@ -657,6 +699,42 @@ mod tests {
         r.key(Escape, true);
         assert!(click(&mut r, 600., 577.));
         assert_eq!(r.stage, Stage::Garage);
+    }
+
+    #[test]
+    fn course_picker_is_modal_and_preserves_the_grid() {
+        let mut r = Rally::new();
+        r.act(Action::Count(2));
+        r.key(KeyW, true);
+        r.key(KeyC, true);
+        r.key(ArrowDown, true);
+        r.key(ArrowLeft, true);
+        let models = r.models;
+        assert_eq!(r.browsing, Some(4));
+        r.key(Escape, true);
+        assert_eq!(r.course, 0);
+        click(&mut r, 267., 596.);
+        click(&mut r, 1064., 535.);
+        assert_eq!(r.course, 9);
+        assert!(r.browsing.is_none());
+        r.key(KeyC, true);
+        r.key(ArrowRight, true);
+        r.key(Enter, true);
+        assert_eq!(r.course, 0);
+        assert_eq!(r.models, models);
+        assert_eq!(r.ready, [true, false, false, false]);
+        assert!(r.garage());
+
+        let mut pads = pads(1, true);
+        r.devices(pads);
+        for button in [8, 13, 15, 0] {
+            pads.pads[0].as_mut().unwrap().buttons = 1 << button;
+            r.devices(pads);
+            pads.pads[0].as_mut().unwrap().buttons = 0;
+            r.devices(pads);
+        }
+        assert_eq!(r.course, 6);
+        assert!(r.garage() && r.browsing.is_none());
     }
 
     #[test]

@@ -252,7 +252,11 @@ impl Rally {
 
     #[cfg(target_arch = "wasm32")]
     pub fn touch_key(&mut self, key: KeyCode, down: bool) {
-        self.drive_key(Device::Touch, key, down);
+        if self.browsing.is_some() {
+            self.key(key, down);
+        } else {
+            self.drive_key(Device::Touch, key, down);
+        }
     }
 
     pub(super) fn missing_pad(&self) -> Option<usize> {
@@ -296,6 +300,28 @@ impl Rally {
             let held = |n: u32| buttons & (1u32 << n) != 0;
             let pressed = |n: u32| (buttons & !previous) & (1u32 << n) != 0;
             let owner = self.seats.iter().position(|s| *s == Device::Pad(pad.id));
+            if self.garage() && pressed(8) {
+                return self.act(Action::Courses);
+            }
+            if self.browsing.is_some() {
+                if pressed(1) {
+                    return self.key(Escape, true);
+                }
+                if pressed(0) || pressed(9) {
+                    return self.key(Enter, true);
+                }
+                for (button, key) in [
+                    (12, ArrowUp),
+                    (13, ArrowDown),
+                    (14, ArrowLeft),
+                    (15, ArrowRight),
+                ] {
+                    if pressed(button) && previous & (0xf << 12) == 0 {
+                        return self.key(key, true);
+                    }
+                }
+                continue;
+            }
             if self.paused() {
                 if pressed(9) || pressed(1) {
                     return self.act(Action::Pause);

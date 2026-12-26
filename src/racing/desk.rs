@@ -41,49 +41,76 @@ pub fn markings(scene: &mut Scene, track: &Track) {
             vec2(108., 72.),
         );
     }
+    // Two short approach arrows and a matching pool of colour show
+    // which lane to commit to before each power gate.
     for pad in &track.pads {
+        for step in [42., 63.] {
+            let (p, dir) = track.sample(pad.s - step);
+            scene.circuit_sprite_tinted(
+                p + dir.perp() * pad.lane,
+                dir * 0.75,
+                vec2(720., SPRITE_Y),
+                vec2(38., 32.),
+                |_| crate::model::color(pad.power.color(), 0.85),
+            );
+        }
         scene.circuit_sprite(
             pad.center,
-            pad.dir,
+            if pad.power == Power::Turbo {
+                pad.dir
+            } else {
+                glam::Vec2::X
+            },
             vec2(496. + pad.power as u8 as f32 * 52., SPRITE_Y),
             vec2(48., 48.),
         );
     }
-    let count = (track.length / 48.) as usize;
+    let count = (track.length / 44.) as usize;
     for i in 0..count {
         let s = i as f32 * track.length / count as f32;
         let (p, dir) = track.sample(s);
-        let (end, exit) = track.sample(s + 24.);
-        crate::model::streak(
-            scene,
-            p,
-            end,
-            2.5,
-            -660.,
-            crate::model::color(0xf6f3df, 0.48),
-        );
-        for sign in [-1., 1.] {
-            let a = p + dir.perp() * sign * WIDTH;
-            let b = end + exit.perp() * sign * WIDTH;
-            crate::model::streak(scene, a, b, 10., -660., crate::model::color(0xf45145, 1.));
-            if i % 3 == 1
-                && track.pads.iter().all(|pad| (pad.s - s).abs() > 35.)
-                && track.hazards.iter().all(|h| {
-                    h.pos.distance_squared(p + dir.perp() * sign * 50.)
-                        > if matches!(h.kind, Kind::Area(_)) {
-                            68. * 68.
-                        } else {
-                            42. * 42.
-                        }
-                })
+        let (end, exit) = track.sample(s + 22.);
+        let turn = track.sample(s - 40.).1.angle_to(track.sample(s + 62.).1);
+        if turn.abs() < 0.105 {
+            // Leave the grid, jumps and gate approaches clear of markings.
+            if s < 65.
+                || s > track.length - 185.
+                || track.pads.iter().any(|pad| (pad.s - s).abs() < 95.)
+                || track.hazards.iter().any(|h| (h.s - s).abs() < 52.)
+                || track.ramps.iter().any(|r| (r - s).abs() < 75.)
             {
-                scene.circuit_sprite(
-                    p + dir.perp() * sign * 50.,
-                    dir,
-                    vec2(720., SPRITE_Y),
-                    vec2(38., 32.),
-                );
+                continue;
             }
+            crate::model::streak(
+                scene,
+                p,
+                end,
+                2.2,
+                -660.,
+                crate::model::color(0xf6f3df, 0.44),
+            );
+            if i % 6 == 2 {
+                scene.circuit_sprite(p, dir * 0.80, vec2(720., SPRITE_Y), vec2(38., 32.));
+            }
+            continue;
+        }
+        let inside = turn.signum();
+        let a = p + dir.perp() * inside * WIDTH;
+        let b = end + exit.perp() * inside * WIDTH;
+        crate::model::streak(scene, a, b, 12., -660., crate::model::color(0xfa4939, 1.));
+        // Outer chevrons follow the road. Leave gaps next to spilled drinks.
+        if i % 2 == 0
+            && !track
+                .hazards
+                .iter()
+                .any(|h| matches!(h.kind, Kind::Area(_)) && (h.s - s).abs() < 72.)
+        {
+            scene.circuit_sprite(
+                p - dir.perp() * inside * (WIDTH + 13.),
+                dir,
+                vec2(55., SPRITE_Y),
+                vec2(66., 32.),
+            );
         }
     }
 }
@@ -123,6 +150,29 @@ pub fn draw(track: &Track, course: usize, f: &Fonts) -> Pixmap {
         (-28., asphalt),
     ] {
         c.stroke(&curve, WIDTH * 2. + extra, col, 255);
+    }
+    // Worn-in rubber on the approach and along the inside of each bend.
+    for side in [-1., 1.] {
+        let points = (0..(track.length / 12.) as usize)
+            .map(|i| {
+                let s = i as f32 * 12.;
+                let (p, dir) = track.sample(s);
+                let turn = track.sample(s - 78.).1.angle_to(track.sample(s + 78.).1);
+                let line = 32. * turn.clamp(-1., 1.);
+                (p + dir.perp() * (side * 12. + line)).into()
+            })
+            .collect::<Vec<_>>();
+        let line = path(&points, true);
+        c.stroke(&line, 23., 0x0b1526, 18);
+        c.stroke(&line, 10., 0x0b1526, 16);
+    }
+    for pad in &track.pads {
+        c.t = t
+            .pre_translate(pad.center.x, pad.center.y)
+            .pre_rotate(pad.dir.to_angle().to_degrees());
+        let lane = rounded(-82., -22., 107., 44., 21.);
+        c.fill(&lane, INK, 178);
+        c.stroke(&lane, 2., pad.power.color(), 166);
     }
     for &ramp in &track.ramps {
         let (v, dir) = track.sample(ramp);
@@ -176,8 +226,25 @@ pub fn draw(track: &Track, course: usize, f: &Fonts) -> Pixmap {
         badge(&mut c, 496. + power as u8 as f32 * 52., SPRITE_Y, power, 0.);
     }
     super::scenery::props::paint(&mut c, f, track.location, SPRITE_Y);
+    c.t = base.pre_translate(55., SPRITE_Y);
+    let sign = rounded(-30., -11., 60., 22., 4.);
+    c.fill(&sign, 0x161e32, 255);
+    c.stroke(&sign, 2., 0xffdc6e, 255);
+    for x in [-22., -5., 12.] {
+        c.poly(
+            &[
+                (x, -8.),
+                (x + 6., -8.),
+                (x + 13., 0.),
+                (x + 6., 8.),
+                (x, 8.),
+                (x + 7., 0.),
+            ],
+            0xffdc6e,
+        );
+    }
     c.t = base.pre_translate(720., SPRITE_Y);
-    c.line(&[(-8., -8.), (4., 0.), (-8., 8.)], 5., PAPER, 234);
+    c.line(&[(-6., -9.), (4., 0.), (-6., 9.)], 4.5, PAPER, 240);
     c.img
 }
 

@@ -139,10 +139,17 @@ impl Pinball {
                 -pad.lane,
                 Kind::Spring,
             ));
+            // Leave enough room to collect the whole row before take-off.
+            let mut lamps = pad.s + gap * 0.76;
+            for &ramp in &track.ramps {
+                if (ramp - lamps).abs() < 110. {
+                    lamps = ramp - 118.;
+                }
+            }
             for j in -1..=1 {
                 targets.push(Target::new(
                     track,
-                    pad.s + gap * 0.76 + j as f32 * 36.,
+                    lamps + j as f32 * 36.,
                     pad.lane * (0.36 + j as f32 * 0.22),
                     Kind::Lamp,
                 ));
@@ -414,6 +421,9 @@ mod tests {
         for course in 0..TRACKS.len() {
             let mut r = Race::new(course, 0, [0, 1, 2, 3, 1, 0], 0);
             for target in &r.pinball.targets {
+                for &ramp in &r.track.ramps {
+                    assert!(r.track.sample(ramp).0.distance(target.pos) > 68.);
+                }
                 assert!(r.track.path.iter().any(|p| p.distance(target.pos) < 50.));
                 assert!(
                     r.track

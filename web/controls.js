@@ -154,10 +154,10 @@ export function installControls(canvas, setInputDevices, rallyDevices) {
     });
     buttons[0].classList.toggle('solo', actions.length === 1);
     document.querySelector('#bindings').textContent = mode === 'driving' ?
-      (canvas.dataset.rallyTouch === 'on' ? 'Point to drive · Release to coast · Jump over hazards · Hold Brake to reverse' :
+      (canvas.dataset.rallyTouch === 'on' ? 'Point to drive · Brake into a bend to drift · Release on mint for a boost' :
         'Stick / D-pad · Steer    A / RT · Gas    B / LT · Brake    X / Y · Jump    Start · Pause') :
       mode === 'garage' ?
-      '← / → · Car     ↑ / ↓ · Players\nA · Ready     B · Back     X · Rivals     Y · Devices\nShoulders · Course' : actions.map(([name], i) =>
+      '← / → · Car     ↑ / ↓ · Players\nA · Ready     B · Back     X · Rivals     Y · Devices\nShoulders · Course    Select · All courses' : actions.map(([name], i) =>
       ['A', 'X', 'Y'][i] + ' · ' + name).join('    ') + '\nB · Back    Start · Pause / resume';
   }
   layout();

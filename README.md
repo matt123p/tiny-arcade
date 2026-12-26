@@ -297,11 +297,18 @@ All three games start with three lives and pay 500 points per remaining life for
 
 Race six toys over three laps on ten tabletop circuits. Start with the Roadster on Desktop Dash, then try the Buggy on sand or the Tank on sticky roads. Two drivers can share a keyboard. Add controllers for up to four players in split screen.
 
-Choose a car with **Left / Right** and a course with **[ / ]**. Press **R** to change the rivals and **Enter** to get ready. Your car accelerates automatically. Steer with **Left / Right**, hold **Up** for extra speed, use **Down** to brake or reverse and tap **Space** to jump. Press **Esc** to pause.
+Press **C** or click the map to [compare all ten circuits](docs/RallyCourses.png). Use **[ / ]** to cycle through them. Choose a car with **Left / Right**, press **R** to change the rivals and **Enter** to get ready. On a controller, use Select for the course picker and the shoulders to cycle.
+
+Your car accelerates automatically. Steer with **Left / Right**, hold **Up** for extra speed, use **Down** to brake or reverse and tap **Space** to jump. Press **Esc** to pause.
+
+**Try a drift on Backseat Rally.** Approach a bend at speed, steer into it and hold the brake briefly. Release the brake when the sparks turn mint to boost out of the bend. On a controller use the left stick and **LT**. On touch, point the stick and hold **Brake**. A wall hit spoils the drift.
+
+Four gates per lap offer a choice of two powers. Take Turbo for a straight or Grip for a tight turn. Ram gives you a harder shove in traffic and Shield protects against spills and knocks. Each driver can take one side of each gate per lap.
 
 | Choose a car | Race on Desktop Dash |
 | --- | --- |
 | [![Pocket Rally garage](docs/Garage.png)](docs/Garage.png) | [![Six cars on Desktop Dash](docs/Racing.png)](docs/Racing.png) |
+| [![Track layouts and lap estimates](docs/RallyCourses.png)](docs/RallyCourses.png) | [![Split-screen driving on Beach Break](docs/RallyDune.png)](docs/RallyDune.png) |
 
 ## Pinball
 
@@ -564,6 +571,7 @@ cargo run --release --locked -- --golf
 cargo run --release --locked -- --vr --golf
 cargo run --release --locked -- --reef
 cargo run --release --locked -- --rally
+cargo run --release --locked -- --preview target/courses.png courses 10
 cargo run --release --locked -- --preview target/rally.png solo 1 2.6
 cargo run --release --locked -- --preview target/golf.png golf 1 1 0.4
 cargo run --release --locked -- --preview target/course.png --vr golf 4 1

@@ -427,7 +427,7 @@ pub fn preview(gpu: &Gpu, scene: Scene, game: &str, eye: f32) -> tiny_skia::Pixm
         "quarry" => Screen::Cabinet(Kind::Quarry),
         "ferry" => Screen::Cabinet(Kind::Ferry),
         "prism" | "breakout" | "shield" => Screen::Prism,
-        "solo" | "duo" | "trio" | "race" | "garage" | "grid" | "results" | "pause" => {
+        "solo" | "duo" | "trio" | "race" | "garage" | "courses" | "grid" | "results" | "pause" => {
             Screen::Racing
         }
         "golf" => Screen::Golf,

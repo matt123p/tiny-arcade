@@ -28,7 +28,18 @@ fn buttons(r: &Rally) -> Vec<Button> {
     let mut add = |action, x, y, w, text: &str| out.push(Button(action, x, y, w, text.into()));
     let sound = if r.muted { "FX off" } else { "FX on" };
     match r.stage {
+        Stage::Garage if r.browsing.is_some() => {
+            add(Courses, 1060., 68., 136., "Back");
+        }
         Stage::Garage => {
+            let label = if r.touch_driver() {
+                "All courses"
+            } else if r.devices.pads[0].is_some() {
+                "Courses · Select"
+            } else {
+                "Courses · C"
+            };
+            add(Courses, 178., 68., 178., label);
             add(Sound, 1060., 68., 136., sound);
             add(
                 Rivals,
@@ -119,6 +130,18 @@ pub(super) fn at(r: &Rally, p: Vec2) -> Option<Action> {
     if r.stage == Stage::Garage && HOME.hit(p) {
         return Some(Home);
     }
+    if r.garage() {
+        if r.browsing.is_some() {
+            for i in 0..TRACKS.len() {
+                let center = course_center(i);
+                if hit(p, center.x, center.y, 216., 236.) {
+                    return Some(Choose(i));
+                }
+            }
+        } else if hit(p, 267., 596., 212., 126.) {
+            return Some(Courses);
+        }
+    }
     buttons(r)
         .into_iter()
         .find(|b| hit(p, b.1, b.2, b.3, button_height(r, b.0)))
@@ -127,6 +150,112 @@ pub(super) fn at(r: &Rally, p: Vec2) -> Option<Action> {
 
 pub(super) fn car_x(i: usize) -> f32 {
     120. + 192. * i as f32
+}
+
+fn course_center(i: usize) -> Vec2 {
+    Vec2::new(136. + (i % 5) as f32 * 232., 278. + (i / 5) as f32 * 257.)
+}
+
+fn route(c: &mut Canvas, course: &super::race::Track, center: Vec2, colour: u32) {
+    let map = |p: Vec2| center + (p / course.location.scale() - Vec2::new(600., 410.)) * 0.178;
+    let mini = path(
+        &course
+            .path
+            .iter()
+            .map(|p| map(*p).into())
+            .collect::<Vec<_>>(),
+        true,
+    );
+    c.stroke(&mini, 9., INK, 255);
+    c.stroke(&mini, 4., colour, 255);
+    let stripe = map(course.path[0]);
+    c.line(
+        &[(stripe.x, stripe.y - 6.), (stripe.x, stripe.y + 6.)],
+        4.,
+        GOLD,
+        255,
+    );
+    for &ramp in &course.ramps {
+        let ramp = map(course.sample(ramp).0);
+        c.dot(ramp.x, ramp.y, 4., 0xff8547, 255);
+    }
+}
+
+fn courses(c: &mut Canvas, r: &Rally, f: &Fonts, focus: usize) {
+    background(c);
+    HOME.draw(c, r.hover == Some(Home));
+    c.text(&f.serif, "Choose a course", 600., 68., 46., PAPER, -1.);
+    c.text(
+        &f.sans,
+        "Three laps    ·    Gold marks the start    ·    Orange marks a jump ramp",
+        600.,
+        123.,
+        16.,
+        MUTED,
+        0.,
+    );
+    let highlight = if let Some(Choose(i)) = r.hover {
+        i
+    } else {
+        focus
+    };
+    for (i, info) in TRACKS.iter().enumerate() {
+        let p = course_center(i);
+        let selected = i == highlight;
+        let frame = rounded(p.x - 108., p.y - 118., 216., 236., 18.);
+        c.gradient(
+            &frame,
+            p.y - 118.,
+            p.y + 118.,
+            &[(0., 0x273e60), (1., 0x111e38)],
+        );
+        let accent = match info.location.road() {
+            super::tracks::Road::Smooth => MINT,
+            super::tracks::Road::Sticky => 0xff9ed3,
+            super::tracks::Road::Loose => 0xffca86,
+            super::tracks::Road::Damp => 0x84cbff,
+        };
+        if selected {
+            c.fill(&frame, accent, 34);
+        }
+        c.stroke(
+            &frame,
+            if selected { 3. } else { 1.5 },
+            if selected { GOLD } else { accent },
+            if selected { 255 } else { 82 },
+        );
+        let course = super::race::Track::new(i);
+        let lap = course.length / 247.;
+        c.text(
+            &f.sans,
+            &format!("{:02}    ·    {}", i + 1, info.location.road().name()),
+            p.x,
+            p.y - 92.,
+            14.,
+            accent,
+            1.1,
+        );
+        c.text(&f.sans, info.name, p.x, p.y - 63., 20., PAPER, 0.);
+        route(c, &course, p + Vec2::Y * 14., accent);
+        c.text(
+            &f.sans,
+            &format!("~{lap:.0} s per lap"),
+            p.x,
+            p.y + 95.,
+            15.,
+            PAPER,
+            0.,
+        );
+    }
+    c.text(&f.sans, TRACKS[highlight].tip, 600., 689., 22., GOLD, 0.);
+    let hint = if r.touch_driver() {
+        "Tap a circuit to select it"
+    } else if r.devices.pads[0].is_some() {
+        "D-pad to browse    ·    A to select    ·    B to go back"
+    } else {
+        "Arrow keys to browse    ·    Enter to select    ·    Esc to go back"
+    };
+    c.text(&f.sans, hint, 600., 741., 16., PAPER, 0.);
 }
 
 fn garage(c: &mut Canvas, r: &Rally, f: &Fonts) {
@@ -175,59 +304,35 @@ fn garage(c: &mut Canvas, r: &Rally, f: &Fonts) {
             c.text(&f.sans, choose, x, 492., 14., color, 0.);
         }
     }
-    c.text(
-        &f.sans,
-        &format!("COURSE   {} / {}", r.course + 1, TRACKS.len()),
-        267.,
-        547.,
-        13.,
-        MUTED,
-        1.8,
-    );
-    c.text(&f.sans, TRACKS[r.course].name, 267., 576., 20., PAPER, 0.);
+    let info = &TRACKS[r.course];
     let course = super::race::Track::new(r.course);
-    let mini = path(
-        &course
-            .path
-            .iter()
-            .map(|p| {
-                (
-                    267. + (p.x / course.location.scale() - 600.) * 0.112,
-                    619. + (p.y / course.location.scale() - 415.) * 0.112,
-                )
-            })
-            .collect::<Vec<_>>(),
-        true,
+    route(
+        c,
+        &course,
+        Vec2::new(267., 596.),
+        if r.hover == Some(Courses) {
+            PAPER
+        } else {
+            MINT
+        },
     );
-    c.stroke(&mini, 9., INK, 255);
-    c.stroke(&mini, 4., MINT, 255);
-    c.dot(
-        264.,
-        619. + (course.path[0].y / course.location.scale() - 415.) * 0.112,
-        4.,
-        GOLD,
-        255,
-    );
-    c.text(&f.sans, "SURFACE", 602., 554., 13., MUTED, 1.8);
+    let lap = course.length / 247.;
     c.text(
         &f.sans,
-        course.location.road().name(),
-        602.,
-        587.,
-        22.,
-        MINT,
-        0.,
+        &format!(
+            "COURSE  {} / {}   ·   {}   ·   ~{lap:.0} s / lap",
+            r.course + 1,
+            TRACKS.len(),
+            course.location.road().name()
+        ),
+        604.,
+        554.,
+        14.,
+        MUTED,
+        0.6,
     );
-    let lap = course.length / 230.;
-    c.text(
-        &f.sans,
-        &format!("About {lap:.0} s per lap"),
-        602.,
-        620.,
-        16.,
-        PAPER,
-        0.,
-    );
+    c.text(&f.sans, info.name, 604., 588., 26., PAPER, 0.);
+    c.text(&f.sans, info.tip, 604., 623., 17., MINT, 0.);
     let hint = match course.ramps.len() {
         0 => "MANUAL JUMPS",
         1 => "1 RAMP PER LAP",
@@ -255,20 +360,10 @@ fn garage(c: &mut Canvas, r: &Rally, f: &Fonts) {
             0.,
         );
     }
-    for &ramp in &course.ramps {
-        let (p, _) = course.sample(ramp);
-        c.dot(
-            267. + (p.x / course.location.scale() - 600.) * 0.112,
-            619. + (p.y / course.location.scale() - 415.) * 0.112,
-            4.,
-            0xff8547,
-            255,
-        );
-    }
     let steering = if r.touch_driver() {
-        "Point the stick where you want to go. Hold Brake to stop and reverse."
+        "Point to drive. Brake into a bend to drift. Release when the bar turns mint for a boost."
     } else {
-        "Steer left or right. The car accelerates automatically. Hold up for more speed or down to brake and reverse."
+        "Steer left or right. Hold up for gas. Brake into a bend with ↓. Release on mint for a boost."
     };
     c.text(&f.sans, steering, 600., 673., 16., PAPER, 0.);
     let jump = if r.touch_driver() {
@@ -284,7 +379,7 @@ fn garage(c: &mut Canvas, r: &Rally, f: &Fonts) {
     }
     c.text(
         &f.sans,
-        "First across the line wins",
+        "Choose one pad at each gate",
         936.,
         744.,
         16.,
@@ -303,6 +398,7 @@ pub(super) struct Hud {
     scores: [u32; RACERS],
     countdown: [u8; RACERS],
     wrong_way: [bool; RACERS],
+    boosting: [bool; RACERS],
 }
 pub(super) fn hud(r: &Race) -> Hud {
     Hud {
@@ -317,6 +413,7 @@ pub(super) fn hud(r: &Race) -> Hud {
         seconds: r.time.floor() as i32,
         powers: r.drivers.map(|d| d.power()),
         scores: r.drivers.map(|d| d.score),
+        boosting: r.drivers.map(|d| d.boost > 0.),
         wrong_way: r.drivers.map(|d| {
             d.outside == 0.
                 && d.finish.is_none()
@@ -380,6 +477,31 @@ pub(super) fn instruments(scene: &mut crate::render::Scene, r: &Rally) {
                 950.,
                 color(INK, 0.9),
             );
+            let drift = start + Vec2::Y * 20.;
+            let fill = d.drift.abs() / DRIFT_TIME;
+            streak(
+                scene,
+                drift,
+                drift + Vec2::X * 56.,
+                6.,
+                950.,
+                color(INK, 0.9),
+            );
+            let (fraction, tint) = if d.boost > 0. {
+                (d.boost.min(0.85) / 0.85, 0x6fffe0)
+            } else if fill >= 1. {
+                (1., MINT)
+            } else {
+                (fill, GOLD)
+            };
+            streak(
+                scene,
+                drift,
+                drift + Vec2::X * (56. * fraction),
+                4.,
+                951.,
+                color(tint, 1.),
+            );
             let ready = (1. - d.jump_delay / JUMP_DELAY).clamp(0., 1.);
             let bar = if d.height > 0. || d.outside > 0. || d.crash.is_some() {
                 MUTED
@@ -410,6 +532,7 @@ fn racing(c: &mut Canvas, r: &Rally, f: &Fonts) {
         scores,
         countdown,
         wrong_way,
+        boosting,
     } = hud(race);
     c.fill(&rounded(0., 0., 1200., 79., 0.), INK, 255);
     for (rank, &i) in order.iter().enumerate() {
@@ -486,7 +609,16 @@ fn racing(c: &mut Canvas, r: &Rally, f: &Fonts) {
         } else {
             format!("P{}    {place} / 6", i + 1)
         };
-        c.fill(&rounded(corner.x, corner.y, 114., 55., 10.), INK, 235);
+        c.fill(&rounded(corner.x, corner.y, 114., 75., 10.), INK, 235);
+        c.text(
+            &f.sans,
+            if boosting[i] { "BOOST" } else { "DRIFT" },
+            corner.x + 26.,
+            corner.y + 60.,
+            11.,
+            MUTED,
+            0.4,
+        );
         c.text(
             &f.sans,
             "JUMP",
@@ -621,7 +753,9 @@ fn racing(c: &mut Canvas, r: &Rally, f: &Fonts) {
 
 pub(super) fn draw(r: &Rally, f: &Fonts) -> Pixmap {
     let mut c = Canvas::new(1200, 800, 2);
-    if r.stage == Stage::Garage {
+    if let Some(focus) = r.browsing {
+        courses(&mut c, r, f, focus);
+    } else if r.stage == Stage::Garage {
         garage(&mut c, r, f)
     } else if podium_visible(r) {
         finish::podium(&mut c, r, f);

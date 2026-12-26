@@ -276,6 +276,28 @@ pub fn effect(scene: &mut Scene, d: &Driver) {
             scene.triangle([p, r, s], color);
         }
     }
+    // Show the same gold-to-mint transition as the drift meter at the tyres.
+    if d.drift != 0. {
+        let dir = Vec2::from_angle(d.angle);
+        let charge = d.drift.abs() / super::race::DRIFT_TIME;
+        let color = if charge >= 1. { 0x6fffe0 } else { 0xffd154 };
+        for side in [-1., 1.] {
+            let rear = d.pos - dir * 16. + dir.perp() * side * 13.;
+            for k in 0..4 {
+                let phase = (d.progress / 42. + k as f32 / 4.).rem_euclid(1.);
+                let point = rear - d.velocity.normalize_or_zero() * (9. + 29. * phase)
+                    + dir.perp() * side * phase * (k + 1) as f32 * 2.;
+                crate::model::streak(
+                    scene,
+                    point,
+                    point - dir * (4. + 5. * charge),
+                    3.,
+                    center.z + 9.,
+                    crate::model::color(color, 1. - phase * 0.82),
+                );
+            }
+        }
+    }
     if d.wet > 0. && d.height == 0. {
         let forward = Vec2::from_angle(d.angle);
         let intensity = (d.wet * 4.).min(1.) * (d.velocity.length() / 120.).min(1.);
