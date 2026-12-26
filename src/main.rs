@@ -419,7 +419,7 @@ impl Arcade {
         self.sync_music();
         self.window.request_redraw();
     }
-    const GAMES: [Screen; 13] = [
+    const GAMES: [Screen; 14] = [
         Screen::Solitaire,
         Screen::Shooter,
         Screen::Climb,
@@ -433,6 +433,7 @@ impl Arcade {
         Screen::Golf,
         Screen::Pinball,
         Screen::Racing,
+        Screen::Cabinet(cabinets::Kind::Siege),
     ];
     // Consume the waking input so a tap on the demo cannot launch a game.
     fn wake_launcher(&mut self) -> bool {
@@ -774,6 +775,7 @@ impl Arcade {
             Screen::Pinball => "pinball",
             Screen::Prism => "prism",
             Screen::Cabinet(Kind::Volt) => "volt",
+            Screen::Cabinet(Kind::Siege) => "siege",
             Screen::Cabinet(Kind::Quarry | Kind::Ferry) => "flight",
             Screen::Cabinet(Kind::Coil) => "coil",
         }
@@ -914,8 +916,9 @@ impl Arcade {
                 (game.scene(w, h), game.interactive())
             }
             Screen::Cabinet(k) => {
+                let vr = self.in_vr();
                 let c = &mut self.cabinets[k as usize];
-                (c.render(&self.gpu, w, h), c.interactive())
+                (c.render_view(&self.gpu, w, h, vr), c.interactive())
             }
             Screen::Racing => (self.rally.render(&self.gpu, w, h), self.rally.interactive()),
             Screen::Golf => (
@@ -1377,6 +1380,10 @@ fn preview(file: &str, args: &[String]) {
         }
         _ => (None, args),
     };
+    #[cfg(any(target_os = "linux", target_os = "windows"))]
+    let vr = eye.is_some();
+    #[cfg(not(any(target_os = "linux", target_os = "windows")))]
+    let vr = false;
     let scene = match args.first().map(String::as_str) {
         Some("about") => {
             let mut reader = about::About::default();
@@ -1399,13 +1406,7 @@ fn preview(file: &str, args: &[String]) {
             let [w, h] = if eye.is_some() { vr::BOARD } else { [w, h] };
             racing::Rally::preview(mode, course, seconds).render(&gpu, w, h)
         }
-        Some("golf") => {
-            #[cfg(any(target_os = "windows", target_os = "linux"))]
-            let vr = eye.is_some();
-            #[cfg(not(any(target_os = "windows", target_os = "linux")))]
-            let vr = false;
-            golf::Golf::preview(args).render(&gpu, 1200, 800, vr)
-        }
+        Some("golf") => golf::Golf::preview(args).render(&gpu, 1200, 800, vr),
         Some("reef") => {
             let level = args
                 .get(1)
@@ -1424,8 +1425,9 @@ fn preview(file: &str, args: &[String]) {
             launcher::draw(&gpu, music::Settings::default(), Some(false), vr);
             launcher::scene(1200, 800, 1., 0)
         }
-        Some(mode @ ("volt" | "quarry" | "ferry" | "cargo" | "coil")) => {
+        Some(mode @ ("siege" | "volt" | "quarry" | "ferry" | "cargo" | "coil")) => {
             let kind = match mode {
+                "siege" => cabinets::Kind::Siege,
                 "volt" => cabinets::Kind::Volt,
                 "quarry" => cabinets::Kind::Quarry,
                 "ferry" => cabinets::Kind::Ferry,
@@ -1433,7 +1435,7 @@ fn preview(file: &str, args: &[String]) {
             };
             let stage = args.get(1).and_then(|s| s.parse().ok()).unwrap_or(1);
             let seconds = args.get(2).and_then(|s| s.parse().ok());
-            cabinets::Cabinet::preview(kind, stage, seconds).render(&gpu, 1200, 800)
+            cabinets::Cabinet::preview(kind, stage, seconds).render_view(&gpu, 1200, 800, vr)
         }
         Some("pinball") => pinball::Pinball::preview(
             args.get(1).and_then(|s| s.parse().ok()).unwrap_or(0),
@@ -1527,6 +1529,7 @@ fn main() {
             "--solitaire" => app.screen = Screen::Solitaire,
             "--pinball" => app.screen = Screen::Pinball,
             "--prism" | "--breakout" => app.screen = Screen::Prism,
+            "--siege" => app.screen = Screen::Cabinet(cabinets::Kind::Siege),
             "--volt" => app.screen = Screen::Cabinet(cabinets::Kind::Volt),
             "--crossing" => app.screen = Screen::Crossing,
             "--climb" => app.screen = Screen::Climb,

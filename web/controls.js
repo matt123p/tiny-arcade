@@ -15,6 +15,7 @@ const layouts = {
   shooter: [['Fire', 'Space']],
   climb: [['Jump', 'Space']],
   crossing: [['Start', 'Space']],
+  siege: [['Fire', 'Space']],
   volt: [['Right', 'Space'], ['Left', 'KeyZ'], ['Pulse', 'KeyC']],
   tables: [['Choose', 'Space']],
   pinball: [['Launch', 'Space'], ['Left', 'ShiftLeft'], ['Right', 'ShiftRight']],
@@ -140,7 +141,7 @@ export function installControls(canvas, setInputDevices, rallyDevices) {
     const start = ['paused','board-paused'].includes(mode) ? 'KeyP' :
       ['launcher','resume','race'].includes(mode) ? 'Enter' : 'Escape';
     // Standard gamepad order: A/B/X/Y, shoulders, triggers, Select, Start.
-    const hasScores = ['shooter', 'climb', 'crossing', 'prism', 'pinball', 'tables', 'volt', 'flight', 'coil', 'cards'].includes(mode);
+    const hasScores = ['shooter', 'climb', 'crossing', 'prism', 'pinball', 'tables', 'siege', 'volt', 'flight', 'coil', 'cards'].includes(mode);
     const select = hasScores ? 'KeyL' : undefined;
     mapping = [codes[0], 'Escape', codes[1], codes[2], codes[1], codes[0],
       codes[1], codes[0], select, start];
@@ -309,7 +310,12 @@ export function installControls(canvas, setInputDevices, rallyDevices) {
         setInput('gamepad', wake ? ['Enter'] : []);
         return;
       }
-      const keys = directions(x,y);
+      const keys = mode === 'siege' ? [] : directions(x,y);
+      if (mode === 'siege' && !waitForRelease) {
+        if (Math.abs(y) > stickThreshold) keys.push(y < 0 ? 'KeyW' : 'KeyS');
+        const right = device.axes[3] || 0;
+        if (Math.abs(right) > stickThreshold) keys.push(right < 0 ? 'KeyI' : 'KeyK');
+      }
       mapping.forEach((code, n) => { if (!waitForRelease && code && pressed(n)) keys.push(code); });
       if (keys.length || sources.has('gamepad')) setInput('gamepad',keys);
     }

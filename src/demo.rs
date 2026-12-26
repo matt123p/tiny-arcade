@@ -73,6 +73,9 @@ const ROTATION: &[(&str, u32, fn() -> Game)] = &[
     ("Pinball", 12, || {
         Game::Pinball(crate::pinball::Pinball::demo())
     }),
+    ("Vector Siege", 1, || {
+        Game::Cabinet(Cabinet::demo(Kind::Siege, 1))
+    }),
     ("Volt Vixen", 24, || {
         Game::Cabinet(Cabinet::demo(Kind::Volt, 2))
     }),

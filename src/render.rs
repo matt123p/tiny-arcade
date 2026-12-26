@@ -45,10 +45,19 @@ struct Vertex {
 
 const VERTEX_BUFFER_BYTES: u64 = 12_000_000;
 
+// Metres in the ground plane, with Z up. Shared by stereo world passes.
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+pub struct WorldVertex {
+    pub p: [f32; 3],
+    pub color: [f32; 3],
+}
 #[derive(Default)]
 pub struct Layers {
     #[cfg(any(target_os = "linux", target_os = "windows"))]
     pub golf: Option<crate::golf::world::World>,
+    #[cfg(any(target_os = "linux", target_os = "windows"))]
+    pub scope: Option<Vec<WorldVertex>>,
     pub has_relief: bool,
     pub pinball: Option<usize>,
     pub transition: [f32; 2],

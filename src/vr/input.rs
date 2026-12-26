@@ -8,6 +8,7 @@ use openxr as xr;
 #[derive(Default, Clone, Copy)]
 pub(crate) struct Hands {
     pub stick: Vec2,
+    pub right_stick: Vec2,
     pub teleport: bool,
     pub destination: Option<Vec2>,
     pub pointer: Option<Vec2>,
@@ -77,6 +78,8 @@ pub(super) struct Actions {
     left_space: xr::Space,
     left_trigger: xr::Action<bool>,
     set: xr::ActionSet,
+    right_stick: xr::Action<xr::Vector2f>,
+    right_hand: xr::Path,
     stick: xr::Action<xr::Vector2f>,
     aim: xr::Action<xr::Posef>,
     space: xr::Space,
@@ -92,6 +95,8 @@ pub(super) struct Actions {
 impl Actions {
     pub fn new(instance: &xr::Instance, session: &xr::Session<xr::Vulkan>) -> xr::Result<Self> {
         let set = instance.create_action_set("arcade", "Arcade", 0)?;
+        let right_stick =
+            set.create_action::<xr::Vector2f>("right_track", "Right tank track", &[])?;
         let stick = set.create_action::<xr::Vector2f>("move", "Move", &[])?;
         let aim = set.create_action::<xr::Posef>("aim", "Point at board", &[])?;
         let left_aim = set.create_action::<xr::Posef>("left_aim", "Point at launcher", &[])?;
@@ -141,6 +146,10 @@ impl Actions {
                 bind(&scores, "/user/hand/left/input/thumbstick/click")?;
                 bind(&recenter, "/user/hand/right/input/thumbstick/click")?;
                 bindings.push(xr::Binding::new(
+                    &right_stick,
+                    path("/user/hand/right/input/thumbstick")?,
+                ));
+                bindings.push(xr::Binding::new(
                     &stick,
                     path("/user/hand/left/input/thumbstick")?,
                 ));
@@ -154,6 +163,8 @@ impl Actions {
         let space = aim.create_space(session, xr::Path::NULL, xr::Posef::IDENTITY)?;
         let left_space = left_aim.create_space(session, xr::Path::NULL, xr::Posef::IDENTITY)?;
         Ok(Self {
+            right_stick,
+            right_hand: path("/user/hand/right")?,
             left_hand: path("/user/hand/left")?,
             index_profile: path("/interaction_profiles/valve/index_controller")?,
             menu: MenuAim::default(),
@@ -190,6 +201,15 @@ impl Actions {
             let s = action.state(session, null)?;
             Ok(s.is_active && s.current_state)
         };
+        let r = self.right_stick.state(session, null)?;
+        let right_stick = if r.is_active {
+            screen_stick(
+                r.current_state,
+                session.current_interaction_profile(self.right_hand)? == self.index_profile,
+            )
+        } else {
+            Vec2::ZERO
+        };
         let movement = self.stick.state(session, null)?;
         let stick = if movement.is_active {
             let profile = session.current_interaction_profile(self.left_hand)?;
@@ -217,6 +237,18 @@ impl Actions {
         let left = aim(&self.left_aim, &self.left_space)?;
         let rt = pressed(&self.trigger)?;
         let lt = pressed(&self.left_trigger)?;
+        if layout.in_scope() {
+            return Ok(Hands {
+                stick,
+                right_stick,
+                trigger: rt,
+                primary: pressed(&self.primary)?,
+                back: pressed(&self.back)?,
+                scores: pressed(&self.scores)?,
+                recenter: pressed(&self.recenter)?,
+                ..Default::default()
+            });
+        }
         if layout.on_course() {
             let destination = left.and_then(|(o, d)| {
                 if d.y >= -0.045 {
@@ -255,6 +287,7 @@ impl Actions {
             teleport: false,
             destination: None,
             stick,
+            right_stick,
             pointer: pointer.map(|(p, _)| p),
             over_control: pointer.is_some_and(|(_, ui)| ui),
             trigger,

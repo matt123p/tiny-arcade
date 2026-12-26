@@ -10,9 +10,9 @@ use glam::{vec2, vec3};
 use std::time::{Duration, Instant};
 
 pub(super) const SIZE: [u32; 3] = [2880, 1200, 1];
-const COLORS: [u32; 11] = [
+const COLORS: [u32; 12] = [
     MINT, 0xff96dd, 0xb8ef85, 0x79ccff, 0xff887e, 0x68eaff, 0xc5a1ff, 0xffad64, 0xbfef67, 0x65ffe6,
-    0xffcc56,
+    0xffcc56, 0x62ffab,
 ];
 
 #[derive(PartialEq)]
@@ -127,7 +127,7 @@ impl Table {
     }
 }
 
-fn upload(gpu: &Gpu, renderer: &Renderer, tables: &[Table; 11]) {
+fn upload(gpu: &Gpu, renderer: &Renderer, tables: &[Table; 12]) {
     let mut c = Canvas::new(SIZE[0], SIZE[1], 1);
     for (i, t) in tables.iter().enumerate() {
         t.paint(&mut c, &gpu.fonts, i);
@@ -197,7 +197,7 @@ impl Arcade {
 #[derive(Clone, Copy, Default, bytemuck::Pod, bytemuck::Zeroable)]
 #[repr(C)]
 pub(super) struct Display {
-    poses: [[f32; 4]; 11],
+    poses: [[f32; 4]; 12],
     cursor: [f32; 4], // uv, hovered index + 1, focus amount
 }
 
@@ -205,9 +205,9 @@ pub(super) struct Display {
 pub(super) struct Wall {
     checked: Option<Instant>,
     saved: Option<solitaire::scores::HighScores>,
-    tables: Option<[Table; 11]>,
+    tables: Option<[Table; 12]>,
     focus: Option<usize>,
-    progress: [f32; 11],
+    progress: [f32; 12],
     last: f32,
     hover: Option<(usize, Vec2)>,
     pressed: [bool; 2],
@@ -233,8 +233,8 @@ impl Wall {
         let u = t * t * (3. - 2. * t);
         // Looking back, viewer right is seat-local negative X.
         let center = vec3(
-            (if i < 5 { 2. - i as f32 } else { 7.5 - i as f32 }) * 0.91,
-            if i < 5 { 0.55 } else { -0.57 },
+            (2.5 - (i % 6) as f32) * 0.91,
+            if i < 6 { 0.55 } else { -0.57 },
             2.65,
         )
         .lerp(vec3(0., -0.03, 1.12), u);
@@ -256,7 +256,7 @@ impl Wall {
         }
         let mut best = None;
         let mut depth = f32::INFINITY;
-        for i in 0..11 {
+        for i in 0..12 {
             let [x, y, z, w] = self.pose(i);
             let t = (z - origin.z) / dir.z;
             if t <= 0. || t >= depth {
@@ -307,7 +307,7 @@ mod tests {
     #[test]
     fn both_hands_can_pull_and_return_all_tables() {
         for hand in 0..2 {
-            for i in 0..11 {
+            for i in 0..12 {
                 let mut wall = Wall::default();
                 let far = ray(&wall, i, hand);
                 assert_eq!(wall.hit(far.0, far.1).unwrap().0, i);

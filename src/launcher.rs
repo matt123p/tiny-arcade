@@ -90,7 +90,7 @@ pub(crate) fn tile(i: usize) -> Vec2 {
     if i < 7 {
         vec2(102. + 166. * i as f32, 154.)
     } else {
-        vec2(185. + 166. * (i - 7) as f32, 402.)
+        vec2(102. + 166. * (i - 7) as f32, 402.)
     }
 }
 
@@ -260,7 +260,7 @@ pub fn draw(gpu: &crate::Gpu, music: Settings, fullscreen: Option<bool>, vr: Opt
         let Vec2 { x, y } = tile(i);
         let edge = [
             MINT, 0xff96dd, 0xb8ef85, 0x79ccff, 0xff887e, 0x68eaff, 0xc5a1ff, 0xffad64, 0xbfef67,
-            0x65ffe6, GOLD, 0xffcc56, 0xff9971,
+            0x65ffe6, GOLD, 0xffcc56, 0xff9971, 0x62ffab,
         ][i];
         let frame = rounded(x - TILE_W / 2., y, TILE_W, TILE_H, 18.);
         c.fill(
@@ -282,6 +282,7 @@ pub fn draw(gpu: &crate::Gpu, music: Settings, fullscreen: Option<bool>, vr: Opt
             [0x68c5ff, 0xbdfdea, 0x47ad69],
             [0x141135, 0x762955, 0xff644c],
             [0xaa3c73, 0xff7551, 0xffc36e],
+            [0x010b11, 0x042022, 0x064241],
         ][i];
         c.gradient(
             &frame,
@@ -457,6 +458,13 @@ pub fn draw(gpu: &crate::Gpu, music: Settings, fullscreen: Option<bool>, vr: Opt
             );
             c.dot(x - 96., 441., 47., 0xc3d3e7, 255);
             c.dot(x - 101., 434., 41., PAPER, 255);
+        } else if i == 13 {
+            for j in -4..=4 {
+                c.line(&[(x, 294.), (x + j as f32 * 60., 525.)], 3., 0x22bb96, 135);
+            }
+            for y in [312., 336., 375., 438., 514.] {
+                c.line(&[(x - 232., y), (x + 232., y)], 3., 0x22bb96, 135);
+            }
         } else if i == 9 {
             crate::reef::marquee(&mut c, f, x);
         } else {
@@ -473,7 +481,9 @@ pub fn draw(gpu: &crate::Gpu, music: Settings, fullscreen: Option<bool>, vr: Opt
             0x1b1839,
             255,
         );
-        let title = if i == 12 {
+        let title = if i == 13 {
+            crate::cabinets::Kind::Siege.title()
+        } else if i == 12 {
             "Pocket Rally"
         } else if i == 11 {
             "Pinball"
@@ -493,7 +503,7 @@ pub fn draw(gpu: &crate::Gpu, music: Settings, fullscreen: Option<bool>, vr: Opt
         } else {
             crate::cabinets::Kind::ALL[i - 6].title()
         };
-        c.text(&f.sans, title, x, y + 175., 20., PAPER, -0.35);
+        c.text(&f.sans, title, x, y + 175., 18., PAPER, -0.35);
         let genre = [
             "KLONDIKE",
             "SPACE SHOOTER",
@@ -508,6 +518,7 @@ pub fn draw(gpu: &crate::Gpu, music: Settings, fullscreen: Option<bool>, vr: Opt
             "90 HOLES",
             "TEN TABLES",
             "1–4 DRIVERS",
+            "3D TANKS",
         ][i];
         c.text(&f.sans, genre, x, y + 202., 12., edge, 1.4);
         c.stroke(&frame, 1.8, 0x716794, 255);
@@ -724,6 +735,7 @@ pub fn scene(w: u32, h: u32, t: f32, selected: usize) -> Scene {
                 2.65,
                 t,
             ),
+            13 => crate::cabinets::attract(s, crate::cabinets::Kind::Siege, x, t),
             11 => sparkle(s, vec2(x + 28., 343.), 15., PAPER, t * 4.),
             5 => crate::prism::attract(s, x, t),
             _ => crate::cabinets::attract(s, crate::cabinets::Kind::ALL[i - 6], x, t),

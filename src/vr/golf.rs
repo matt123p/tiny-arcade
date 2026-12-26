@@ -1,17 +1,23 @@
 // A depth-tested world pass replaces the arcade board only during a round.
 // Upload one mesh per predicted frame and reuse it for both eye projections.
 use super::*;
-use crate::golf::world::{Vertex, World};
-pub(super) struct CourseRenderer {
+use crate::render::WorldVertex as Vertex;
+struct Mesh<'a> {
+    vertices: &'a [Vertex],
+    origin: Vec3,
+    sky: [f32; 3],
+    scope: bool,
+}
+pub(super) struct WorldRenderer {
     pipeline: g::RenderPipeline,
     depth: g::TextureView,
     vertices: g::Buffer,
 }
-impl CourseRenderer {
+impl WorldRenderer {
     pub fn new(gpu: &Gpu, format: g::TextureFormat, size: [u32; 2]) -> Self {
         let d = &gpu.device;
         let shader = d.create_shader_module(g::ShaderModuleDescriptor {
-            label: Some("Golf course"),
+            label: Some("Stereo world"),
             source: g::ShaderSource::Wgsl(include_str!("golf.wgsl").into()),
         });
         let depth_format = g::TextureFormat::Depth32Float;
@@ -23,13 +29,13 @@ impl CourseRenderer {
             ))
             .create_view(&Default::default());
         let vertices = d.create_buffer(&g::BufferDescriptor {
-            label: Some("Golf geometry"),
+            label: Some("Stereo geometry"),
             size: 8 * 1024 * 1024,
             usage: g::BufferUsages::VERTEX | g::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
         let pipeline = d.create_render_pipeline(&g::RenderPipelineDescriptor {
-            label: Some("Golf"),
+            label: Some("Stereo world"),
             layout: None,
             vertex: g::VertexState {
                 module: &shader,
@@ -70,13 +76,13 @@ impl CourseRenderer {
         gpu: &Gpu,
         target: &g::TextureView,
         camera: Camera,
-        world: &World,
+        world: Mesh<'_>,
         board: &g::TextureView,
         upload: bool,
     ) {
         if upload {
             gpu.queue
-                .write_buffer(&self.vertices, 0, bytemuck::cast_slice(&world.vertices))
+                .write_buffer(&self.vertices, 0, bytemuck::cast_slice(world.vertices))
         }
         let [x, y, z, _] = camera.eye;
         let fade = 1. - camera.layout.transition[1];
@@ -86,13 +92,14 @@ impl CourseRenderer {
         let data = [
             camera.rotation,
             [
-                world.eye.x + x,
-                1.48 + world.eye_height + y,
-                -world.eye.y + z,
+                world.origin.x + x,
+                world.origin.y + y,
+                world.origin.z + z,
                 fade,
             ],
             camera.slopes,
             [world.sky[0], world.sky[1], world.sky[2], camera.params[3]],
+            [f32::from(world.scope), 0., 0., 0.],
         ];
         let uniform = gpu
             .device
@@ -150,17 +157,31 @@ impl Renderer {
         gpu: &Gpu,
         target: &g::TextureView,
         camera: Camera,
-        world: Option<&World>,
+        layers: &crate::render::Layers,
         size: [u32; 2],
         upload: bool,
     ) {
-        if let Some(world) = world {
-            let renderer = self
-                .golf
-                .get_or_init(|| CourseRenderer::new(gpu, self.eye_format, size));
-            renderer.draw(gpu, target, camera, world, &self.board, upload)
+        let world = if let Some(vertices) = &layers.scope {
+            Mesh {
+                vertices,
+                origin: Vec3::ZERO,
+                sky: [0.002, 0.009, 0.014],
+                scope: true,
+            }
+        } else if let Some(w) = &layers.golf {
+            Mesh {
+                vertices: &w.vertices,
+                origin: Vec3::new(w.eye.x, 1.48 + w.eye_height, -w.eye.y),
+                sky: w.sky,
+                scope: false,
+            }
         } else {
-            self.draw(gpu, target, camera, false)
-        }
+            return self.draw(gpu, target, camera, false);
+        };
+
+        let renderer = self
+            .world
+            .get_or_init(|| WorldRenderer::new(gpu, self.eye_format, size));
+        renderer.draw(gpu, target, camera, world, &self.board, upload)
     }
 }

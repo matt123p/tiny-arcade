@@ -5,6 +5,7 @@ pub use orchard::marquee as orchard_marquee;
 mod ferry;
 mod flight;
 mod quarry;
+mod siege;
 pub mod volt;
 
 use crate::{
@@ -51,6 +52,7 @@ pub enum Kind {
     Ferry,
     Coil,
     Volt,
+    Siege,
 }
 
 impl Kind {
@@ -58,13 +60,20 @@ impl Kind {
         if self == Self::Volt { 0.62 } else { 0.36 }
     }
 
-    pub const ALL: [Self; 4] = [Self::Quarry, Self::Ferry, Self::Coil, Self::Volt];
+    pub const ALL: [Self; 5] = [
+        Self::Quarry,
+        Self::Ferry,
+        Self::Coil,
+        Self::Volt,
+        Self::Siege,
+    ];
     pub fn title(self) -> &'static str {
         match self {
             Self::Quarry => "Comet Quarry",
             Self::Ferry => "Ember Ferry",
             Self::Coil => "Orchard Coil",
             Self::Volt => "Volt Vixen",
+            Self::Siege => "Vector Siege",
         }
     }
     // Orchard Coil keeps the original coil storage keys for existing saves.
@@ -74,6 +83,7 @@ impl Kind {
             Self::Ferry => "ferry-scores.txt",
             Self::Coil => "coil-scores.txt",
             Self::Volt => "volt-scores.txt",
+            Self::Siege => "siege-scores.txt",
         }
     }
     fn mute_file(self) -> &'static str {
@@ -82,6 +92,7 @@ impl Kind {
             Self::Ferry => "ferry-mute.txt",
             Self::Coil => "coil-mute.txt",
             Self::Volt => "volt-mute.txt",
+            Self::Siege => "siege-mute.txt",
         }
     }
     fn playlist(self) -> &'static str {
@@ -90,6 +101,7 @@ impl Kind {
             Self::Ferry => "ferry-music.txt",
             Self::Coil => "coil-music.txt",
             Self::Volt => "volt-music.txt",
+            Self::Siege => "siege-music.txt",
         }
     }
     fn default_track(self) -> Theme {
@@ -98,6 +110,7 @@ impl Kind {
             Self::Ferry => Theme::Hitman,
             Self::Coil => Theme::ColdFunk,
             Self::Volt => Theme::NeonUnderworld,
+            Self::Siege => Theme::Lasers,
         }
     }
     fn track(self, saved: Option<&str>) -> usize {
@@ -118,12 +131,14 @@ enum World {
     Ferry(ferry::Ferry),
     Coil(orchard::Garden),
     Volt(volt::Flight),
+    Siege(siege::Arena),
 }
 impl World {
     fn new(k: Kind, stage: u32) -> Self {
         match k {
             Kind::Quarry => Self::Quarry(quarry::Quarry::new(stage)),
             Kind::Ferry => Self::Ferry(ferry::Ferry::new(stage)),
+            Kind::Siege => Self::Siege(siege::Arena::new(stage)),
             Kind::Volt => Self::Volt(volt::Flight::new(stage)),
             Kind::Coil => Self::Coil(orchard::Garden::new(stage)),
         }
@@ -132,6 +147,10 @@ impl World {
         match self {
             Self::Quarry(_) => quarry::backdrop(c, stage),
             Self::Ferry(f) => f.backdrop(c, stage),
+            Self::Siege(_) => c.poly(
+                &[(0., 0.), (1200., 0.), (1200., 800.), (0., 800.)],
+                siege::SKY,
+            ),
             Self::Volt(v) => v.backdrop(c, fonts),
             Self::Coil(g) => g.backdrop(c, stage),
         }
@@ -140,6 +159,7 @@ impl World {
         match self {
             Self::Quarry(q) => q.draw(s, t, hit.is_some()),
             Self::Ferry(f) => f.draw(s, t, hit.is_some()),
+            Self::Siege(_) => return,
             Self::Volt(v) => v.draw(s, t, hit.is_some()),
             Self::Coil(g) => g.draw(s, t, hit, ready),
         }
@@ -151,6 +171,7 @@ impl World {
         match self {
             Self::Quarry(q) => q.respawn(),
             Self::Ferry(f) => f.respawn(),
+            Self::Siege(a) => a.respawn(),
             Self::Volt(v) => v.respawn(),
             Self::Coil(g) => g.respawn(),
         }
@@ -166,6 +187,7 @@ struct Input {
     fire: bool,
     reverse: bool,
     pulse: bool,
+    tracks: [bool; 4],
 }
 #[derive(Default)]
 struct Events {
@@ -391,13 +413,24 @@ impl Cabinet {
                 self.start();
                 self.input.fire = code == Space && self.kind != Kind::Coil;
             }
-            _ if self.phase == Phase::Playing && self.clear <= 0. && self.hit.is_none() => {
+            _ if self.phase == Phase::Playing
+                && (self.kind == Kind::Siege || (self.clear <= 0. && self.hit.is_none())) =>
+            {
                 if let World::Coil(g) = &mut self.world
                     && down
                 {
                     g.key(code);
                 }
                 match code {
+                    KeyW | KeyS | KeyI | KeyK if self.kind == Kind::Siege => {
+                        let index = match code {
+                            KeyW => 0,
+                            KeyS => 1,
+                            KeyI => 2,
+                            _ => 3,
+                        };
+                        self.input.tracks[index] = down;
+                    }
                     KeyA | ArrowLeft => self.input.left = down,
                     KeyD | ArrowRight => self.input.right = down,
                     KeyW | ArrowUp => self.input.up = down,
@@ -449,7 +482,9 @@ impl Cabinet {
         }
         if self.clear > 0. {
             // Let debris and outgoing shots leave the screen during the blast.
-            if let World::Volt(v) = &mut self.world {
+            if let World::Siege(a) = &mut self.world {
+                a.advance_debris();
+            } else if let World::Volt(v) = &mut self.world {
                 v.advance_clear();
             }
             self.clear -= STEP;
@@ -481,6 +516,7 @@ impl Cabinet {
         let outcome = match &mut self.world {
             World::Quarry(q) => q.step(&self.input, &mut self.events),
             World::Ferry(f) => f.step(&self.input, &mut self.events),
+            World::Siege(a) => a.step(&self.input, &mut self.events),
             World::Volt(v) => v.step(&self.input, &mut self.events),
             World::Coil(g) => g.step(&self.input, &mut self.events),
         };
@@ -502,7 +538,10 @@ impl Cabinet {
                 self.events.points += 500 * self.lives as u32;
             }
         }
-        self.input = Input::default();
+        // The tank resumes with the actual stick positions after a hit or stage clear.
+        if self.kind != Kind::Siege {
+            self.input = Input::default();
+        }
     }
     pub fn tick(&mut self, dt: f32, audio: Option<&Audio>) -> bool {
         let active = !self.paused() && !self.board.visible();
@@ -522,6 +561,9 @@ impl Cabinet {
     }
 
     pub fn render(&mut self, gpu: &Gpu, w: u32, h: u32) -> Scene {
+        self.render_view(gpu, w, h, false)
+    }
+    pub fn render_view(&mut self, gpu: &Gpu, w: u32, h: u32, vr: bool) -> Scene {
         if std::mem::take(&mut self.upload) {
             let mut c = Canvas::new(1200, 800, 2);
             self.world.backdrop(&mut c, self.stage, &gpu.fonts);
@@ -553,6 +595,23 @@ impl Cabinet {
                 "PODS",
                 f.pods.len(),
                 Some("Crew rescued!"),
+            ),
+            World::Siege(a) => (
+                siege::SKY,
+                "Destroy the patrol, then break the guardian’s armor.",
+                "Cyan shields block a hit. Gold bolts give nine seconds of rapid fire.",
+                if vr {
+                    "Both sticks drive the tracks    ·    Right trigger fires"
+                } else {
+                    gpu.prompts.choose(
+                        "W/S Left track    I/K Right track    Space Fire",
+                        "Both sticks drive the tracks    ·    RT or A fires",
+                        "Joystick to drive    ·    Hold Fire to shoot",
+                    )
+                },
+                if a.guardian() { "ARMOR" } else { "TANKS" },
+                a.remaining(),
+                Some("Guardian destroyed!"),
             ),
             World::Volt(v) => {
                 let (stat, count) = v.meter(gpu.prompts);
@@ -656,8 +715,19 @@ impl Cabinet {
                 }
             }
         }
-        self.world
-            .draw(&mut s, self.time, self.hit, self.phase == Phase::Ready);
+        if let World::Siege(a) = &self.world {
+            a.draw(
+                &mut s,
+                self.time,
+                self.hit,
+                self.lives,
+                self.events.points,
+                vr && self.phase == Phase::Playing && !self.board.visible(),
+            );
+        } else {
+            self.world
+                .draw(&mut s, self.time, self.hit, self.phase == Phase::Ready);
+        }
         if self.kind == Kind::Volt {
             if self.phase == Phase::Ready {
                 volt::lineup(&mut s, self.time);
@@ -698,6 +768,7 @@ impl Cabinet {
                 self.input.up = (66..123).contains(&(i % 480));
             }
             World::Ferry(f) => self.input = f.demo(),
+            World::Siege(a) => self.input = a.demo(),
             World::Volt(v) => self.input = v.demo(),
             World::Coil(g) => g.chase_fruit(),
         }
@@ -716,6 +787,7 @@ impl Cabinet {
                         c.input.up = i > 65 && i < 123;
                     }
                     World::Ferry(f) => c.input = f.demo(),
+                    World::Siege(a) => c.input = a.demo(),
                     World::Volt(v) => c.input = v.demo(),
                     World::Coil(g) => g.demo(i),
                 }
@@ -729,6 +801,7 @@ pub fn attract(s: &mut Scene, k: Kind, x: f32, t: f32) {
     match k {
         Kind::Quarry => quarry::attract(s, x, t),
         Kind::Ferry => ferry::attract(s, x, t),
+        Kind::Siege => siege::attract(s, x, t),
         Kind::Volt => volt::attract(s, x, t),
         Kind::Coil => orchard::attract(s, x, t),
     }

@@ -32,7 +32,7 @@ fn bindings(mode: &str, stick: Vec2, pressed: impl Fn(Button) -> bool) -> Input 
     use Button::*;
     use KeyCode::*;
     let mut input = Input::default();
-    if stick.length() > STICK_DEAD_ZONE {
+    if mode != "siege" && stick.length() > STICK_DEAD_ZONE {
         if mode == "cards" {
             input.motion = stick;
         } else {
@@ -114,6 +114,7 @@ fn bindings(mode: &str, stick: Vec2, pressed: impl Fn(Button) -> bool) -> Input 
                 | "pinball"
                 | "tables"
                 | "volt"
+                | "siege"
                 | "flight"
                 | "coil"
                 | "cards"
@@ -139,7 +140,7 @@ fn bindings(mode: &str, stick: Vec2, pressed: impl Fn(Button) -> bool) -> Input 
 #[cfg(any(target_os = "windows", target_os = "linux"))]
 fn hand_bindings(mode: &str, h: crate::vr::Hands, stick_mode: &mut bool, old: &Input) -> Input {
     use Button::*;
-    let pointable = (h.over_control && mode != "golf")
+    let pointable = (h.over_control && !matches!(mode, "golf" | "siege"))
         || mode == "golf-menu"
         || matches!(
             mode,
@@ -177,6 +178,9 @@ fn hand_bindings(mode: &str, h: crate::vr::Hands, stick_mode: &mut bool, old: &I
         Button::Select => h.scores,
         _ => false,
     });
+    if mode == "siege" {
+        tracks(&mut input, h.stick, h.right_stick);
+    }
     input.pointer = pointer;
     input.flag = flag;
     input.firing = firing;
@@ -217,7 +221,19 @@ fn gamepad_bindings(
         }
         return input;
     }
-    bindings(mode, left, pressed)
+    let mut input = bindings(mode, left, pressed);
+    if mode == "siege" {
+        tracks(&mut input, left, right);
+    }
+    input
+}
+fn tracks(input: &mut Input, left: Vec2, right: Vec2) {
+    use KeyCode::*;
+    for (axis, up, down) in [(left.y, KeyW, KeyS), (right.y, KeyI, KeyK)] {
+        if axis.abs() > STICK_DEAD_ZONE {
+            input.keys.push(if axis < 0. { up } else { down });
+        }
+    }
 }
 
 pub struct Controller {
@@ -327,7 +343,7 @@ impl Controller {
             if pressed(DPadUp) || pressed(DPadDown) {
                 stick.y = if pressed(DPadDown) { 1. } else { -1. };
             }
-            let right = if mode == "launcher" {
+            let right = if matches!(mode, "launcher" | "siege") {
                 vec2(pad.value(Axis::RightStickX), -pad.value(Axis::RightStickY))
             } else {
                 Vec2::ZERO
@@ -388,7 +404,7 @@ impl Arcade {
                     &mut self.controller.stick_mode,
                     &self.controller.held,
                 ),
-                h.active(),
+                h.active() || (mode == "siege" && h.right_stick.y.abs() > STICK_DEAD_ZONE),
             )
         });
         #[cfg(not(any(target_os = "windows", target_os = "linux")))]
@@ -469,6 +485,22 @@ mod tests {
     use Button::*;
     use KeyCode::*;
 
+    #[cfg(any(target_os = "windows", target_os = "linux"))]
+    #[test]
+    fn siege_trigger_fires_while_sticks_pivot() {
+        let hands = crate::vr::Hands {
+            stick: -Vec2::Y,
+            right_stick: Vec2::Y,
+            trigger: true,
+            over_control: true,
+            ..Default::default()
+        };
+        let vr = hand_bindings("siege", hands, &mut false, &Input::default());
+        assert_eq!(vr.keys, [Space, KeyW, KeyK]);
+        assert!(!vr.click);
+        let pad = gamepad_bindings("siege", Vec2::Y, -Vec2::Y, false, |b| b == RightTrigger2);
+        assert_eq!(pad.keys, [Space, KeyS, KeyI]);
+    }
     #[cfg(any(target_os = "windows", target_os = "linux"))]
     #[test]
     fn pinball_uses_independent_triggers() {

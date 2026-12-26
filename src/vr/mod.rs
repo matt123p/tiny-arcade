@@ -34,7 +34,7 @@ enum Room {
 fn room(screen: Screen) -> Room {
     match screen {
         Screen::Pinball | Screen::Shooter | Screen::Launcher => Room::Nova,
-        Screen::Cabinet(Kind::Volt) => Room::Volt,
+        Screen::Cabinet(Kind::Siege | Kind::Volt) => Room::Volt,
         Screen::Prism => Room::Prism,
         Screen::Cabinet(Kind::Quarry) => Room::Quarry,
         Screen::Cabinet(Kind::Ferry) => Room::Ember,
@@ -219,7 +219,7 @@ impl Vr {
                 gpu,
                 &self.images[index][i],
                 camera,
-                scene.layers.golf.as_ref(),
+                &scene.layers,
                 [
                     self.rect.extent.width as u32,
                     self.rect.extent.height as u32,
@@ -265,7 +265,7 @@ struct Camera {
     scores: scores::Display,
 }
 struct Renderer {
-    golf: std::cell::OnceCell<golf::CourseRenderer>,
+    world: std::cell::OnceCell<golf::WorldRenderer>,
     eye_format: g::TextureFormat,
     scores: g::Texture,
     score_view: g::TextureView,
@@ -328,7 +328,7 @@ impl Renderer {
             g::TextureUsages::COPY_DST | g::TextureUsages::TEXTURE_BINDING,
         ));
         Self {
-            golf: Default::default(),
+            world: Default::default(),
             eye_format: format,
             score_view: scores.create_view(&Default::default()),
             backbox: Default::default(),
@@ -422,6 +422,7 @@ impl Renderer {
 pub fn preview(gpu: &Gpu, scene: Scene, game: &str, eye: f32) -> tiny_skia::Pixmap {
     let screen = match game {
         "pinball" => Screen::Pinball,
+        "siege" => Screen::Cabinet(Kind::Siege),
         "volt" => Screen::Cabinet(Kind::Volt),
         "quarry" => Screen::Cabinet(Kind::Quarry),
         "ferry" => Screen::Cabinet(Kind::Ferry),
@@ -438,7 +439,9 @@ pub fn preview(gpu: &Gpu, scene: Scene, game: &str, eye: f32) -> tiny_skia::Pixm
         "patrol" | "battle" | "initials" | "patrol-scores" => Screen::Shooter,
         _ => Screen::Solitaire,
     };
-    let pitch = if scene.layers.pinball.is_some() {
+    let pitch = if scene.layers.scope.is_some() {
+        0.
+    } else if scene.layers.pinball.is_some() {
         -0.425
     } else if scene.layers.golf.is_some() {
         -0.35
@@ -503,7 +506,7 @@ impl Preview {
                 scores: Default::default(),
                 params: [room(screen) as u8 as f32, view.time, view.level, 0.],
             },
-            scene.layers.golf.as_ref(),
+            &scene.layers,
             [self.target.width(), self.target.height()],
             true,
         );
