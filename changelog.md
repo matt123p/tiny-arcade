@@ -14,7 +14,9 @@
 
 ### Marble Drift
 
-- Race a marble across six floating courses. Brake on the approach to ice, dodge moving sentries and collect clocks to carry extra time into the next race.
+- Choose any of six starting levels and race through 36 courses. Later levels feature faster sentries, longer routes and icy bridges.
+- Explore six landscapes from Dawn Peaks to Lava Rift. In VR, the course floats in front of you with solid bridges, marbles and clocks.
+- A short tap rolls the marble farther. Brake before turns and collect clocks to carry up to ten spare seconds into the next level.
 - Play with a keyboard, gamepad or touch joystick. [Marble Drift](README.md#marble-drift) has a local top ten and a score table on the VR wall.
 
 ### Controller fixes

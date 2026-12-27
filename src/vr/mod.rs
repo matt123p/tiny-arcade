@@ -268,6 +268,8 @@ struct Camera {
 }
 struct Renderer {
     world: std::cell::OnceCell<golf::WorldRenderer>,
+    marble: std::cell::OnceCell<(golf::WorldRenderer, g::TextureView)>,
+    landscape: g::TextureView,
     eye_format: g::TextureFormat,
     scores: g::Texture,
     score_view: g::TextureView,
@@ -331,6 +333,8 @@ impl Renderer {
         ));
         Self {
             world: Default::default(),
+            marble: Default::default(),
+            landscape: gpu.circuit.create_view(&Default::default()),
             eye_format: format,
             score_view: scores.create_view(&Default::default()),
             backbox: Default::default(),
@@ -369,6 +373,7 @@ impl Renderer {
             usage: g::BufferUsages::UNIFORM,
         });
         let cached = self.backbox.borrow();
+        let course = self.marble.get().map_or(&self.board, |(_, view)| view);
         let glass = cached.as_ref().map_or(&self.board, |(_, view)| view);
         let bind = device.create_bind_group(&g::BindGroupDescriptor {
             label: None,
@@ -381,6 +386,14 @@ impl Renderer {
                 g::BindGroupEntry {
                     binding: 1,
                     resource: g::BindingResource::TextureView(&self.board),
+                },
+                g::BindGroupEntry {
+                    binding: 6,
+                    resource: g::BindingResource::TextureView(course),
+                },
+                g::BindGroupEntry {
+                    binding: 7,
+                    resource: g::BindingResource::TextureView(&self.landscape),
                 },
                 g::BindGroupEntry {
                     binding: 5,
@@ -522,6 +535,71 @@ impl Preview {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    #[ignore = "needs a graphics adapter"]
+    fn marble_clock_and_ball_have_distinct_stereo_depths() {
+        let gpu = futures_lite::future::block_on(Gpu::new(
+            &g::Instance::default(),
+            None,
+            BOARD[0],
+            BOARD[1],
+        ));
+        let preview = Preview::new(&gpu, 1200, 800);
+        let mut game = crate::cabinets::Cabinet::preview(Kind::Marble, 3, Some(0.8));
+        let mut frame = |x, yaw| {
+            let scene = game.render_view(&gpu, 1200, 800, true);
+            assert!(scene.layers.marble.is_some());
+            preview.frame(
+                &gpu,
+                scene,
+                Screen::Cabinet(Kind::Marble),
+                View {
+                    eye: Vec3::X * x,
+                    rotation: Quat::from_rotation_y(yaw) * Quat::from_rotation_x(-0.08),
+                    half_height: 0.78,
+                    time: 4.,
+                    level: 0.,
+                },
+            )
+        };
+        let [left, right] = [-0.032, 0.032].map(|x| {
+            let img = frame(x, 0.);
+            let center = |y, clock| {
+                let mut sum = 0;
+                let mut n = 0;
+                for u in 520..760 {
+                    let p = img.pixel(u, y).unwrap();
+                    if if clock {
+                        p.red() > 220 && p.green() > 142 && p.blue() < 208
+                    } else {
+                        p.red() < 110 && p.blue() > 180 && p.green() > 65
+                    } {
+                        sum += u;
+                        n += 1;
+                    }
+                }
+                assert!(n > 4, "missing marble or clock at row {y}");
+                sum as f32 / n as f32
+            };
+            [center(400, false), center(598, true)]
+        });
+        let ball = left[0] - right[0];
+        let clock = left[1] - right[1];
+        assert!(
+            ball > 16. && clock > ball + 5.,
+            "ball {ball}, clock {clock}"
+        );
+        frame(0.42, 0.31)
+            .save_png("target/marble-vr-side.png")
+            .unwrap();
+        assert!(
+            game.render_view(&gpu, 1200, 800, false)
+                .layers
+                .marble
+                .is_none()
+        );
+    }
 
     #[test]
     fn recenter_preserves_eye_separation_and_pitch() {

@@ -2,7 +2,7 @@
 
 **17 games · Windows, Linux & macOS · Web browsers · Seated VR on Windows & Linux**
 
-Race up to three friends in [Pocket Rally](#pocket-rally), roll through six courses in [Marble Drift](#marble-drift), drive a wireframe tank in [Vector Siege](#vector-siege), flip through ten tables in [Pinball](#pinball), blast through asteroid belts in [Comet Quarry](#comet-quarry), dodge trains in [Puddle Dash](#puddle-dash) or settle in for a hand of [Solitaire](#tiny-arcade-solitaire). Tiny Arcade brings [90 mini-golf holes](#mini-golf), thirteen arcade games, [Bloom Blocks](#bloom-blocks), a reef full of mines and a deck of animated cards together in one free, open-source collection.
+Race up to three friends in [Pocket Rally](#pocket-rally), roll through 36 courses in [Marble Drift](#marble-drift), drive a wireframe tank in [Vector Siege](#vector-siege), flip through ten tables in [Pinball](#pinball), blast through asteroid belts in [Comet Quarry](#comet-quarry), dodge trains in [Puddle Dash](#puddle-dash) or settle in for a hand of [Solitaire](#tiny-arcade-solitaire). Tiny Arcade brings [90 mini-golf holes](#mini-golf), thirteen arcade games, [Bloom Blocks](#bloom-blocks), a reef full of mines and a deck of animated cards together in one free, open-source collection.
 
 **[Play now in your browser](https://matt123p.github.io/tiny-arcade/)** · [Build the desktop app](#build-and-run) · [Set up VR](#seated-vr-on-windows-and-linux)
 
@@ -59,6 +59,7 @@ cargo run --release --locked -- --vr
 
 Sit facing forward. Press **F8** to recenter at any time. Keep the desktop mirror in focus. You can use motion controllers, a mouse, a keyboard or a gamepad. If OpenXR setup fails, the console explains why and the game opens in desktop mode.
 
+- **Marble Drift** places a [floating 3D course](docs/VRMarbleDrift.png) in front of your seat. Lean to judge the edges of a bridge. Point and pull the right trigger to select a level, steer with the left stick and hold **A** to brake. The route strip sits above the track.
 - **Vector Siege** puts the battlefield behind a circular tank sight. Lean to look through the scope. Turn the hull with the two thumbsticks to aim and squeeze the right trigger to fire.
 - **Mini-Golf** puts you on a full nine-hole course. Follow the paths between numbered tees, scout a bank shot or teleport back to the ball. The desktop mirror shows the current hole from above.
 - **Pocket Rally** puts the race on a wide screen in the garden. Use a keyboard or gamepad to steer.
@@ -326,13 +327,14 @@ Launch with `--flux`. Press **P** to pause or **L** to check the local top ten.
 
 ![A blue marble crossing the ice above a narrow bridge on Glacier](docs/MarbleDrift.png)
 
-Follow the arrows to the checkered tile on six floating courses. The gold marker below the track shows your last checkpoint. The arrows beside it show the turns ahead.
+Race through **36 courses in six levels**. Travel from Dawn Peaks through Jade Forest, Polar Lights, Storm Spires and Moon Orbit to Lava Rift. Each level adds longer routes, faster sentries or trickier combinations of narrow bridges and ice. Follow the arrows to the checkered tile. The gold marker below the track shows your last checkpoint. The arrows beside it show the turns ahead.
 
-- Press **Space** or **Enter** to start. Steer with **arrows** or **WASD**. Hold **↓ + →** for the first stretch, then **↓ + ←** after the turn. Hold **Space** to brake.
+- Choose any starting level with **← / →**, the D-pad or a tap on its number. Press **Space** or **Enter** to start. Each level leads straight into the next. Restart returns to your chosen level.
+- Steer with **arrows** or **WASD**. Tap **↓ + →** for the first stretch of Daybreak, brake with **Space** before the bend, then tap **↓ + ←**. Short taps let you adjust your line while the marble coasts.
 - With a controller, use the stick or D-pad and hold **A** to brake. On touchscreens use the joystick and **Brake**.
 - Brake before the pale blue ice. The marble keeps sliding after you release the controls. Watch the red patrol lines and cross when the sentry moves away.
-- Start with **26 seconds**. Each finish banks the unused time and the next course adds 13 to 17 seconds. A fall costs two seconds and returns you to the last checkpoint. A gold clock adds three seconds and 250 points.
-- Each new turn checkpoint earns 100 points. A finish earns 1,000 points plus 25 per second showing on the clock. Finish Afterglow to win.
+- Daybreak starts with **26 seconds**. Each course adds its own time allowance. Keep all spare time within a level and carry up to **10 seconds** into the next level. A fall costs two seconds and returns you to the last checkpoint. A gold clock adds three seconds and 250 points.
+- Each new turn checkpoint earns 100 points. A finish earns 1,000 points plus 25 per second showing on the clock. Finish Zenith, course 36, to win.
 
 Launch directly with `--marble`. See the [design notes and reference links](docs/MarbleDrift.md) for the arcade research behind the game.
 

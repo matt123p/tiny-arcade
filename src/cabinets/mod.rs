@@ -248,6 +248,7 @@ struct Display {
 pub struct Cabinet {
     kind: Kind,
     single_stick: bool,
+    start_stage: u32,
     world: World,
     phase: Phase,
     stage: u32,
@@ -273,6 +274,11 @@ impl Cabinet {
         Self {
             kind,
             single_stick: false,
+            start_stage: if kind == Kind::Marble {
+                (marble::level(stage) - 1) * marble::PER_LEVEL + 1
+            } else {
+                1
+            },
             world: World::new(kind, stage),
             stage,
             lives: 3,
@@ -343,7 +349,7 @@ impl Cabinet {
         }
     }
     fn restart(&mut self) {
-        self.stage = 1;
+        self.stage = self.start_stage;
         self.lives = 3;
         self.hit = None;
         self.clear = 0.;
@@ -353,7 +359,7 @@ impl Cabinet {
         self.elapsed = 0.;
         self.input = Input::default();
         self.events = Events::default();
-        self.world = World::new(self.kind, 1);
+        self.world = World::new(self.kind, self.stage);
         self.phase = Phase::Ready;
         self.upload = true;
     }
@@ -374,6 +380,24 @@ impl Cabinet {
             "siege-steer"
         } else {
             "siege"
+        }
+    }
+    fn choosing_level(&self) -> bool {
+        self.kind == Kind::Marble
+            && matches!(self.phase, Phase::Ready | Phase::Over)
+            && !self.board.visible()
+    }
+    fn choose_level(&mut self, index: usize) {
+        self.start_stage = 1 + index as u32 * marble::PER_LEVEL;
+        self.restart();
+    }
+    fn choice_at_pointer(&self) -> Option<usize> {
+        if self.choosing_level() {
+            stage_ui::Choice::at(self.mouse, marble::LEVELS.len())
+        } else if self.choosing_controls() {
+            stage_ui::Choice::at(self.mouse, 2)
+        } else {
+            None
         }
     }
     fn choosing_controls(&self) -> bool {
@@ -397,7 +421,7 @@ impl Cabinet {
         if self.board.visible() {
             return self.board.interactive(self.mouse);
         }
-        (self.choosing_controls() && stage_ui::Choice::at(self.mouse).is_some())
+        self.choice_at_pointer().is_some()
             || self.selector() != 0
             || stage_ui::button(self.mouse, self.phase).is_some()
     }
@@ -406,10 +430,12 @@ impl Cabinet {
             self.board.click(self.mouse);
             return false;
         }
-        if self.choosing_controls()
-            && let Some(index) = stage_ui::Choice::at(self.mouse)
-        {
-            self.choose_controls(index == 1);
+        if let Some(index) = self.choice_at_pointer() {
+            if self.choosing_level() {
+                self.choose_level(index);
+            } else {
+                self.choose_controls(index == 1);
+            }
             return false;
         }
         if self.selector() != 0 {
@@ -459,6 +485,15 @@ impl Cabinet {
             Escape | F1 if down => {
                 self.pause();
                 return true;
+            }
+            ArrowLeft | KeyA | ArrowRight | KeyD if down && self.choosing_level() => {
+                let delta = if matches!(code, ArrowLeft | KeyA) {
+                    -1
+                } else {
+                    1
+                };
+                let index = marble::level(self.start_stage) as i32 - 1;
+                self.choose_level((index + delta).rem_euclid(marble::LEVELS.len() as i32) as usize);
             }
             KeyC if down && self.choosing_controls() => self.choose_controls(!self.single_stick),
             KeyM if down => crate::storage::toggle_mute(self.kind.mute_file(), &mut self.muted),
@@ -656,6 +691,11 @@ impl Cabinet {
             self.world.backdrop(&mut c, self.stage, &gpu.fonts);
             gpu.circuit(&c.img);
         }
+        let prompts = if vr && self.kind == Kind::Marble {
+            crate::prompts::Prompts::Gamepad
+        } else {
+            gpu.prompts
+        };
         let (bg, desc, tip, controls, stat, count, notice) = match &self.world {
             World::Quarry(q) => (
                 0x161d42,
@@ -740,9 +780,9 @@ impl Cabinet {
             ),
             World::Marble(r) => (
                 0x171938,
-                "Reach six checkered finishes. Spare time carries over.",
-                "Gold clocks add 3 seconds. Brake before ice and dodge red sentries.",
-                gpu.prompts.choose(
+                "Race six courses per level. Bank time at each finish.",
+                "Tap to steer. Brake early on ice. Gold clocks add 3 seconds.",
+                prompts.choose(
                     "Arrows / WASD Roll    Space Brake",
                     "Stick to roll    ·    A to brake",
                     "Joystick to roll    ·    Hold Brake to slow",
@@ -751,6 +791,8 @@ impl Cabinet {
                 r.seconds() as usize,
                 Some(if self.stage == marble::COURSES {
                     "All courses clear!"
+                } else if self.stage.is_multiple_of(marble::PER_LEVEL) {
+                    "Level clear!"
                 } else {
                     "Course clear!"
                 }),
@@ -770,7 +812,7 @@ impl Cabinet {
             ),
         };
         let hud = Hud {
-            prompts: gpu.prompts,
+            prompts,
             phase: self.phase,
             stage: self.stage,
             score: self.events.points,
@@ -779,20 +821,37 @@ impl Cabinet {
             muted: self.muted,
             hover: stage_ui::button(self.mouse, self.phase),
         };
-        let choice = self.choosing_controls().then(|| stage_ui::Choice {
-            labels: ["Twin treads", "Single stick"],
-            selected: usize::from(self.single_stick),
-            hover: stage_ui::Choice::at(self.mouse),
-            shortcut: if vr {
-                "Left Y / B to change controls"
-            } else {
-                gpu.prompts.choose(
-                    "C to change controls",
-                    "Y to change controls",
-                    "Tap to choose controls",
-                )
-            },
-        });
+        let choice = if self.choosing_level() {
+            Some(stage_ui::Choice {
+                labels: marble::LEVELS,
+                selected: marble::level(self.start_stage) as usize - 1,
+                hover: self.choice_at_pointer(),
+                shortcut: if vr {
+                    "Point and pull the trigger to choose a level"
+                } else {
+                    gpu.prompts.choose(
+                        "←  Choose starting level  →",
+                        "D-pad left / right to choose starting level",
+                        "Tap a starting level",
+                    )
+                },
+            })
+        } else {
+            self.choosing_controls().then(|| stage_ui::Choice {
+                labels: &["Twin treads", "Single stick"],
+                selected: usize::from(self.single_stick),
+                hover: self.choice_at_pointer(),
+                shortcut: if vr {
+                    "Left Y / B to change controls"
+                } else {
+                    gpu.prompts.choose(
+                        "C to change controls",
+                        "Y to change controls",
+                        "Tap to choose controls",
+                    )
+                },
+            })
+        };
         let display = Display {
             choice,
             flight_seconds: self.flight_seconds(),
@@ -821,7 +880,7 @@ impl Cabinet {
             let style = stage_ui::Style::Cabinet {
                 choice,
                 course: match &self.world {
-                    World::Marble(r) => Some(r.name()),
+                    World::Marble(r) => Some((r.name(), marble::level(self.stage), r.theme.name)),
                     _ => None,
                 },
                 boss_status: display.boss_status,
@@ -885,16 +944,15 @@ impl Cabinet {
                 art::sparkle(&mut s, p, age / self.kind.burst_duration());
             }
         }
+        #[cfg(any(target_os = "linux", target_os = "windows"))]
+        if vr && let World::Marble(r) = &self.world {
+            s.layers.marble = Some(r.mesh(self.time, self.hit));
+        }
         s.mask_sides();
         s.layers.popup = if self.board.visible() || self.phase == Phase::Paused {
             Some(crate::leaderboard::PANEL)
         } else if self.phase != Phase::Playing {
-            Some([
-                306.,
-                299.,
-                588.,
-                if self.choosing_controls() { 316. } else { 215. },
-            ])
+            Some([306., 299., 588., if choice.is_some() { 316. } else { 215. }])
         } else {
             None
         };

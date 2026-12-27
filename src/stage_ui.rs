@@ -13,25 +13,28 @@ pub enum BossStatus {
     Fragments(usize),
 }
 
-// Optional two-way selector below the start button on cabinet menus.
+// Optional selector below the start button on cabinet menus.
 #[derive(Clone, Copy, PartialEq)]
 pub struct Choice {
-    pub labels: [&'static str; 2],
+    pub labels: &'static [&'static str],
     pub selected: usize,
     pub hover: Option<usize>,
     pub shortcut: &'static str,
 }
 impl Choice {
-    const X: [f32; 2] = [491., 709.];
     const Y: f32 = 547.;
-    pub fn at(p: Vec2) -> Option<usize> {
-        Self::X.iter().position(|&x| hit(p, x, Self::Y, 206., 48.))
+    fn buttons(count: usize) -> impl Iterator<Item = (f32, f32)> {
+        let pitch = 436. / count as f32;
+        (0..count).map(move |i| (382. + (i as f32 + 0.5) * pitch, pitch - 12.))
+    }
+    pub fn at(p: Vec2, count: usize) -> Option<usize> {
+        Self::buttons(count).position(|(x, w)| hit(p, x, Self::Y, w, 48.))
     }
     fn draw(self, c: &mut Canvas, f: &Fonts) {
-        for (i, x) in Self::X.into_iter().enumerate() {
+        for (i, (x, w)) in Self::buttons(self.labels.len()).enumerate() {
             let active = i == self.selected;
             let hot = self.hover == Some(i);
-            let rect = rounded(x - 103., Self::Y - 24., 206., 48., 12.);
+            let rect = rounded(x - w * 0.5, Self::Y - 24., w, 48., 12.);
             c.fill(
                 &rect,
                 match (active, hot) {
@@ -61,7 +64,7 @@ pub enum Style {
         choice: Option<Choice>,
         boss_status: Option<BossStatus>,
         flight_seconds: Option<u32>,
-        course: Option<&'static str>,
+        course: Option<(&'static str, u32, &'static str)>,
         bg: u32,
         name: &'static str,
         desc: &'static str,
@@ -209,6 +212,9 @@ fn header(c: &mut Canvas, f: &Fonts, h: &Hud, board: &Board, style: &Style, bg: 
             BossStatus::Fragments(count) => format!("Fragments  {count}"),
         };
         c.text(font, &label, 622., 55., 18., MINT, 0.);
+    } else if let Some((_, level, theme)) = course {
+        c.text(font, &format!("LEVEL {level}"), 622., 24., 12., GOLD, 2.);
+        c.text(font, theme, 622., 55., 18., PAPER, 1.);
     } else {
         c.text(font, "STAGE", 622., 24., 12., GOLD, 2.);
         c.text(font, &format!("{:02}", h.stage), 622., 55., 26., PAPER, 1.);
@@ -229,8 +235,16 @@ fn header(c: &mut Canvas, f: &Fonts, h: &Hud, board: &Board, style: &Style, bg: 
             0.,
         );
     }
-    if let Some(name) = course {
-        c.text(font, name, 804., 55., 20., MINT, 0.);
+    if let Some((name, ..)) = course {
+        c.text(
+            font,
+            &format!("{:02}  {name}", h.stage),
+            804.,
+            55.,
+            18.,
+            MINT,
+            0.,
+        );
     } else {
         for i in 0..3 {
             let x = 770. + i as f32 * 34.;

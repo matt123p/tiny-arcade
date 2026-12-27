@@ -58,6 +58,8 @@ pub struct Layers {
     pub golf: Option<crate::golf::world::World>,
     #[cfg(any(target_os = "linux", target_os = "windows"))]
     pub scope: Option<Vec<WorldVertex>>,
+    #[cfg(any(target_os = "linux", target_os = "windows"))]
+    pub marble: Option<Vec<WorldVertex>>,
     pub has_relief: bool,
     pub pinball: Option<usize>,
     pub transition: [f32; 2],
@@ -623,7 +625,7 @@ pub struct Gpu {
     relief: gpu::Buffer,
     bindings: gpu::BindGroup,
     controls: gpu::Texture,
-    circuit: gpu::Texture,
+    pub(crate) circuit: gpu::Texture,
     demo: gpu::Texture,
     fps: gpu::Texture,
     atlas: gpu::Texture,

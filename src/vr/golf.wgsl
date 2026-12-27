@@ -29,6 +29,11 @@ struct Out {
     if color.x<0. {
         color=textureLoad(board,vec2i(v.uv*vec2f(textureDimensions(board))),0).rgb;
     }
+    if view.scope.y > 0. {
+        // Dissolve distant spans and anything that would pass through the seat.
+        let radius=length(v.ray+view.eye.xyz-vec3f(0,-.14,-1.45));
+        return vec4f(color,1.-smoothstep(1.02,1.28,radius));
+    }
     if view.scope.x > 0. {
         // Intersect each eye ray with the tank-fixed circular sight aperture.
         let at = (1.4 + view.eye.z) / -v.ray.z;

@@ -1,6 +1,10 @@
 //! Marble Drift. Grid coordinates follow the two diagonals of the projected track.
+mod landscape;
+#[cfg(any(target_os = "linux", target_os = "windows"))]
+mod stereo;
 use super::{Canvas, Events, Impact, Input, Outcome, STEP, Scene, TICKS_PER_SECOND as HZ, art::*};
 use glam::{Vec2, vec2};
+pub(super) use landscape::backdrop;
 
 struct Course {
     name: &'static str,
@@ -12,63 +16,77 @@ struct Course {
     guards: &'static [usize],
     color: u32,
 }
-const TRACKS: [Course; 6] = [
+pub const PER_LEVEL: u32 = 6;
+pub const LEVELS: &[&str] = &["1", "2", "3", "4", "5", "6"];
+pub const COURSES: u32 = LEVELS.len() as u32 * PER_LEVEL;
+pub fn level(stage: u32) -> u32 {
+    (stage - 1) / PER_LEVEL + 1
+}
+
+const fn course(
+    name: &'static str,
+    seconds: u32,
+    legs: &'static [i32],
+    ice: &'static [usize],
+    narrow: &'static [usize],
+    guards: &'static [usize],
+    color: u32,
+) -> Course {
     Course {
-        name: "Daybreak",
-        seconds: 26,
-        legs: &[6, 5, 6],
-        ice: &[],
-        narrow: &[],
-        guards: &[],
-        color: 0x4789a8,
-    },
-    Course {
-        name: "Twin Falls",
-        seconds: 13,
-        legs: &[5, 7, 6, 5],
-        ice: &[],
-        narrow: &[2],
-        guards: &[1],
-        color: 0x398e82,
-    },
-    Course {
-        name: "Glacier",
-        seconds: 13,
-        legs: &[7, 6, 5, 7],
-        ice: &[0, 3],
-        narrow: &[1],
-        guards: &[2],
-        color: 0x4566ab,
-    },
-    Course {
-        name: "Switchback",
-        seconds: 15,
-        legs: &[6, 6, -5, 6, 6],
-        ice: &[1],
-        narrow: &[2],
-        guards: &[0, 3],
-        color: 0x965985,
-    },
-    Course {
-        name: "Skyhook",
-        seconds: 16,
-        legs: &[7, 5, 6, -5, 6, 6],
-        ice: &[2, 4],
-        narrow: &[1, 3],
-        guards: &[0, 5],
-        color: 0x7560b5,
-    },
-    Course {
-        name: "Afterglow",
-        seconds: 17,
-        legs: &[6, 7, -6, 6, 5, 6, 7],
-        ice: &[1, 4],
-        narrow: &[2, 5],
-        guards: &[0, 3, 6],
-        color: 0xae6454,
-    },
+        name,
+        seconds,
+        legs,
+        ice,
+        narrow,
+        guards,
+        color,
+    }
+}
+// Name, seconds, signed runs, ice, single-width bridges, patrols, paving.
+#[rustfmt::skip]
+const TRACKS: [Course; COURSES as usize] = [
+    course("Daybreak", 26, &[6, 5, 6], &[], &[], &[], 0x4789a8),
+    course("Twin Falls", 13, &[5, 7, 6, 5], &[], &[2], &[1], 0x398e82),
+    course("Glacier", 13, &[7, 6, 5, 7], &[0, 3], &[1], &[2], 0x4566ab),
+    course("Switchback", 15, &[6, 6, -5, 6, 6], &[1], &[2], &[0, 3], 0x965985),
+    course("Skyhook", 16, &[7, 5, 6, -5, 6, 6], &[2, 4], &[1, 3], &[0, 5], 0x7560b5),
+    course("Afterglow", 17, &[6, 7, -6, 6, 5, 6, 7], &[1, 4], &[2, 5], &[0, 3, 6], 0xae6454),
+    // Level 2
+    course("Ridgeway", 19, &[7,6,-6,7,6,5], &[1], &[2,4], &[0,3], 0x408b77),
+    course("Sandbar", 16, &[6,8,5,-6,7,6], &[2,4], &[1,3], &[2,5], 0x408b77),
+    course("Crosswind", 16, &[7,-5,6,6,7,-6], &[0,3], &[2,5], &[1,4], 0x408b77),
+    course("Sundial", 18, &[6,7,-5,6,-6,7,5], &[1,3], &[2,4], &[0,3,6], 0x408b77),
+    course("Firefly", 18, &[7,5,6,-6,5,-7,6], &[0,4], &[1,3,5], &[0,2,6], 0x408b77),
+    course("High Tide", 18, &[6,7,-7,5,6,7,-6], &[2,5], &[1,3,6], &[0,2,4], 0x408b77),
+    // Level 3
+    course("Snowline", 20, &[6,-6,7,5,6,-7,6], &[1,3,5], &[2,4], &[0,3,6], 0x4176a5),
+    course("Cold Snap", 17, &[7,6,-6,7,5,6,-7], &[0,2,4], &[1,3,5], &[0,4,6], 0x4176a5),
+    course("Blue Hour", 17, &[6,7,6,-7,5,-6,7], &[1,4,6], &[2,3,5], &[0,4,6], 0x4176a5),
+    course("Ice Shelf", 19, &[7,6,-5,7,-6,5,7,6], &[0,2,5], &[1,4,6], &[0,3,7], 0x4176a5),
+    course("Crevasse", 19, &[6,-7,5,6,7,-6,7,6], &[1,3,6], &[1,4,7], &[0,3,5], 0x4176a5),
+    course("Whiteout", 19, &[7,6,7,-6,5,6,7,-7], &[0,3,4,6], &[1,3,5,7], &[0,2,6], 0x4176a5),
+    // Level 4
+    course("Updraft", 21, &[6,-7,-6,-6,7,-5,6,7], &[1,3,5], &[2,4,6], &[0,3,5,7], 0x864e9a),
+    course("Vortex", 18, &[7,6,-7,6,-6,7,6,5], &[0,2,4,7], &[1,3,4,6], &[0,2,5,7], 0x864e9a),
+    course("Slipstream", 18, &[6,-6,7,-7,6,5,7,-6], &[1,2,5,7], &[1,3,5,6], &[0,2,4,7], 0x864e9a),
+    course("Thunder", 20, &[7,6,-7,5,6,7,-6,7,6], &[0,2,5,7], &[1,4,5,8], &[0,3,6,7], 0x864e9a),
+    course("Downburst", 20, &[6,7,5,-6,7,-6,6,7,6], &[1,3,5,8], &[1,2,5,7], &[0,3,6,8], 0x864e9a),
+    course("Skywire", 20, &[7,-6,-6,-7,6,-7,-6,-6,7], &[0,2,4,6], &[1,3,4,6,8], &[0,2,5,7], 0x864e9a),
+    // Level 5
+    course("Moonrise", 22, &[7,6,-7,7,6,6,-7,6,-6], &[0,2,4,7], &[1,3,4,6], &[0,2,5,7,8], 0x5454a8),
+    course("Eclipse", 19, &[6,-7,6,7,7,-7,6,-6,7], &[1,3,4,6,8], &[1,3,5,7], &[0,2,4,6,8], 0x5454a8),
+    course("Night Rail", 19, &[7,-6,-7,-6,-6,-7,6,-7,7], &[0,2,3,5,7], &[1,3,4,6,7], &[0,2,5,8], 0x5454a8),
+    course("Orbit", 21, &[6,7,7,-6,6,-7,7,6,6,-7], &[1,2,4,6,8], &[1,3,5,6,9], &[0,2,4,7,8], 0x5454a8),
+    course("Dark Star", 21, &[7,7,-6,6,-7,6,7,6,-6,7], &[0,2,4,6,9], &[1,2,4,7,9], &[0,3,5,6,8], 0x5454a8),
+    course("Black Ice", 21, &[6,-7,7,6,7,-6,6,7,7,-7], &[0,1,3,5,7,9], &[1,3,4,6,9], &[0,2,5,7,8], 0x5454a8),
+    // Level 6
+    course("Solar Flare", 23, &[7,-7,-6,-7,7,-6,6,-7,-7,-6], &[1,2,4,6,8,9], &[1,3,4,6,8], &[0,2,5,7,9], 0xac5048),
+    course("Inferno", 20, &[7,6,-7,7,6,7,-6,7,6,7], &[0,1,3,4,6,8], &[1,3,5,6,8], &[0,2,4,7,9], 0xac5048),
+    course("Razor Rim", 20, &[6,-7,7,-7,6,7,7,-6,7,-7], &[0,2,3,5,7,9], &[1,2,4,5,7,9], &[0,3,6,8], 0xac5048),
+    course("Red Shift", 22, &[7,7,-6,7,-7,6,7,6,-7,7,6], &[0,1,3,5,7,9], &[1,3,4,6,7,9], &[0,2,5,8,10], 0xac5048),
+    course("Supernova", 22, &[7,-6,7,7,7,-7,6,-7,7,6,7], &[0,2,4,5,7,8,10], &[1,2,4,6,8,9], &[0,3,5,7,10], 0xac5048),
+    course("Zenith", 22, &[7,-7,-7,-7,7,-7,-7,-7,7,-7,7], &[0,1,3,4,6,8,10], &[1,3,4,6,7,9], &[0,2,5,8,10], 0xac5048),
 ];
-pub const COURSES: u32 = TRACKS.len() as u32;
 const CENTER: Vec2 = vec2(600., 350.);
 const GOLD: u32 = 0xffc855;
 const MINT: u32 = 0x72ffe2;
@@ -88,6 +106,7 @@ struct Tile {
 }
 pub(super) struct Race {
     course: &'static Course,
+    pub(super) theme: &'static landscape::Landscape,
     tiles: Vec<Tile>,
     turns: Vec<Vec2>,
     guards: Vec<(Vec2, Vec2)>,
@@ -98,12 +117,14 @@ pub(super) struct Race {
     checkpoint: usize,
     ticks: u32,
     elapsed: f32,
+    patrol_speed: f32,
 }
 impl Race {
     pub(super) fn new(stage: u32) -> Self {
         let course = &TRACKS[stage as usize - 1];
         let mut race = Self {
             course,
+            theme: &landscape::THEMES[level(stage) as usize - 1],
             tiles: vec![],
             turns: vec![Vec2::ZERO],
             guards: vec![],
@@ -114,6 +135,7 @@ impl Race {
             checkpoint: 0,
             ticks: course.seconds * HZ,
             elapsed: 0.,
+            patrol_speed: 2.6 + 0.26 * (level(stage) - 1) as f32,
         };
         let mut start = Vec2::ZERO;
         for (i, &leg) in course.legs.iter().enumerate() {
@@ -175,7 +197,12 @@ impl Race {
 
     pub(super) fn next(&self, stage: u32) -> Self {
         let mut race = Self::new(stage);
-        race.ticks += self.ticks;
+        // Keep early courses from buying unlimited time on the final bridges.
+        race.ticks += if level(stage) != level(stage - 1) {
+            self.ticks.min(10 * HZ)
+        } else {
+            self.ticks
+        };
         race
     }
     pub(super) fn seconds(&self) -> u32 {
@@ -186,7 +213,7 @@ impl Race {
         self.velocity = Vec2::ZERO;
     }
     fn guard(&self, (center, axis): (Vec2, Vec2)) -> Vec2 {
-        center + axis * (self.elapsed * 2.6).sin() * 1.12
+        center + axis * (self.elapsed * self.patrol_speed).sin() * 1.12
     }
     fn tile(&self) -> Option<&Tile> {
         self.tiles.iter().find(|tile| tile.p == self.pos.round())
@@ -207,9 +234,9 @@ impl Race {
         let drag = if input.fire {
             14.
         } else if ice {
-            0.48
+            0.32
         } else {
-            2.65
+            1.32
         };
         let thrust = if ice { 5.5 } else { 12. };
         // Each sheet drops slightly along screen Y. Static friction holds a stopped ball.
@@ -256,51 +283,30 @@ impl Race {
         let Some(goal) = self.turns.get(self.checkpoint + 1) else {
             return Input::default();
         };
-        let aim = screen_direction(*goal - self.pos - self.velocity * 0.32);
+        // Wait at the turn until the patrol will be clear at the crossing.
+        let start = self.turns[self.checkpoint];
+        let leg = *goal - start;
+        if self.course.guards.contains(&self.checkpoint)
+            && (self.pos - start).dot(leg.normalize()) < 0.2
+        {
+            let arrival = 0.80 + ((leg.length() * 0.5).floor() - 3.) * 0.17;
+            if ((self.elapsed + arrival) * self.patrol_speed).sin().abs() < 0.92 {
+                return Input {
+                    fire: true,
+                    ..Input::default()
+                };
+            }
+        }
+        let delta = *goal - self.pos;
+        let aim = screen_direction(delta - self.velocity * 0.42);
+        let brake = delta.length() < 1.45 && self.velocity.length() > 2.;
         Input {
+            fire: brake,
             left: aim.x < -0.22,
             right: aim.x > 0.22,
             up: aim.y < -0.22,
             down: aim.y > 0.22,
             ..Input::default()
-        }
-    }
-}
-
-pub(super) fn backdrop(c: &mut Canvas, stage: u32) {
-    let sky = crate::canvas::rounded(0., 0., 1200., 800., 0.);
-    c.gradient(
-        &sky,
-        0.,
-        800.,
-        &[
-            (0., 0x0b1032),
-            (0.5, 0x372969),
-            (1., TRACKS[stage as usize - 1].color),
-        ],
-    );
-    c.dot(973., 268., 125., 0xffb792, 32);
-    c.dot(973., 268., 102., 0xffb792, 50);
-    c.dot(973., 268., 91., 0xffddad, 255);
-    for i in 0..115 {
-        c.dot(
-            (i * 373 % 1200) as f32,
-            (i * i * 47 % 570) as f32,
-            1. + (i % 3) as f32 * 0.35,
-            0xfffaff,
-            140,
-        );
-    }
-    for j in 0..3 {
-        for i in 0..10 {
-            let x = i as f32 * 153. - 64.;
-            let y = 510. + j as f32 * 105. - ((i * 73 + j * 37) % 200) as f32;
-            let col = [0x493b79, 0x312b60, 0x191d45][j];
-            c.poly(&[(x - 248., 800.), (x, y), (x + 240., 800.)], col);
-            c.poly(
-                &[(x - 248., 800.), (x, y), (x - 52., 800.)],
-                [0x5a4a88, 0x413772, 0x292453][j],
-            );
         }
     }
 }
@@ -429,7 +435,7 @@ impl Race {
         for i in 0..35 {
             let x = (i * 137 % 1200) as f32;
             let y = (i as f32 * 91. - t * 12.).rem_euclid(800.);
-            disk(s, vec2(x, y), 1.6, 0., 0xfed7a2);
+            disk(s, vec2(x, y), 1.6, 0., self.theme.accent);
         }
         let end = *self.turns.last().unwrap();
         for tile in &self.tiles {
@@ -549,10 +555,83 @@ mod tests {
     use super::super::{Cabinet, Key, KeyCode, Kind, Phase, World};
     use super::*;
     #[test]
+    fn every_level_can_start_fresh_and_reach_its_last_finish() {
+        for index in 0..LEVELS.len() {
+            let mut c = Cabinet::new(Kind::Marble, 1);
+            c.pointer(vec2(418. + index as f32 * 72.67, 547.));
+            assert!(c.interactive());
+            c.click();
+            let first = 1 + index as u32 * PER_LEVEL;
+            assert_eq!(c.stage, first);
+            assert_eq!(c.phase, Phase::Ready);
+            c.start();
+            for i in 0..HZ * 240 {
+                c.demo_step(i);
+                if c.stage == first + PER_LEVEL - 1 && c.clear > 0. {
+                    break;
+                }
+            }
+            assert_eq!(c.stage, first + PER_LEVEL - 1);
+            assert!(c.clear > 0., "failed at course {}", c.stage);
+            c.pause();
+            c.key(KeyCode::KeyR, &Key::Character("r".into()), true);
+            assert_eq!(c.stage, first);
+            assert_eq!(c.events.points, 0);
+        }
+    }
+
+    #[test]
+    fn level_keys_wrap_and_respect_scores_and_play() {
+        let mut c = Cabinet::new(Kind::Marble, 1);
+        let key = Key::Character("".into());
+        c.key(KeyCode::ArrowLeft, &key, true);
+        assert_eq!(c.stage, 31);
+        c.key(KeyCode::KeyL, &key, true);
+        c.key(KeyCode::ArrowRight, &key, true);
+        assert_eq!(c.stage, 31);
+        c.key(KeyCode::Escape, &key, true);
+        c.key(KeyCode::ArrowRight, &key, true);
+        assert_eq!(c.stage, 1);
+        c.start();
+        c.key(KeyCode::ArrowRight, &key, true);
+        assert_eq!(c.stage, 1);
+        assert!(c.input.right);
+    }
+
+    #[test]
+    fn short_tap_coasts_and_braking_still_stops_promptly() {
+        let distance = |brake| {
+            let mut race = Race::new(1);
+            let mut e = Events::default();
+            for tick in 0..HZ * 3 {
+                let tap = tick < HZ / 10;
+                race.step(
+                    &Input {
+                        down: tap,
+                        right: tap,
+                        fire: !tap && brake,
+                        ..Input::default()
+                    },
+                    &mut e,
+                );
+            }
+            race.pos.x
+        };
+        assert!(distance(false) > 0.85);
+        assert!(distance(true) < 0.2);
+    }
+
+    #[test]
+    fn level_transition_caps_the_time_bank() {
+        let r = Race::new(6);
+        assert_eq!(r.next(7).seconds(), 29);
+    }
+
+    #[test]
     fn drive_all_courses_on_one_clock() {
         let mut c = Cabinet::new(Kind::Marble, 1);
         c.start();
-        for i in 0..HZ * 140 {
+        for i in 0..HZ * 900 {
             c.demo_step(i);
             if c.phase == Phase::Over {
                 break;

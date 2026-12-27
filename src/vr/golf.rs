@@ -7,6 +7,7 @@ struct Mesh<'a> {
     origin: Vec3,
     sky: [f32; 3],
     scope: bool,
+    floating: bool,
 }
 pub(super) struct WorldRenderer {
     pipeline: g::RenderPipeline,
@@ -85,7 +86,12 @@ impl WorldRenderer {
                 .write_buffer(&self.vertices, 0, bytemuck::cast_slice(world.vertices))
         }
         let [x, y, z, _] = camera.eye;
-        let fade = 1. - camera.layout.transition[1];
+        // Floating tracks are composited with the room before fade and gamma.
+        let fade = if world.floating {
+            1.
+        } else {
+            1. - camera.layout.transition[1]
+        };
         let [r, g, b] = world
             .sky
             .map(|v| (v * fade).powf(if camera.params[3] > 0. { 2.2 } else { 1. }) as f64);
@@ -98,8 +104,13 @@ impl WorldRenderer {
                 fade,
             ],
             camera.slopes,
-            [world.sky[0], world.sky[1], world.sky[2], camera.params[3]],
-            [f32::from(world.scope), 0., 0., 0.],
+            [
+                world.sky[0],
+                world.sky[1],
+                world.sky[2],
+                if world.floating { 0. } else { camera.params[3] },
+            ],
+            [f32::from(world.scope), f32::from(world.floating), 0., 0.],
         ];
         let uniform = gpu
             .device
@@ -129,7 +140,11 @@ impl WorldRenderer {
                     view: target,
                     resolve_target: None,
                     ops: g::Operations {
-                        load: g::LoadOp::Clear(g::Color { r, g, b, a: 1. }),
+                        load: g::LoadOp::Clear(if world.floating {
+                            g::Color::TRANSPARENT
+                        } else {
+                            g::Color { r, g, b, a: 1. }
+                        }),
                         store: g::StoreOp::Store,
                     },
                 })],
@@ -161,12 +176,42 @@ impl Renderer {
         size: [u32; 2],
         upload: bool,
     ) {
+        if let Some(vertices) = &layers.marble {
+            let (renderer, view) = self.marble.get_or_init(|| {
+                let format = g::TextureFormat::Rgba8Unorm;
+                let target = gpu.device.create_texture(&texture(
+                    [size[0], size[1], 1],
+                    format,
+                    g::TextureUsages::RENDER_ATTACHMENT | g::TextureUsages::TEXTURE_BINDING,
+                ));
+                (
+                    WorldRenderer::new(gpu, format, size),
+                    target.create_view(&Default::default()),
+                )
+            });
+            renderer.draw(
+                gpu,
+                view,
+                camera,
+                Mesh {
+                    vertices,
+                    origin: Vec3::ZERO,
+                    sky: [0.; 3],
+                    scope: false,
+                    floating: true,
+                },
+                &self.board,
+                upload,
+            );
+            return self.draw(gpu, target, camera, false);
+        }
         let world = if let Some(vertices) = &layers.scope {
             Mesh {
                 vertices,
                 origin: Vec3::ZERO,
                 sky: [0.002, 0.009, 0.014],
                 scope: true,
+                floating: false,
             }
         } else if let Some(w) = &layers.golf {
             Mesh {
@@ -174,6 +219,7 @@ impl Renderer {
                 origin: Vec3::new(w.eye.x, 1.48 + w.eye_height, -w.eye.y),
                 sky: w.sky,
                 scope: false,
+                floating: false,
             }
         } else {
             return self.draw(gpu, target, camera, false);
