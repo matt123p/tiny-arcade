@@ -85,10 +85,18 @@ impl Arena {
                 }
             })
             .collect();
-        let cover = (0..10)
+        // Keep the opening sightline between the pickups and the lead tank.
+        let offset = if stage.is_multiple_of(2) { 0.24 } else { -0.24 };
+        let cover = (0..5)
             .map(|j| {
-                heading((j as f32 + 0.5) * TAU / 10. + ((stage - 1) % 4) as f32 * 0.09)
-                    * (if j % 2 == 0 { 16. } else { 22. })
+                let radius = if j == 0 {
+                    28.
+                } else if (j + stage).is_multiple_of(2) {
+                    22.
+                } else {
+                    16.
+                };
+                heading(j as f32 * TAU / 5. + offset) * radius
             })
             .collect();
         Self {
@@ -103,11 +111,11 @@ impl Arena {
             shots: vec![],
             items: vec![
                 Pickup {
-                    p: vec2(-2.8, 7.),
+                    p: vec2(-3.2, 7.),
                     shield: true,
                 },
                 Pickup {
-                    p: vec2(2.8, 7.),
+                    p: vec2(3.2, 7.),
                     shield: false,
                 },
             ],
@@ -335,6 +343,41 @@ mod tests {
     use super::*;
     use crate::cabinets::{Cabinet, Kind, World};
     use winit::keyboard::{Key, KeyCode::*};
+
+    #[test]
+    fn steering_choice_persists_and_only_changes_on_the_menu() {
+        let mut game = Cabinet::new(Kind::Siege, 1);
+        assert_eq!(game.siege_layout(), "siege");
+        game.pointer(vec2(709., 547.));
+        assert!(game.interactive() && !game.click());
+        assert!(game.choosing_controls());
+        let mut game = Cabinet::load(Kind::Siege);
+        assert_eq!(game.siege_layout(), "siege-steer");
+        game.start();
+        let key = Key::Character("c".into());
+        game.key(KeyC, &key, true);
+        assert_eq!(game.siege_layout(), "siege-steer");
+        for (code, expected) in [
+            (ArrowUp, (1., 1.)),
+            (ArrowDown, (-1., -1.)),
+            (ArrowLeft, (-1., 1.)),
+            (ArrowRight, (1., -1.)),
+        ] {
+            game.key(code, &key, true);
+            assert_eq!(drive(&game.input), expected);
+            game.key(code, &key, false);
+            assert_eq!(drive(&game.input), (0., 0.));
+        }
+        game.key(ArrowUp, &key, true);
+        game.key(ArrowLeft, &key, true);
+        assert_eq!(drive(&game.input), (0., 1.));
+        game.pause();
+        assert_eq!(drive(&game.input), (0., 0.));
+        game.restart();
+        assert_eq!(game.siege_layout(), "siege-steer");
+        game.key(KeyC, &key, true);
+        assert_eq!(Cabinet::load(Kind::Siege).siege_layout(), "siege");
+    }
 
     #[test]
     fn twin_tracks_drive_reverse_arc_and_pivot() {

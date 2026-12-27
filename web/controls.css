@@ -126,3 +126,34 @@ body.pad-on canvas { width: min(100vw, calc(150dvh - var(--deck) * 1.5 - 105px))
   width: 16px; height: 16px; border-radius: 50%;
   border: 3px solid #ffda80; box-shadow: 0 0 0 2px #101f37;
 }
+
+/* Twin treads share the joystick footprint. */
+#stick .tread, #stick.twin svg, #stick.twin span { display: none; }
+#stick.twin {
+  display: flex;
+  justify-content: space-between;
+  background: none;
+  border: none;
+  box-shadow: none;
+}
+#stick.twin .tread {
+  display: grid;
+  place-items: center;
+  width: 46%;
+  background: linear-gradient(90deg, #173954 44%, #08182e 44% 56%, #173954 56%);
+  border: 1px solid #54768c;
+  border-radius: 20px;
+  color: #fffae8;
+  position: relative;
+  isolation: isolate;
+}
+#stick.twin .tread::before {
+  content: "";
+  position: absolute;
+  inset: 31% 5%;
+  border: 2px solid #69eed7;
+  background: #15465c;
+  border-radius: 12px;
+  transform: translateY(var(--travel, 0px));
+  z-index: -1;
+}

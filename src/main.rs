@@ -775,7 +775,7 @@ impl Arcade {
             Screen::Pinball => "pinball",
             Screen::Prism => "prism",
             Screen::Cabinet(Kind::Volt) => "volt",
-            Screen::Cabinet(Kind::Siege) => "siege",
+            Screen::Cabinet(k @ Kind::Siege) => self.cabinets[k as usize].siege_layout(),
             Screen::Cabinet(Kind::Quarry | Kind::Ferry) => "flight",
             Screen::Cabinet(Kind::Coil) => "coil",
         }
