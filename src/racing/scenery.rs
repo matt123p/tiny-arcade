@@ -1,7 +1,7 @@
 //! Paint the surroundings once, then animate small details over the cached board.
 pub mod props;
 use super::{
-    race::PAINT,
+    race::{PAINT, TOY_LENGTH},
     tracks::Location,
     trails::{POCKET_X, POCKET_Y, SPEAKERS, WOOFER_Y},
 };
@@ -13,6 +13,29 @@ use crate::{
 };
 use glam::{Vec2, vec2};
 use std::f32::consts::TAU;
+
+// Use a 30 mm pocket toy as the ruler for every tabletop.
+pub(super) const fn mm(length: f32) -> f32 {
+    length * (TOY_LENGTH / 30.)
+}
+
+// Landmarks are painted in board coordinates. Loose objects are already
+// in world coordinates, so only the landmarks need this conversion.
+fn landmark(location: Location, length_mm: f32, drawn: f32) -> f32 {
+    mm(length_mm) / (drawn * location.scale())
+}
+
+pub(super) const PENCIL: f32 = 175.;
+const KEY: f32 = 18.;
+const STUD: f32 = 8.;
+const BALL: f32 = 52.5;
+const SHADES: f32 = 145.;
+const SWEET: f32 = 55.;
+const MUG: f32 = 78.;
+const BUCKLE: f32 = 62.;
+const COOKIE: f32 = 55.;
+const STARFISH: f32 = 58.;
+pub(super) const CHALK: f32 = 80.;
 
 fn brick(c: &mut Canvas, x: f32, y: f32, angle: f32, color: u32, rows: i32) {
     let t = c.t;
@@ -39,9 +62,12 @@ fn brick(c: &mut Canvas, x: f32, y: f32, angle: f32, color: u32, rows: i32) {
     }
     c.t = t;
 }
-fn pencil(c: &mut Canvas, x: f32, y: f32, angle: f32, color: u32) {
+pub(super) fn pencil(c: &mut Canvas, x: f32, y: f32, angle: f32, color: u32, length: f32) {
     let t = c.t;
-    c.t = t.pre_translate(x, y).pre_rotate(angle);
+    c.t = t
+        .pre_translate(x, y)
+        .pre_rotate(angle)
+        .pre_scale(length / 235., length * (7.5 / PENCIL) / 22.);
     c.fill(&rounded(-113., -7., 225., 21., 5.), 0x561924, 74);
     c.fill(&rounded(-116., -11., 205., 22., 5.), 0xf07d68, 255);
     c.fill(&rounded(-94., -11., 182., 22., 0.), color, 255);
@@ -128,13 +154,21 @@ fn desktop(c: &mut Canvas) {
         INK,
         255,
     );
-    c.t = t.pre_translate(707., 457.).pre_rotate(14.);
+    let mouse = landmark(Location::Desktop, 110., 82.);
+    c.t = t
+        .pre_translate(707., 457.)
+        .pre_rotate(14.)
+        .pre_scale(mouse, mouse);
     c.fill(&rounded(-21., -30., 52., 82., 26.), INK, 85);
     c.fill(&rounded(-26., -38., 52., 82., 26.), 0xb5bfd8, 255);
     c.fill(&rounded(-26., -38., 52., 76., 26.), PAPER, 255);
     c.line(&[(0., -37.), (0., -5.)], 2., INK, 140);
     c.fill(&rounded(-4., -25., 8., 18., 4.), INK, 255);
-    c.t = t.pre_translate(519., 467.).pre_rotate(-5.);
+    let keyboard = landmark(Location::Desktop, KEY, 17.);
+    c.t = t
+        .pre_translate(519., 467.)
+        .pre_rotate(-5.)
+        .pre_scale(keyboard, keyboard);
     c.fill(&rounded(-128., -48., 271., 119., 10.), INK, 91);
     c.fill(&rounded(-135., -58., 270., 120., 10.), 0x39445c, 255);
     c.fill(&rounded(-135., -58., 270., 112., 10.), INK, 255);
@@ -159,9 +193,13 @@ fn desktop(c: &mut Canvas) {
         }
     }
     c.t = t;
-    pencil(c, 494., 563., -4., 0xffbb1b);
-    pencil(c, 1007., 671., 23., 0xd93a4b);
-    c.t = t.pre_translate(1004., 606.).pre_rotate(22.);
+    let length = mm(PENCIL) / Location::Desktop.scale();
+    pencil(c, 512., 532., -4., 0xffbb1b, length);
+    pencil(c, 1007., 671., 23., 0xd93a4b, length);
+    c.t = t.pre_translate(1004., 606.).pre_rotate(22.).pre_scale(
+        landmark(Location::Desktop, 145., 216.),
+        landmark(Location::Desktop, 10., 20.),
+    );
     c.fill(&rounded(-95., -9., 190., 23., 8.), INK, 95);
     c.fill(&rounded(-98., -13., 190., 20., 7.), 0x2357af, 255);
     c.fill(&rounded(-95., -13., 65., 20., 4.), INK, 255);
@@ -180,7 +218,11 @@ fn dining(c: &mut Canvas) {
         }
     }
     let t = c.t;
-    c.t = t.pre_translate(486., 350.).pre_rotate(-9.);
+    let plate = landmark(Location::Dining, 250., 178.);
+    c.t = t
+        .pre_translate(486., 350.)
+        .pre_rotate(-9.)
+        .pre_scale(plate, plate);
     c.fill(&rounded(-150., -85., 300., 170., 8.), INK, 60);
     c.fill(&rounded(-154., -91., 300., 170., 8.), 0x318a92, 255);
     c.stroke(&rounded(-145., -83., 282., 153., 6.), 2., PAPER, 180);
@@ -212,7 +254,11 @@ fn dining(c: &mut Canvas) {
     for (x, y) in [(-21., -24.), (16., -30.), (7., 4.)] {
         c.dot(x, y, 12., 0xd64127, 255);
     }
-    c.t = t;
+    let mug = landmark(Location::Dining, MUG, 116.);
+    c.t = t
+        .pre_translate(770., 344.)
+        .pre_scale(mug, mug)
+        .pre_translate(-770., -344.);
     c.dot(776., 354., 64., INK, 75);
     rim(c, 824., 339., 21., 12., PAPER, 255);
     c.dot(770., 344., 58., PAPER, 255);
@@ -228,6 +274,11 @@ fn dining(c: &mut Canvas) {
         (76., 143.),
         (1123., 686.),
     ] {
+        let cookie = landmark(Location::Dining, COOKIE, 58.);
+        c.t = t
+            .pre_translate(x, y)
+            .pre_scale(cookie, cookie)
+            .pre_translate(-x, -y);
         c.dot(x + 4., y + 6., 29., INK, 76);
         c.dot(x, y, 29., 0xdb8e48, 255);
         c.dot(x, y - 4., 28., 0xffc46c, 255);
@@ -235,6 +286,7 @@ fn dining(c: &mut Canvas) {
             c.dot(x + u, y + v, 5., 0x693638, 255);
         }
     }
+    c.t = t;
 }
 
 fn bedroom(c: &mut Canvas, f: &Fonts) {
@@ -291,10 +343,21 @@ fn bedroom(c: &mut Canvas, f: &Fonts) {
     c.dot(0., -51., 10., INK, 255);
     c.dot(0., 0., 10., 0xff6355, 255);
     c.t = t;
-    brick(c, 402., 515., 22., PAINT[2], 3);
-    brick(c, 902., 508., -22., PAINT[3], 4);
-    brick(c, 73., 696., 14., PAINT[0], 3);
-    brick(c, 1138., 152., 29., PAINT[1], 4);
+    let block = landmark(Location::Bedroom, STUD, 22.);
+    for (x, y, angle, color, rows) in [
+        (402., 515., 22., PAINT[2], 3),
+        (902., 508., -22., PAINT[3], 4),
+        (73., 696., 14., PAINT[0], 3),
+        (1138., 152., 29., PAINT[1], 4),
+    ] {
+        c.t = t.pre_translate(x, y).pre_scale(block, block);
+        brick(c, 0., 0., angle, color, rows);
+    }
+    let clock = landmark(Location::Bedroom, 120., 134.);
+    c.t = t
+        .pre_translate(900., 356.)
+        .pre_scale(clock, clock)
+        .pre_translate(-900., -356.);
     for x in [858., 942.] {
         c.dot(x, 311., 26., 0xfd5148, 255);
         c.line(&[(900., 361.), (x, 422.)], 13., INK, 255);
@@ -312,6 +375,7 @@ fn bedroom(c: &mut Canvas, f: &Fonts) {
     }
     c.line(&[(881., 344.), (900., 356.), (925., 328.)], 5., INK, 255);
     c.dot(900., 356., 5., INK, 255);
+    c.t = t;
 }
 fn snooker(c: &mut Canvas) {
     c.stroke(&rounded(14., 92., 1172., 649., 25.), 42., 0x134938, 255);
@@ -332,18 +396,23 @@ fn snooker(c: &mut Canvas) {
         .collect();
     c.line(&arc, 2., PAPER, 182);
     let ball = |c: &mut Canvas, x: f32, y: f32, rgb| {
+        let t = c.t;
+        let k = landmark(Location::Snooker, BALL, 38.);
+        c.t = t.pre_translate(x, y).pre_scale(k, k).pre_translate(-x, -y);
         c.dot(x + 5., y + 7., 20., 0x051327, 83);
         c.dot(x, y, 19., rgb, 255);
         rim(c, x, y, 17., 4., INK, 72);
         c.dot(x - 5., y - 7., 6., PAPER, 173);
         c.dot(x - 1., y - 10., 3., PAPER, 207);
+        c.t = t;
     };
+    let diameter = mm(BALL) / Location::Snooker.scale();
     for i in 0..5 {
         for j in 0..=i {
             ball(
                 c,
-                652. + 34. * i as f32,
-                398. + 39. * (j as f32 - i as f32 * 0.5),
+                652. + diameter * 0.87 * i as f32,
+                398. + diameter * (j as f32 - i as f32 * 0.5),
                 0xda2032,
             );
         }
@@ -360,7 +429,10 @@ fn snooker(c: &mut Canvas) {
         ball(c, x, y, col);
     }
     let t = c.t;
-    c.t = t.pre_translate(591., 507.).pre_rotate(-11.);
+    c.t = t
+        .pre_translate(597., 268.)
+        .pre_rotate(-3.)
+        .pre_scale(landmark(Location::Snooker, 1220., 285.), 1.);
     c.line(&[(-143., 0.), (136., 0.)], 14., INK, 88);
     c.poly(
         &[(-151., -15.), (134., -8.), (134., -1.), (-151., 4.)],
@@ -393,9 +465,10 @@ fn vinyl(c: &mut Canvas) {
             c.dot(x, y, r * 0.4, 0x4a4764, 255);
         }
     }
+    let lp = landmark(Location::Vinyl, 305., 222.);
     c.t = t
         .pre_translate(573., 471.)
-        .pre_scale(0.84, 0.81)
+        .pre_scale(lp, lp)
         .pre_translate(-573., -471.);
     c.fill(&rounded(444., 397., 315., 177., 12.), 0x351f42, 255);
     c.fill(&rounded(444., 386., 315., 177., 12.), 0xf69a81, 255);
@@ -444,11 +517,16 @@ fn backseat(c: &mut Canvas, f: &Fonts) {
     let t = c.t;
     // Woven lap belt, buckle and release button.
     for (x, y, angle) in [(449., 379., 18.), (896., 464., -26.)] {
-        c.t = t.pre_translate(x, y).pre_rotate(angle);
-        c.fill(&rounded(-39., -423., 78., 548., 5.), 0x111a29, 255);
+        let belt = landmark(Location::Backseat, BUCKLE, 112.);
+        c.t = t
+            .pre_translate(x, y)
+            .pre_rotate(angle)
+            .pre_scale(belt, belt);
+        let top = -423. / belt;
+        c.fill(&rounded(-39., top, 78., 125. - top, 5.), 0x111a29, 255);
         for j in -10..=10 {
             let x = j as f32 * 3.4;
-            c.line(&[(x, -422.), (x, 108.)], 1.3, PAPER, 45);
+            c.line(&[(x, top + 1.), (x, 108.)], 1.3, PAPER, 45);
         }
         c.fill(&rounded(-45., -82., 90., 98., 9.), 0xc8d4e1, 255);
         c.fill(&rounded(-38., -70., 76., 34., 5.), 0x1b2640, 255);
@@ -510,7 +588,11 @@ fn backseat(c: &mut Canvas, f: &Fonts) {
     c.dot(56., -57., 6., PAPER, 255);
     c.t = t;
     // A pair of shades left on the seat.
-    c.t = t.pre_translate(938., 216.).pre_rotate(13.);
+    let shades = landmark(Location::Backseat, SHADES, 180.);
+    c.t = t
+        .pre_translate(938., 216.)
+        .pre_rotate(13.)
+        .pre_scale(shades, shades);
     c.line(&[(-90., -26.), (90., -26.)], 11., 0xffbe59, 255);
     for x in [-45., 45.] {
         let lens = rounded(x - 40., -31., 80., 69., 26.);
@@ -626,10 +708,11 @@ fn beach(c: &mut Canvas) {
         (936., 585.),
         (314., 295.),
     ] {
+        let radius = mm(STARFISH) * 0.5 / Location::Beach.scale();
         let pts: Vec<_> = (0..10)
             .map(|j| {
                 let (s, v) = (j as f32 * TAU / 10. + x * 0.04_f32).sin_cos();
-                let r = if j % 2 == 0 { 33. } else { 13. };
+                let r = if j % 2 == 0 { radius } else { radius * 0.4 };
                 (x + r * v, y + r * s)
             })
             .collect();
@@ -683,13 +766,23 @@ fn blackboard(c: &mut Canvas, f: &Fonts) {
         (628., 631., 15., 0xf995b7),
         (530., 673., -16., 0x7de1fd),
     ] {
-        c.t = t.pre_translate(x, y).pre_rotate(a);
+        c.t = t.pre_translate(x, y).pre_rotate(a).pre_scale(
+            landmark(Location::Blackboard, CHALK, 110.),
+            landmark(Location::Blackboard, 10., 30.),
+        );
         c.fill(&rounded(-51., -9., 110., 31., 7.), INK, 90);
         c.fill(&rounded(-56., -15., 110., 30., 7.), col, 255);
         c.line(&[(-49., 10.), (47., 10.)], 6., INK, 56);
         c.t = t;
     }
-    pencil(c, 909., 413., 83., 0xffc651);
+    pencil(
+        c,
+        909.,
+        413.,
+        83.,
+        0xffc651,
+        mm(PENCIL) / Location::Blackboard.scale(),
+    );
 }
 
 const SWEETS: [(f32, f32); 5] = [
@@ -707,7 +800,11 @@ fn candy(c: &mut Canvas) {
     for (i, (x, y)) in SWEETS.into_iter().enumerate() {
         let hue = [0xe83166, 0x8845bb, 0x0badaa, 0xfa7125, 0x419de9][i];
         let t = c.t;
-        c.t = t.pre_translate(x, y).pre_rotate(i as f32 * 41. + 13.);
+        let wrapper = landmark(Location::Candy, SWEET, 160.);
+        c.t = t
+            .pre_translate(x, y)
+            .pre_rotate(i as f32 * 41. + 13.)
+            .pre_scale(wrapper, wrapper);
         for d in [-1., 1.] {
             c.poly(
                 &[
@@ -841,11 +938,17 @@ pub fn animate(s: &mut Scene, location: Location, t: f32) {
         }
         Bedroom => {
             let p = vec2(900., 356.);
-            let tip = p + Vec2::from_angle(t.floor() * TAU / 60.) * 42.;
+            let tip =
+                p + Vec2::from_angle(t.floor() * TAU / 60.) * (42. * landmark(Bedroom, 120., 134.));
             streak(s, p, tip, 2., -55., tint(0xdf4142, 0.93));
         }
         Snooker => {
-            for (x, y) in [(500., 364.), (609., 398.), (754., 398.), (901., 330.)] {
+            for (x, y) in [
+                (500., 364.),
+                (609., 398.),
+                (652. + 3.48 * mm(BALL) / Snooker.scale(), 398.),
+                (901., 330.),
+            ] {
                 let p = vec2(x - 5. + (t * 0.85).sin() * 2., y - 7.);
                 s.light(
                     p,
@@ -865,10 +968,10 @@ pub fn animate(s: &mut Scene, location: Location, t: f32) {
             }
         }
         Backseat => {
-            for x in [895., 981.] {
+            for x in [920., 956.] {
                 s.light(
-                    vec2(x - 11. + pulse * 19., 201. + (x - 895.) * 0.23),
-                    17.,
+                    vec2(x - 5. + pulse * 10., 210. + (x - 920.) * 0.23),
+                    8.,
                     -94.,
                     0xc1eaff,
                     0.52 * pulse,
@@ -904,7 +1007,7 @@ pub fn animate(s: &mut Scene, location: Location, t: f32) {
         Candy => {
             for (x, y) in SWEETS {
                 let a = 0.5 + 0.5 * (1.8 * t + x).sin();
-                s.light(vec2(x - 16. + a * 5., y - 24.), 17., -94., PAPER, 0.59 * a);
+                s.light(vec2(x - 4. + a, y - 6.), 4., -94., PAPER, 0.59 * a);
             }
         }
         Space => {

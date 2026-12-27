@@ -683,9 +683,44 @@ fn pinball(o:vec3f,d:vec3f)->vec4f {
     }
     return vec4f(color,1.);
 }
+// Reuse the live timing strip and each player's instruments from the mirror.
+// Their source rectangles follow the split-screen layout, even in a four-car race.
+fn timing(p:vec2f)->vec3f {
+    let l=cam.panels3d;
+    let ink=vec3f(.049,.088,.15);
+    if inside(p,l.body) {return pointer(front(p).rgb,p);}
+    if p.y<0. || p.y>169. || abs(p.x-600.)>600. {return vec3f(1.,.74,.28);}
+    if l.palette[0].z>0. {
+        let q=(p-vec2f(600,124))*1.55+vec2f(600,400);
+        if inside(q,vec4f(526,338,148,124)) {
+            let start=front(q);
+            return start.rgb+(1.-start.a)*ink;
+        }
+        return ink;
+    }
+    if l.cursor.z==1. {
+        // Read the course name and jump hint from the solo footer.
+        if p.x<300. || p.x>900. {
+            let x=select(p.x-20.,p.x-346.,p.x>900.);
+            let q=vec2f(x,(p.y-124.)/1.25+777.);
+            if q.y>754. && q.y<800. && q.x>0. {return front(q).rgb;}
+            return ink;
+        }
+    }
+    let width=1200./l.cursor.z;
+    let i=min(3,i32(p.x/width));
+    let r=l.panels[i].source;
+    let local=(p-vec2f((f32(i)+.5)*width,124))/min(1.14,width/384.);
+    let info=local+vec2f(181.,37.5);
+    let label=local-vec2f(61.,0.);
+    var ui=vec4f(0.);
+    if inside(info,vec4f(0,0,114,75)) {ui=front(info+r.xy);}
+    if all(abs(label)<vec2f(124,26)) {ui=front(label+r.zw);}
+    return ui.rgb+(1.-ui.a)*ink;
+}
 fn scene(d:vec3f,cleared:bool,pixel:vec2i)->vec3f {
     let o=cam.eye.xyz;
-    if d.z>.001 {
+    if d.z>.001 && cam.panels3d.cursor.w!=5. {
         let card=score_wall(o,d);
         if card.a>0. {return card.rgb;}
     }
@@ -701,6 +736,21 @@ fn scene(d:vec3f,cleared:bool,pixel:vec2i)->vec3f {
     let hit=d*depth-delta;
     let pixels=1200./l.center.w;
     let p=vec2f(600,400)+vec2f(hit.x,dot(hit,down))*pixels;
+    if l.cursor.w==5. {
+        let table=textureLoad(trackEye,pixel,0);
+        if table.a>0. {return table.rgb;}
+        if !cleared && depth>0. && facing<-.0001 && inside(p,vec4f(-4,-4,1208,177)) {
+            return timing(p);
+        }
+        var bg=garden(o,d);
+        if d.y<-.001 {
+            let floor=o.xz+d.xz*((-1.25-o.y)/d.y);
+            let halfSize=l.palette[0].xy*.5;
+            let dist=abs(floor-vec2f(.045,l.center.z+halfSize.y+.11))-halfSize;
+            bg*=.64+.36*smoothstep(-.12,.11,max(dist.x,dist.y));
+        }
+        return bg;
+    }
     if l.cursor.w==2. {
         let origin=vec3f(600,400,0)-vec3f(delta.x,dot(delta,down),dot(delta,normal))*pixels;
         let table=pinball(origin,vec3f(d.x,dot(d,down),facing));

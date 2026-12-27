@@ -1,6 +1,9 @@
 //! Small objects in the unused end of the road-marking atlas.
 use super::*;
-use crate::racing::race::{Track, WIDTH};
+use crate::racing::{
+    race::{GAP_CENTER, Track, WIDTH},
+    tracks::Obstacle,
+};
 
 const COUNT: usize = 5;
 fn slot(index: usize) -> f32 {
@@ -11,10 +14,61 @@ pub struct Prop {
     pos: Vec2,
     angle: f32,
     scale: f32,
+    radius: f32,
     index: usize,
 }
 
+// Physical width in mm, width of the artwork in atlas pixels and
+// clearance around its centre in atlas pixels (including the shadow).
+fn dimensions(location: Location, index: usize) -> (f32, f32) {
+    use Location::*;
+    let (width, pixels, radius) = match (location, index) {
+        (Desktop, 0 | 1) | (Blackboard, 0) => (PENCIL, 80., 41.),
+        (Desktop, 2) => (76., 52., 41.), // sticky note
+        (Desktop, _) => (KEY, 46., 37.),
+        (Dining, 0) => (COOKIE, 52., 31.),
+        (Dining, 1) => (88., 52., 31.),
+        (Dining, 2) => (100., 51., 40.),
+        (Dining, _) => (MUG, 50., 39.), // cup excluding handle
+        (Bedroom, 0..=2) => (STUD, 22., if index == 0 { 51. } else { 44. }),
+        (Bedroom, _) => (16., 49., 38.),
+        (Snooker, 4) => (24., 38., 31.),
+        (Snooker, _) => (BALL, 48., 29.),
+        (Vinyl, 0) => (178., 62., 36.), // 7 inch single
+        (Vinyl, 1) => (38., 48., 29.),  // spindle adapter
+        (Vinyl, 2) => (58., 39., 40.),
+        (Vinyl, _) => (101., 69., 45.),
+        (Backseat, 0 | 1) => (BUCKLE, 46., 42.),
+        (Backseat, 2) => (SHADES, 68., 39.),
+        (Backseat, _) => (24., 54., 32.),  // spare toy wheels
+        (Beach, 0 | 1) => (90., 62., 37.), // cocktail umbrellas
+        (Beach, 2 | 3) => (STARFISH, 68., 35.),
+        (Beach, _) => (86., 74., 38.),
+        (Blackboard, 1 | 2) => (52., 60., 34.),
+        (Blackboard, 3) => (115., 64., 39.),
+        (Blackboard, _) => (135., 64., 41.),
+        (Candy, 0 | 1) => (SWEET, 76., 42.),
+        (Candy, 2) => (78., 64., 43.),
+        (Candy, _) => (84., 58., 33.),
+        (Space, 0 | 1) => (85., 48., 39.), // model planets
+        (Space, 2) => (43., 54., 32.),
+        (Space, 3) => (70., 50., 41.),
+        (Space, _) => (88., 74., 41.),
+    };
+    let scale = mm(width) / pixels;
+    (scale, scale * radius)
+}
+
 impl Prop {
+    #[cfg(any(target_os = "linux", target_os = "windows"))]
+    pub(in crate::racing) fn placement(&self) -> (usize, Vec2, Vec2) {
+        (
+            self.index,
+            self.pos,
+            Vec2::from_angle(self.angle) * self.scale,
+        )
+    }
+
     pub fn draw(&self, scene: &mut Scene, y: f32) {
         scene.circuit_sprite(
             self.pos,
@@ -25,31 +79,121 @@ impl Prop {
     }
 }
 
+// Keep loose objects off the fixed artwork, including the animated parts.
+// Bounds use the same board coordinates as the landmark centres.
+fn overlaps_landmark(location: Location, pos: Vec2, radius: f32) -> bool {
+    use Location::*;
+    let scale = location.scale();
+    let p = pos / scale;
+    let r = radius / scale;
+    let near = |x, y, w, h| {
+        let d = (p - vec2(x, y)).abs() - vec2(w, h);
+        d.max(Vec2::ZERO).length_squared() < r * r
+    };
+    match location {
+        Desktop => near(570., 400., 177., 145.) || near(1005., 640., 53., 56.),
+        Dining => {
+            near(486., 350., 107., 75.)
+                || near(770., 344., 36., 28.)
+                || near(590., 675., 77., 36.)
+                || near(76., 143., 16., 16.)
+                || near(1123., 686., 16., 16.)
+        }
+        Bedroom => {
+            near(314., 395., 110., 137.)
+                || near(900., 356., 72., 73.)
+                || near(630., 650., 140., 154.)
+        }
+        Snooker => {
+            near(622., 404., 302., 112.)
+                || near(577., 263., 386., 34.)
+                || POCKET_X
+                    .iter()
+                    .any(|&x| POCKET_Y.iter().any(|&y| near(x, y, 30., 30.)))
+        }
+        Vinyl => near(592., 471., 138., 98.) || SPEAKERS.iter().any(|&x| near(x, 446., 62., 102.)),
+        Backseat => {
+            near(614., 361., 112., 107.)
+                || near(938., 216., 44., 30.)
+                || near(449., 379., 42., 55.)
+                || near(896., 464., 42., 55.)
+        }
+        Beach => near(650., 394., 208., 124.) || near(867., 384., 31., 25.),
+        Blackboard => {
+            near(579., 332., 247., 79.) || near(909., 413., 8., 45.) || near(580., 632., 75., 55.)
+        }
+        Candy => SWEETS.iter().any(|&(x, y)| near(x, y, 18., 18.)),
+        Space => near(512., 333., 121., 94.) || near(346., 441., 43., 56.),
+    }
+}
+
 // Seed independently of the opponents so the landmarks stay put on retries.
 pub fn scatter(track: &Track) -> Vec<Prop> {
     let mut rng = fastrand::Rng::with_seed(410 + track.location as u64);
     let mut props: Vec<Prop> = Vec::new();
-    for (side, offset) in [(-1., 25.), (1., 25.), (-1., 149.), (1., 149.)] {
+    let table = vec2(1200., 800.) * track.location.scale();
+    // The jump scenery extends past the rails. Reserve each object's full
+    // footprint in its own orientation, including the covers of both books.
+    let jumps: Vec<_> = track
+        .ramps
+        .iter()
+        .map(|ramp| {
+            let (p, dir) = track.sample(ramp.s + GAP_CENTER);
+            let half = match ramp.over {
+                Obstacle::Books => vec2(244., 177.),
+                Obstacle::Inlet => vec2(122., 230.),
+                Obstacle::Belt => vec2(52., 265.),
+                Obstacle::Spade => vec2(62., 228.),
+                Obstacle::Train => vec2(28., 210.),
+                _ => vec2(28., 170.),
+            };
+            (p, dir, half)
+        })
+        .collect();
+    // Start beside the road. On crowded tables, make a second pass
+    // through the remaining gaps with the two smallest objects.
+    let mut compact = [0, 1, 2, 3, 4];
+    compact.sort_by(|&a, &b| {
+        dimensions(track.location, a)
+            .1
+            .total_cmp(&dimensions(track.location, b).1)
+    });
+    for band in 0..20 {
+        let side = if band % 2 == 0 { -1. } else { 1. };
+        let offset = 30. + ((band % 10) / 2) as f32 * 82.;
+        if props.len() as f32 >= track.length / 60. {
+            break;
+        }
         let mut s = 0.;
         let mut choices = [0, 1, 2, 3, 4];
         while s < track.length {
             rng.shuffle(&mut choices);
             for index in choices {
                 let (p, dir) = track.sample(s);
-                s += 103. + rng.f32() * 59.;
-                let scale = 0.84 + rng.f32() * 0.80;
-                let radius = 39. * scale;
+                s += if band < 10 {
+                    74. + rng.f32() * 55.
+                } else {
+                    35. + rng.f32() * 22.
+                };
+                let index = if band < 10 { index } else { compact[index % 2] };
+                let (scale, radius) = dimensions(track.location, index);
                 let pos = p + dir.perp() * side * (WIDTH + radius + offset + rng.f32() * 54.);
-                if track
-                    .path
-                    .iter()
-                    .any(|v| v.distance_squared(pos) < (WIDTH + radius + 16.).powi(2))
+                if pos.min(table - pos).min_element() < radius
+                    || overlaps_landmark(track.location, pos, radius)
+                    || jumps.iter().any(|&(p, dir, half)| {
+                        let d = vec2(dir.dot(pos - p), dir.perp_dot(pos - p)).abs() - half;
+                        d.max(Vec2::ZERO).length_squared() < radius * radius
+                    })
+                    || track
+                        .path
+                        .iter()
+                        .any(|v| v.distance_squared(pos) < (WIDTH + radius + 26.).powi(2))
                     || track.hazards.iter().any(|h| {
                         matches!(h.kind, crate::racing::hazards::Kind::Area(_))
-                            && (h.pos + h.dir * 118.).distance_squared(pos) < (radius + 65.).powi(2)
+                            && (h.pos + h.dir * 128.).distance_squared(pos) < (radius + 76.).powi(2)
                     })
                     || props.iter().any(|other| {
-                        other.pos.distance_squared(pos) < (radius + 39. * other.scale).powi(2)
+                        other.pos.distance_squared(pos) < (radius + other.radius).powi(2)
                     })
                 {
                     continue;
@@ -58,6 +202,7 @@ pub fn scatter(track: &Track) -> Vec<Prop> {
                     pos,
                     index,
                     scale,
+                    radius,
                     angle: rng.f32() * 1.7 - 0.85,
                 });
             }
@@ -92,8 +237,7 @@ fn object(c: &mut Canvas, f: &Fonts, location: Location, i: usize) {
     let col = [0xff5756, 0x38afea, GOLD, 0x63d69d, 0xd689ff][i];
     match (location, i) {
         (Desktop, 0 | 1) | (Blackboard, 0) => {
-            c.t = c.t.pre_scale(0.22, 0.34);
-            pencil(c, 0., 0., 0., col);
+            pencil(c, 0., 0., 0., col, 80.);
         }
         (Desktop, 2) => {
             tile(c, 52., 52., 0xffe874);
@@ -166,13 +310,21 @@ fn object(c: &mut Canvas, f: &Fonts, location: Location, i: usize) {
             c.text(&f.sans, ["3", "2", "1", "8"][i], 0., 0., 16., INK, 0.);
             c.dot(-12., -13., 5., PAPER, 158);
         }
-        (Vinyl, 0 | 1) => {
+        (Vinyl, 0) => {
             disk(c, 31., 0x151426);
             for r in [16., 21., 26.] {
                 rim(c, 0., 0., r, 1., PAPER, 64);
             }
             c.dot(0., 0., 12., col, 255);
             c.dot(0., 0., 3., PAPER, 255);
+        }
+        (Vinyl, 1) => {
+            disk(c, 24., GOLD);
+            for i in 0..3 {
+                let p = Vec2::from_angle(i as f32 * TAU / 3.) * 14.;
+                c.dot(p.x, p.y, 7., INK, 255);
+            }
+            c.dot(0., 0., 5., INK, 255);
         }
         (Vinyl, 2) => {
             tile(c, 39., 60., INK);
@@ -342,6 +494,48 @@ fn object(c: &mut Canvas, f: &Fonts, location: Location, i: usize) {
             tile(c, 26., 36., GOLD);
             c.dot(0., 0., 9., PAPER, 255);
             c.dot(0., 0., 5., INK, 255);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::racing::{
+        TRACKS,
+        race::{RACERS, Race},
+    };
+
+    #[test]
+    fn loose_and_fixed_stationery_use_the_same_toy_scale() {
+        for location in [Location::Desktop, Location::Blackboard] {
+            let (scale, _) = dimensions(location, 0);
+            assert!((80. * scale / TOY_LENGTH - 175. / 30.).abs() < 0.001);
+        }
+        let (cap, _) = dimensions(Location::Desktop, 3);
+        let key = landmark(Location::Desktop, KEY, 17.);
+        assert!((cap * 46. - key * 17. * Location::Desktop.scale()).abs() < 0.001);
+    }
+
+    #[test]
+    fn scenery_fits_beside_the_road_at_full_size() {
+        for id in 0..TRACKS.len() {
+            let track = Race::new(id, 1, [0; RACERS], 0).track;
+            let table = vec2(1200., 800.) * track.location.scale();
+            for (i, prop) in track.props.iter().enumerate() {
+                assert!(prop.pos.min(table - prop.pos).min_element() >= prop.radius);
+                assert!(
+                    track
+                        .path
+                        .iter()
+                        .all(|&v| v.distance(prop.pos) >= WIDTH + prop.radius)
+                );
+                assert!(
+                    track.props[..i]
+                        .iter()
+                        .all(|other| other.pos.distance(prop.pos) >= other.radius + prop.radius)
+                );
+            }
         }
     }
 }

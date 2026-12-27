@@ -3,13 +3,17 @@
 use super::{
     hazards::{Hazard, Kind, Surface},
     pinball::{BONUS_TIME, HIT_POINTS, PAD_POINTS, Pinball},
-    tracks::{Location, Road, TRACKS},
+    tracks::{Location, Obstacle, Road, TRACKS},
 };
 use glam::{Vec2, vec2};
 use std::f32::consts::PI;
 
 pub const LAPS: usize = 3;
 pub const WIDTH: f32 = 73.;
+// Measured along the centre line from the orange take-off stripe.
+pub const GAP_START: f32 = 10.;
+pub const GAP_END: f32 = 48.;
+pub const GAP_CENTER: f32 = (GAP_START + GAP_END) * 0.5;
 const GATES: usize = 4;
 pub const DRIFT_TIME: f32 = 0.20;
 pub const JUMP_DELAY: f32 = 1.1;
@@ -119,6 +123,12 @@ pub struct Pad {
     pub power: Power,
 }
 
+#[derive(Clone, Copy)]
+pub struct Ramp {
+    pub s: f32,
+    pub over: Obstacle,
+}
+
 pub struct Track {
     pub location: Location,
     pub crossings: [f32; 3],
@@ -126,7 +136,7 @@ pub struct Track {
     distance: Vec<f32>,
     pub length: f32,
     pub pads: Vec<Pad>,
-    pub ramps: Vec<f32>,
+    pub ramps: Vec<Ramp>,
     pub hazards: Vec<Hazard>,
     pub props: Vec<super::scenery::props::Prop>,
 }
@@ -181,7 +191,14 @@ impl Track {
             distance,
             length,
             pads: Vec::new(),
-            ramps: course.jumps.iter().map(|&i| crossings[i] - 55.).collect(),
+            ramps: course
+                .jumps
+                .iter()
+                .map(|&(percent, over)| Ramp {
+                    s: length * percent / 100. - GAP_CENTER,
+                    over,
+                })
+                .collect(),
             hazards: Vec::new(),
             props: Vec::new(),
         };
@@ -399,6 +416,8 @@ impl Coat {
 }
 
 pub const TOY_SCALE: f32 = 0.91;
+// The Roadster has its rear at -23 and front bumper at +24.
+pub const TOY_LENGTH: f32 = 47. * TOY_SCALE;
 pub const TOY_TILT: f32 = 0.46;
 pub fn wheel_gauge(model: usize) -> f32 {
     match model {
@@ -427,6 +446,7 @@ pub struct Driver {
     attack_delay: f32,
     steering: f32,
     pub finish: Option<f32>,
+    final_lap_at: Option<f32>,
     pub model: usize,
     road: Road,
     pub outside: f32,
@@ -447,6 +467,10 @@ pub struct Driver {
     best: f32,
 }
 impl Driver {
+    pub fn show_final_lap(&self, time: f32) -> bool {
+        self.finish.is_none() && self.final_lap_at.is_some_and(|start| time - start < 2.5)
+    }
+
     pub fn lap(&self, track: &Track) -> usize {
         (self.progress / track.length)
             .floor()
@@ -877,16 +901,35 @@ impl Driver {
         None
     }
 
+    // Recover a car length past a missed jump, clear of the obstacle.
+    fn missed_jump(&mut self, track: &Track) -> bool {
+        if self.height > 0. {
+            return false;
+        }
+        for ramp in &track.ramps {
+            let along = (self.progress - ramp.s).rem_euclid(track.length);
+            if (GAP_START..GAP_END).contains(&along) {
+                self.safe_progress = self.progress - along + GAP_END + TOY_LENGTH;
+                self.wreck(match ramp.over {
+                    Obstacle::Books | Obstacle::Inlet => Crash::Fall,
+                    _ => Crash::Explosion,
+                });
+                return true;
+            }
+        }
+        false
+    }
+
     fn take_off(&mut self, track: &Track, previous: f32) -> bool {
         if self.height > 0. || self.progress <= previous {
             return false;
         }
-        for &ramp in &track.ramps {
-            let since = (self.progress - ramp).rem_euclid(track.length);
+        for ramp in &track.ramps {
+            let since = (self.progress - ramp.s).rem_euclid(track.length);
             if since >= self.progress - previous {
                 continue;
             }
-            let speed = self.velocity.dot(track.sample(ramp).1);
+            let speed = self.velocity.dot(track.sample(ramp.s).1);
             if speed > 65. {
                 self.vertical_speed = 180. + speed.min(300.) * 0.32;
                 return true;
@@ -1101,6 +1144,7 @@ impl Race {
                 attack_delay: 0.,
                 steering: 0.,
                 finish: None,
+                final_lap_at: None,
                 model: models[i],
                 road: track.location.road(),
                 outside: 0.,
@@ -1308,6 +1352,12 @@ impl Race {
             }
             d.outside = 0.;
             d.safe_progress = progress;
+            if d.missed_jump(&self.track) {
+                if i < self.players {
+                    self.cues.push(Cue::Bump);
+                }
+                continue;
+            }
             for &hazard in &self.track.hazards {
                 if let Some(cue) = d.contact(hazard) {
                     if i < self.players {
@@ -1343,8 +1393,16 @@ impl Race {
                 if i < self.players {
                     self.cues.push(Cue::Finish)
                 }
-            } else if i < self.players && d.lap(&self.track) > old_lap {
-                self.cues.push(Cue::Lap)
+            } else {
+                let lap = d.lap(&self.track);
+                // Also catch a driver who cleared the rail over the stripe
+                // and only regained the course on the far side.
+                if lap == LAPS {
+                    d.final_lap_at.get_or_insert(self.time);
+                }
+                if i < self.players && lap > old_lap {
+                    self.cues.push(Cue::Lap)
+                }
             }
             d.angle = (d.angle + PI).rem_euclid(2. * PI) - PI;
         }
@@ -1643,6 +1701,103 @@ mod tests {
     }
 
     #[test]
+    fn final_lap_notice_is_per_car_and_only_appears_once() {
+        let mut race = Race::new(0, 2, [0; RACERS], 0);
+        race.time = 0.;
+        let cross = |race: &mut Race, i: usize, lap: usize| {
+            let d = &mut race.drivers[i];
+            d.progress = race.track.length * lap as f32 - 0.5;
+            let (p, dir) = race.track.sample(d.progress);
+            d.pos = p;
+            d.angle = dir.to_angle();
+            d.velocity = dir * 200.;
+            race.step(&[Input::default(); 4]);
+        };
+        cross(&mut race, 0, 1);
+        assert!(!race.drivers[0].show_final_lap(race.time));
+        cross(&mut race, 0, LAPS - 1);
+        assert!(race.drivers[0].show_final_lap(race.time));
+        assert!(!race.drivers[1].show_final_lap(race.time));
+        race.time += 2.6;
+        cross(&mut race, 0, LAPS - 1);
+        assert!(!race.drivers[0].show_final_lap(race.time));
+        race.drivers[0].pos = race.track.sample(90.).0;
+        cross(&mut race, 1, LAPS - 1);
+        assert!(race.drivers[1].show_final_lap(race.time));
+        cross(&mut race, 1, LAPS);
+        assert!(!race.drivers[1].show_final_lap(race.time));
+    }
+
+    #[test]
+    fn rivals_can_clear_each_jump_at_race_speed() {
+        for (course, info) in TRACKS.iter().enumerate() {
+            if info.jumps.is_empty() {
+                continue;
+            }
+            let mut race = Race::new(course, 0, [0, 1, 2, 3, 1, 0], 0);
+            let mut cleared = vec![0; info.jumps.len()];
+            for _ in 0..120 * 240 {
+                let before = race.drivers;
+                race.step(&[Input::default(); 4]);
+                for (j, ramp) in race.track.ramps.iter().enumerate() {
+                    for (i, d) in race.drivers.iter().enumerate() {
+                        let end =
+                            ramp.s + GAP_END + (d.lap(&race.track) - 1) as f32 * race.track.length;
+                        if before[i].progress < end && d.progress >= end && d.height > 0. {
+                            cleared[j] += 1;
+                            if i == 0 && d.lap(&race.track) == 1 {
+                                println!("{} {:?} at {:.2}", info.name, ramp.over, race.time);
+                            }
+                        }
+                    }
+                }
+                if race.drivers.iter().all(|d| d.finish.is_some()) {
+                    break;
+                }
+            }
+            println!("{}: {cleared:?} successful jumps", info.name);
+            assert!(race.drivers.iter().all(|d| d.finish.is_some()));
+            assert!(cleared.iter().all(|&n| n >= RACERS * LAPS - 2));
+        }
+    }
+
+    #[test]
+    fn a_short_landing_recovers_beyond_each_obstacle() {
+        let mut gaps = 0;
+        for id in 0..TRACKS.len() {
+            let mut race = Race::new(id, 1, [0; RACERS], 0);
+            race.time = 0.;
+            for ramp in race.track.ramps.clone() {
+                gaps += 1;
+                let d = &mut race.drivers[0];
+                let s = ramp.s + race.track.length;
+                d.progress = s + (GAP_START + GAP_END) * 0.5;
+                let (pos, dir) = race.track.sample(d.progress);
+                d.pos = pos;
+                d.angle = dir.to_angle();
+                d.velocity = dir * 75.;
+                d.height = 2.;
+                d.vertical_speed = -140.;
+                let input = [Input::default(); 4];
+                race.step(&input);
+                assert!(race.drivers[0].crash.is_none());
+                race.step(&input);
+                let crash = match ramp.over {
+                    Obstacle::Inlet | Obstacle::Books => Crash::Fall,
+                    _ => Crash::Explosion,
+                };
+                assert_eq!(race.drivers[0].crash, Some(crash));
+                for _ in 0..90 {
+                    race.step(&input);
+                }
+                assert!(race.drivers[0].progress > s + GAP_END);
+                assert!(race.drivers[0].crash.is_none());
+            }
+        }
+        assert_eq!(gaps, 10);
+    }
+
+    #[test]
     fn ramps_launch_once_per_forward_pass_and_land_on_the_road() {
         let mut jumping = 0;
         for (id, course) in TRACKS.iter().enumerate() {
@@ -1655,7 +1810,7 @@ mod tests {
             }
             for ramp in race.track.ramps.clone() {
                 let d = &mut race.drivers[0];
-                let s = ramp + race.track.length;
+                let s = ramp.s + race.track.length;
                 let (pos, dir) = race.track.sample(s - 1.);
                 d.progress = s + 1.;
                 d.velocity = -dir * 190.;
@@ -1670,6 +1825,7 @@ mod tests {
                 for _ in 0..95 {
                     race.step(&[Input::default(); 4]);
                     let d = &race.drivers[0];
+                    assert!(d.crash.is_none(), "{}", course.name);
                     peak = peak.max(d.height);
                     if d.height > 18. {
                         let mut air = *d;

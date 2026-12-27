@@ -59,10 +59,11 @@ pub(super) fn target(scene: &mut Scene, t: &Target) {
     }
     // The red cap compresses, then pops back up on its chrome base.
     disc(scene, origin + vec3(2., 4., -1.), 21., 0x080e17, 0.6);
+    let tabletop = scene.model_mesh.is_some();
     let mut m = Model {
         scene,
-        origin,
-        matrix: Mat3::from_rotation_x(0.46),
+        origin: if tabletop { t.pos.extend(0.) } else { origin },
+        matrix: Mat3::from_rotation_x(if tabletop { 0. } else { 0.46 }),
     };
     m.drum([0., 0., 1.], 20., 3., Vec3::Z, RUBBER);
     m.drum([0., 0., 4.], 17.5, 5., Vec3::Z, CHROME);
@@ -83,7 +84,7 @@ pub(super) fn target(scene: &mut Scene, t: &Target) {
             vec3(a.sin() * r, -a.cos() * r, z + 5.)
         };
         let tr = |pt| m.origin + m.matrix * pt;
-        m.scene.triangle(
+        m.triangle(
             [vec3(0., 0., z + 5.), point(i), point(i + 1)].map(tr),
             tint(CREAM, 1., 0.),
         );

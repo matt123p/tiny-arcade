@@ -275,8 +275,11 @@ impl Actions {
                 ..Default::default()
             });
         }
-        let rt = wall.input(0, right, rt);
-        let lt = wall.input(1, left, lt);
+        let (rt, lt) = if layout.tabletop() {
+            (rt, lt)
+        } else {
+            (wall.input(0, right, rt), wall.input(1, left, lt))
+        };
         let right = right.and_then(|(o, d)| layout.hit(o, d));
         let (pointer, trigger) = if launcher {
             let left = left.and_then(|(o, d)| layout.hit(o, d));

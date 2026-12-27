@@ -55,6 +55,8 @@ pub struct WorldVertex {
 #[derive(Default)]
 pub struct Layers {
     #[cfg(any(target_os = "linux", target_os = "windows"))]
+    pub rally: Option<Box<crate::racing::table::Table>>,
+    #[cfg(any(target_os = "linux", target_os = "windows"))]
     pub golf: Option<crate::golf::world::World>,
     #[cfg(any(target_os = "linux", target_os = "windows"))]
     pub scope: Option<Vec<WorldVertex>>,
@@ -73,6 +75,8 @@ pub struct Layers {
 
 pub struct Scene {
     pub layers: Layers,
+    // A tabletop keeps solid models separate from the artwork under their feet.
+    pub model_mesh: Option<Vec<WorldVertex>>,
     // Split views share the same world vertices. The HUD follows in screen space.
     pixels: Vec2,
     world_end: u32,
@@ -98,6 +102,7 @@ impl Scene {
         let mut s = Self {
             layers: Default::default(),
             vertices: Vec::with_capacity(32000),
+            model_mesh: None,
             level_depth: false,
             playfield_lights: vec![],
             extent: extent(w, h),
@@ -190,6 +195,7 @@ impl Scene {
         let mut s = Self {
             layers: Default::default(),
             vertices: Vec::with_capacity(64000),
+            model_mesh: None,
             level_depth,
             playfield_lights: vec![],
             extent: extent(w, h),
@@ -1044,6 +1050,19 @@ impl Gpu {
         self.draw_range(scene, board, 0..split, gpu::Color::BLACK);
     }
 
+    // The mirror has already consumed the chase cameras. Reuse the board for
+    // the entire painted circuit, including rubber marks and contact shadows.
+    #[cfg(any(target_os = "windows", target_os = "linux"))]
+    pub fn vr_circuit(&self, surface: &Scene, board: &gpu::TextureView) {
+        self.upload_vertices(surface);
+        self.draw_range(
+            surface,
+            board,
+            0..surface.vertices.len() as u32,
+            gpu::Color::BLACK,
+        );
+    }
+
     #[cfg(any(target_os = "windows", target_os = "linux"))]
     pub fn vr_relief(&self, scene: &Scene, board: &gpu::TextureView, view: [f32; 4]) {
         self.queue
@@ -1195,7 +1214,7 @@ mod tests {
             futures_lite::future::block_on(Gpu::new(&gpu::Instance::default(), None, 1200, 800));
         for (mode, count) in [("solo", 1), ("duo", 2), ("trio", 4), ("race", 4)] {
             let mut rally = crate::racing::Rally::preview(mode, 6, Some(10.));
-            let scene = rally.render(&gpu, 1200, 800);
+            let scene = rally.render_view(&gpu, 1200, 800, false);
             assert_eq!(scene.clips.len(), count);
             assert_eq!(scene.cameras.len(), count + 1);
             assert!(scene.fits_vertex_buffer());

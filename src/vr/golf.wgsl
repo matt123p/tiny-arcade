@@ -7,6 +7,7 @@ struct View {
 }
 @group(0) @binding(0) var<uniform> view: View;
 @group(0) @binding(1) var board: texture_2d<f32>;
+@group(0) @binding(2) var linear: sampler;
 struct Out {
     @builtin(position) position: vec4f,
     @location(0) color: vec3f,
@@ -25,6 +26,17 @@ struct Out {
     return Out(vec4f(xy,depth-.035,depth),color,depth,color.yz,delta);
 }
 @fragment fn fs(v:Out)->@location(0) vec4f{
+    if view.scope.z > 0. {
+        // Average across the projected pixel to soften distant lane markings.
+        let dx=dpdx(v.uv)*.25;
+        let dy=dpdy(v.uv)*.25;
+        if v.color.x >= 0. { return vec4f(v.color,1.); }
+        let ink=textureSampleLevel(board,linear,v.uv-dx-dy,0.)+
+                textureSampleLevel(board,linear,v.uv+dx-dy,0.)+
+                textureSampleLevel(board,linear,v.uv-dx+dy,0.)+
+                textureSampleLevel(board,linear,v.uv+dx+dy,0.);
+        return vec4f(ink.rgb*(-.25*v.color.x),1.);
+    }
     var color=v.color;
     if color.x<0. {
         color=textureLoad(board,vec2i(v.uv*vec2f(textureDimensions(board))),0).rgb;

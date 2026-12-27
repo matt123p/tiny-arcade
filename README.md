@@ -62,7 +62,7 @@ Sit facing forward. Press **F8** to recenter at any time. Keep the desktop mirro
 - **Marble Drift** places a [floating 3D course](docs/VRMarbleDrift.png) in front of your seat. Lean to judge the edges of a bridge. Point and pull the right trigger to select a level, steer with the left stick and hold **A** to brake. The route strip sits above the track.
 - **Vector Siege** puts the battlefield behind a circular tank sight. Lean to look through the scope. Turn the hull with the two thumbsticks to aim and squeeze the right trigger to fire.
 - **Mini-Golf** puts you on a full nine-hole course. Follow the paths between numbered tees, scout a bank shot or teleport back to the ball. The desktop mirror shows the current hole from above.
-- **Pocket Rally** puts the race on a wide screen in the garden. Use a keyboard or gamepad to steer.
+- **Pocket Rally** sets up a [toy racetrack in the garden](docs/VRRally.png). Lean over the table or move around it. Flick the right motion-controller stick left or right to switch sides, or forward and back to step closer or farther away. Press the stick or **F8** to return to the starting view.
 - **Nova Patrol, Volt Vixen, Prism Break, Comet Quarry and Ember Ferry** float in themed environments. The music pans as you turn your head, and its volume drives the glow around the playfield.
 - **Pinball** puts an inclined cabinet in front of you with metal rails, a spring plunger and solid flippers. Each table has its own [illustrated backglass](docs/Pinball.md#vr-backbox). Look between the speakers for the amber score, ball count and active bonus. Select a table with the right trigger. Hold A to pull the plunger and release it to launch. Use each trigger for its own flipper.
 - **Solitaire and Reef Sweep** sit on a tilted board on a wooden desk overlooking a lake. Watch clouds drift and birds fly past the windows as the water ripples below. A brief shower passes through about every 20 minutes.
@@ -331,11 +331,17 @@ Launch directly with `--marble`. See the [design notes and reference links](docs
 
 ## Pocket Rally
 
-Race six toys over three laps on ten tabletop circuits. Start with the Roadster on Desktop Dash, then try the Buggy on sand or the Tank on sticky roads. Two drivers can share a keyboard. Add controllers for up to four players in split screen.
+Race six toys over three laps on ten tabletop circuits. Start with the Roadster on Desktop Dash, then try the Buggy on sand or the Tank on sticky roads. Two drivers can share a keyboard. Add controllers for up to four players in split screen. A chequered **FINAL LAP** banner appears in your view when you start lap three.
+
+In [VR](#seated-vr-on-windows-and-linux), the whole circuit sits on a table. The Roadster stays 30 mm long on every course. [Lean in to watch the cars](docs/VRRallyClose.png) or use the right motion-controller stick to change sides and distance. Look for the coloured marker above your car and the timing board across the track. The monitor keeps the usual chase cameras for local players.
 
 Press **C** or click the map to [compare all ten circuits](docs/RallyCourses.png). Use **[ / ]** to cycle through them. Choose a car with **Left / Right**, press **R** to change the rivals and **Enter** to get ready. On a controller, use Select for the course picker and the shoulders to cycle.
 
 Your car accelerates automatically. Steer with **Left / Right**, hold **Up** for extra speed, use **Down** to brake or reverse and tap **Space** to jump. Press **Esc** to pause.
+
+**Orange ramps** launch you automatically. Line up before take-off and carry enough speed to clear the striped landing edge. If you fall short, your car returns just beyond the obstacle.
+
+**Try the five jumps on [Bedroom Floor](docs/RallyBooks.png).** Leap from one storybook to the next, clear a toy train, a wall of building bricks and a bundle of pencils, then jump between the last two books. Look for the orange dots on the course map to plan your approach.
 
 On a controller, tilt the **left stick** left or right. A small tilt gives a gentle turn. Moving the stick up or down has no effect on speed. Hold **RT** or **RB** for extra gas, **LT** or **LB** to brake or reverse, and tap **X** or **Y** to jump. In a solo race you can pick up the controller even if you started with the keyboard.
 

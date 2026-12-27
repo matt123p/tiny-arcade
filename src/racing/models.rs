@@ -124,16 +124,30 @@ impl Model<'_> {
 }
 
 pub fn racing_toy(scene: &mut Scene, d: &Driver, player: usize, scale: f32) {
+    pitched_toy(scene, d, player, scale, d.vertical_speed * 0.0012)
+}
+
+pub(super) fn pitched_toy(scene: &mut Scene, d: &Driver, player: usize, scale: f32, pitch: f32) {
     let yaw = d.yaw();
-    let matrix = Mat3::from_rotation_x(TOY_TILT) * Mat3::from_rotation_z(yaw) * (TOY_SCALE * scale);
+    let tabletop = scene.model_mesh.is_some();
+    let tilt = if tabletop { 0. } else { TOY_TILT };
+    let matrix = Mat3::from_rotation_x(tilt) * Mat3::from_rotation_z(yaw) * (TOY_SCALE * scale);
     let origin = d.pos.extend((d.pos.y - 1600.) * 0.045);
     shadow(scene, origin, matrix, d.height);
+    let pitch = Mat3::from_rotation_y(-pitch);
+    // The desktop camera fakes altitude with a screen offset and magnification.
+    let (origin, matrix) = if tabletop {
+        (d.pos.extend(d.height), matrix * pitch)
+    } else {
+        (
+            origin + vec3(0., -d.height * 0.64, d.height),
+            matrix * pitch * (1. + d.height * 0.012),
+        )
+    };
     let mut m = Model {
         scene,
-        origin: origin + vec3(0., -d.height * 0.64, d.height),
-        matrix: matrix
-            * Mat3::from_rotation_y(-d.vertical_speed * 0.0012)
-            * (1. + d.height * 0.012),
+        origin,
+        matrix,
     };
     m.toy(d.model, PAINT[player], d.progress / 7., d.paint);
 }
@@ -241,10 +255,15 @@ pub fn trackside(scene: &mut Scene, race: &super::race::Race) {
                 continue;
             }
             previous = Some(p);
+            let (z, tilt) = if scene.model_mesh.is_some() {
+                (0., 0.)
+            } else {
+                ((p.y - 1600.) * 0.045, 0.46)
+            };
             let mut m = Model {
                 scene,
-                origin: p.extend((p.y - 1600.) * 0.045),
-                matrix: Mat3::from_rotation_x(0.46) * Mat3::from_rotation_z(dir.to_angle()),
+                origin: p.extend(z),
+                matrix: Mat3::from_rotation_x(tilt) * Mat3::from_rotation_z(dir.to_angle()),
             };
             m.body([2., 3., 0.], [19., 19., 2.], 3., 0x563539);
             m.body([0., 0., 2.], [18., 18., 4.], 2., 0xff5d2b);

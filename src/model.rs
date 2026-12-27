@@ -16,7 +16,7 @@ impl Model<'_> {
         let normal = (points[1] - points[0])
             .cross(points[2] - points[0])
             .normalize_or_zero();
-        if normal.z <= 0. {
+        if normal.z <= 0. && self.scene.model_mesh.is_none() {
             return;
         }
         let sun = vec3(-0.42, -0.56, 0.71);
@@ -28,6 +28,13 @@ impl Model<'_> {
         }
     }
     pub fn triangle(&mut self, points: [Vec3; 3], rgba: [f32; 4]) {
+        if let Some(mesh) = &mut self.scene.model_mesh {
+            mesh.extend(points.map(|p| crate::render::WorldVertex {
+                p: p.to_array(),
+                color: [rgba[0], rgba[1], rgba[2]],
+            }));
+            return;
+        }
         let heights = points.map(|v| (v.z - self.origin.z).max(0.));
         self.scene.relief_triangle(points, [rgba; 3], heights);
     }
@@ -56,6 +63,11 @@ impl Model<'_> {
         let bottom = ring(0., -h);
         let shoulder = ring(0., h - k);
         let top = ring(k, h);
+        if self.scene.model_mesh.is_some() {
+            let mut underside = bottom;
+            underside.reverse();
+            self.face(&underside, color);
+        }
         if r == 0. {
             self.face(&[top[0], top[2], top[4], top[6]], color);
         } else {

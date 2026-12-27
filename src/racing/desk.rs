@@ -2,7 +2,7 @@
 use super::hazards::Kind;
 use super::{
     TRACKS,
-    race::{PAD_RADIUS, Power, RACERS, Track, WIDTH},
+    race::{GAP_END, GAP_START, PAD_RADIUS, Power, RACERS, Track, WIDTH},
 };
 use crate::render::Scene;
 use crate::{
@@ -14,6 +14,7 @@ use tiny_skia::Pixmap;
 
 // Reserve two strips for full-resolution markings shared by all cameras.
 pub const BOARD_HEIGHT: f32 = 568.;
+mod jumps;
 mod spills;
 const SPRITE_Y: f32 = 760.;
 fn icon_x(kind: Kind) -> f32 {
@@ -77,7 +78,7 @@ pub fn markings(scene: &mut Scene, track: &Track) {
                 || s > track.length - 185.
                 || track.pads.iter().any(|pad| (pad.s - s).abs() < 95.)
                 || track.hazards.iter().any(|h| (h.s - s).abs() < 52.)
-                || track.ramps.iter().any(|r| (r - s).abs() < 75.)
+                || track.ramps.iter().any(|r| (r.s - s).abs() < 80.)
             {
                 continue;
             }
@@ -92,6 +93,13 @@ pub fn markings(scene: &mut Scene, track: &Track) {
             if i % 6 == 2 {
                 scene.circuit_sprite(p, dir * 0.80, vec2(720., SPRITE_Y), vec2(38., 32.));
             }
+            continue;
+        }
+        if track
+            .ramps
+            .iter()
+            .any(|r| s < r.s + GAP_END && s + 22. > r.s + GAP_START)
+        {
             continue;
         }
         let inside = turn.signum();
@@ -129,6 +137,8 @@ pub fn draw(track: &Track, course: usize, f: &Fonts) -> Pixmap {
     super::scenery::draw(&mut c, info.location, f);
     let scale = track.location.scale().recip();
     let t = c.t.pre_scale(scale, scale);
+    c.t = t;
+    jumps::underlay(&mut c, track, f);
     let curve = path(
         &track.path.iter().map(|p| (p.x, p.y)).collect::<Vec<_>>(),
         true,
@@ -175,7 +185,9 @@ pub fn draw(track: &Track, course: usize, f: &Fonts) -> Pixmap {
         c.stroke(&lane, 2., pad.power.color(), 166);
     }
     for &ramp in &track.ramps {
-        let (v, dir) = track.sample(ramp);
+        c.t = t;
+        jumps::crossing(&mut c, track, ramp, f);
+        let (v, dir) = track.sample(ramp.s);
         c.t = t
             .pre_translate(v.x, v.y)
             .pre_rotate(dir.to_angle().to_degrees());

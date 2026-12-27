@@ -268,7 +268,7 @@ struct Camera {
 }
 struct Renderer {
     world: std::cell::OnceCell<golf::WorldRenderer>,
-    marble: std::cell::OnceCell<(golf::WorldRenderer, g::TextureView)>,
+    track: std::cell::OnceCell<(golf::WorldRenderer, g::TextureView)>,
     landscape: g::TextureView,
     eye_format: g::TextureFormat,
     scores: g::Texture,
@@ -333,7 +333,7 @@ impl Renderer {
         ));
         Self {
             world: Default::default(),
-            marble: Default::default(),
+            track: Default::default(),
             landscape: gpu.circuit.create_view(&Default::default()),
             eye_format: format,
             score_view: scores.create_view(&Default::default()),
@@ -373,7 +373,7 @@ impl Renderer {
             usage: g::BufferUsages::UNIFORM,
         });
         let cached = self.backbox.borrow();
-        let course = self.marble.get().map_or(&self.board, |(_, view)| view);
+        let course = self.track.get().map_or(&self.board, |(_, view)| view);
         let glass = cached.as_ref().map_or(&self.board, |(_, view)| view);
         let bind = device.create_bind_group(&g::BindGroupDescriptor {
             label: None,
@@ -456,7 +456,10 @@ pub fn preview(gpu: &Gpu, scene: Scene, game: &str, eye: f32) -> tiny_skia::Pixm
         "patrol" | "battle" | "initials" | "patrol-scores" => Screen::Shooter,
         _ => Screen::Solitaire,
     };
-    let pitch = if scene.layers.scope.is_some() {
+    let tabletop = scene.layers.rally.is_some();
+    let pitch = if tabletop {
+        -0.47
+    } else if scene.layers.scope.is_some() {
         0.
     } else if scene.layers.pinball.is_some() {
         -0.425
@@ -472,7 +475,12 @@ pub fn preview(gpu: &Gpu, scene: Scene, game: &str, eye: f32) -> tiny_skia::Pixm
         scene,
         screen,
         View {
-            eye: Vec3::X * eye,
+            eye: Vec3::X * eye
+                + if tabletop {
+                    Vec3::new(0., 0.14, 0.32)
+                } else {
+                    Vec3::ZERO
+                },
             rotation: Quat::from_rotation_x(pitch),
             half_height: 0.78,
             time: 4.,
@@ -534,6 +542,81 @@ impl Preview {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    #[ignore = "needs a graphics adapter"]
+    fn rally_table_has_stereo_depth_and_tracks_the_viewer() {
+        let gpu = futures_lite::future::block_on(Gpu::new(
+            &g::Instance::default(),
+            None,
+            BOARD[0],
+            BOARD[1],
+        ));
+        let preview = Preview::new(&gpu, 1200, 800);
+        let mut race = crate::racing::Rally::preview("solo", 0, Some(12.5));
+        let render = |race: &mut crate::racing::Rally, eye, yaw, pitch, half_height| {
+            let scene = race.render_view(&gpu, BOARD[0], BOARD[1], true);
+            let table = scene.layers.rally.as_ref().unwrap();
+            let layout = Layout::new(Screen::Racing, &scene.layers, Vec2::ZERO);
+            let [_, y, z, width] = table.scoreboard();
+            let pause = Vec3::new(520. * width / 1200., y + 361. * width / 1200., z);
+            let (p, control) = layout.hit(eye, pause - eye).unwrap();
+            assert!(control && p.distance(Vec2::new(1120., 39.)) < 0.01);
+            assert!(layout.hit(eye, Vec3::NEG_Y).is_none());
+            preview.frame(
+                &gpu,
+                scene,
+                Screen::Racing,
+                View {
+                    eye,
+                    rotation: Quat::from_rotation_y(yaw) * Quat::from_rotation_x(pitch),
+                    half_height,
+                    time: 4.,
+                    level: 0.,
+                },
+            )
+        };
+        // The front lip should shift further than the rear rail across the eyes.
+        let [left, right] = [-0.032, 0.032].map(|x| {
+            let image = render(&mut race, Vec3::new(x, 0.14, 0.32), 0., -0.47, 0.78);
+            let middle = |row| {
+                let mut xs = (0..1200).filter(|&x| {
+                    let p = image.pixel(x, row).unwrap();
+                    p.red() > 174
+                        && p.green() > 96
+                        && p.green() < 200
+                        && p.blue() < 135
+                        && p.red() > p.green() + 40
+                });
+                let a = xs.next().unwrap();
+                let b = xs.next_back().unwrap();
+                (a + b) as f32 * 0.5
+            };
+            [middle(567), middle(328)]
+        });
+        assert!(left[0] - right[0] > left[1] - right[1] + 8. && left[1] > right[1]);
+        let close = render(&mut race, Vec3::new(0.21, -0.14, -0.26), 0.28, -0.71, 0.50);
+        close.save_png("target/rally-vr-close.png").unwrap();
+        race.viewpoint.move_stick(Vec2::X);
+        let side = render(&mut race, Vec3::ZERO, 0., -0.48, 0.72);
+        side.save_png("target/rally-vr-side.png").unwrap();
+        assert_ne!(side.data(), close.data());
+        assert!(
+            race.render_view(&gpu, 1200, 800, false)
+                .layers
+                .rally
+                .is_none()
+        );
+        for mode in ["pause", "garage", "results"] {
+            let mut menu = crate::racing::Rally::preview(mode, 0, None);
+            assert!(
+                menu.render_view(&gpu, BOARD[0], BOARD[1], true)
+                    .layers
+                    .rally
+                    .is_none()
+            );
+        }
+    }
 
     #[test]
     #[ignore = "needs a graphics adapter"]

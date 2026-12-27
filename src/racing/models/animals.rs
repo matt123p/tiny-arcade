@@ -14,15 +14,20 @@ impl Model<'_> {
     fn ball(&mut self, pos: [f32; 3], size: [f32; 3], color: u32) {
         let center = self.origin + self.matrix * Vec3::from_array(pos);
         let mat = self.matrix * Mat3::from_diagonal(Vec3::from_array(size));
-        let ring = |row: usize| {
+        let ring = |row: i32| {
             let (z, r) = (row as f32 * TAU / 16.).sin_cos();
             std::array::from_fn::<_, 16, _>(|i| {
                 let (y, x) = (i as f32 * TAU / 16.).sin_cos();
                 center + mat * vec3(x * r, y * r, z)
             })
         };
-        let mut prev = ring(0);
-        for row in 1..=4 {
+        let start = if self.scene.model_mesh.is_some() {
+            -4
+        } else {
+            0
+        };
+        let mut prev = ring(start);
+        for row in start + 1..=4 {
             let next = ring(row);
             for i in 0..16 {
                 let j = (i + 1) % 16;
@@ -195,7 +200,11 @@ pub(super) fn draw(scene: &mut Scene, c: &Crossing) {
     disc(scene, floor, scale * (17. - jump * 0.17), RUBBER, 0.48);
     // As the toy pops out of a hole, the head clears the rim before the feet.
     let emerge = c.emergence();
-    let origin = floor + vec3(0., (1. - emerge) * 9. - jump, 32. + jump);
+    let origin = if scene.model_mesh.is_some() {
+        p.extend(6. * scale + jump)
+    } else {
+        floor + vec3(0., (1. - emerge) * 9. - jump, 32. + jump)
+    };
     let mut m = Model {
         scene,
         origin,

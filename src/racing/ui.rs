@@ -175,8 +175,8 @@ fn route(c: &mut Canvas, course: &super::race::Track, center: Vec2, colour: u32)
         GOLD,
         255,
     );
-    for &ramp in &course.ramps {
-        let ramp = map(course.sample(ramp).0);
+    for ramp in &course.ramps {
+        let ramp = map(course.sample(ramp.s).0);
         c.dot(ramp.x, ramp.y, 4., 0xff8547, 255);
     }
 }
@@ -237,15 +237,12 @@ fn courses(c: &mut Canvas, r: &Rally, f: &Fonts, focus: usize) {
         );
         c.text(&f.sans, info.name, p.x, p.y - 63., 20., PAPER, 0.);
         route(c, &course, p + Vec2::Y * 14., accent);
-        c.text(
-            &f.sans,
-            &format!("~{lap:.0} s per lap"),
-            p.x,
-            p.y + 95.,
-            15.,
-            PAPER,
-            0.,
-        );
+        let stats = match course.ramps.len() {
+            0 => format!("~{lap:.0} s per lap"),
+            1 => format!("~{lap:.0} s   ·   1 ramp"),
+            n => format!("~{lap:.0} s   ·   {n} ramps"),
+        };
+        c.text(&f.sans, &stats, p.x, p.y + 95., 15., PAPER, 0.);
     }
     c.text(&f.sans, TRACKS[highlight].tip, 600., 689., 22., GOLD, 0.);
     let hint = if r.touch_driver() {
@@ -334,11 +331,11 @@ fn garage(c: &mut Canvas, r: &Rally, f: &Fonts) {
     c.text(&f.sans, info.name, 604., 588., 26., PAPER, 0.);
     c.text(&f.sans, info.tip, 604., 623., 17., MINT, 0.);
     let hint = match course.ramps.len() {
-        0 => "MANUAL JUMPS",
-        1 => "1 RAMP PER LAP",
-        _ => "2 RAMPS PER LAP",
+        0 => "MANUAL JUMPS".to_owned(),
+        1 => "1 RAMP PER LAP".to_owned(),
+        n => format!("{n} RAMPS PER LAP"),
     };
-    c.text(&f.sans, hint, 940., 554., 13., GOLD, 1.8);
+    c.text(&f.sans, &hint, 940., 554., 13., GOLD, 1.8);
     if r.players > 1 {
         let ready = r.ready.iter().filter(|&&b| b).count();
         c.text(
@@ -394,6 +391,7 @@ fn garage(c: &mut Canvas, r: &Rally, f: &Fonts) {
 pub(super) struct Hud {
     order: [usize; RACERS],
     laps: [usize; RACERS],
+    final_lap: [bool; RACERS],
     seconds: i32,
     powers: [Option<Power>; RACERS],
     scores: [u32; RACERS],
@@ -404,6 +402,7 @@ pub(super) struct Hud {
 pub(super) fn hud(r: &Race) -> Hud {
     Hud {
         order: r.order(),
+        final_lap: r.drivers.map(|d| d.show_final_lap(r.time)),
         laps: r.drivers.map(|d| {
             if d.finish.is_some() {
                 0
@@ -528,6 +527,7 @@ fn racing(c: &mut Canvas, r: &Rally, f: &Fonts) {
     let Hud {
         order,
         laps,
+        final_lap,
         seconds,
         powers,
         scores,
@@ -659,6 +659,16 @@ fn racing(c: &mut Canvas, r: &Rally, f: &Fonts) {
                 GOLD,
                 0.,
             );
+        } else if final_lap[i] && laps[i] == LAPS {
+            let x = center.x;
+            let y = corner.y + 26.;
+            let banner = rounded(x - 121., y - 23., 242., 46., 12.);
+            c.fill(&banner, INK, 250);
+            c.stroke(&banner, 2.5, GOLD, 255);
+            for dx in [-108., 76.] {
+                checker(c, x + dx, y - 12., 4, 3, 8., PAPER);
+            }
+            c.text(&f.sans, "FINAL LAP", x, y, 23., GOLD, 1.2);
         }
     }
     if r.players == 1 && r.driving() {

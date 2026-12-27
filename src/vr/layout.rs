@@ -33,12 +33,15 @@ pub(super) struct Layout {
     center: [f32; 4], // xyz, width in metres
     normal: [f32; 4], // xyz, Acorn stage (zero for other games)
     body: [f32; 4],
-    cursor: [f32; 4], // logical x/y, geometry type, 1 for golf course, 2 for pinball cabinet, 3 for scope, 4 for marble
+    cursor: [f32; 4], // logical x/y, geometry type, 1 golf, 2 pinball, 3 scope, 4 marble, 5 rally
     pub(super) transition: [f32; 4],
     palette: [[f32; 4]; 4],
     panels: [Panel; 4], // popup, home, header or side panel, footer
 }
 impl Layout {
+    pub fn tabletop(&self) -> bool {
+        self.cursor[3] == 5.
+    }
     pub fn in_scope(&self) -> bool {
         self.cursor[3] == 3.
     }
@@ -101,8 +104,17 @@ impl Layout {
             }
             return l;
         }
-        // Keep the garage, split screens and timing strip on one surface.
         if screen == Screen::Racing {
+            if let Some(table) = &layers.rally {
+                l.cursor[3] = 5.;
+                l.cursor[2] = table.players as f32;
+                l.center = table.scoreboard();
+                l.body = [0., 0., 1200., 79.];
+                l.palette[0] = [table.size.x, table.size.y, f32::from(table.countdown), 0.];
+                for i in 0..table.players {
+                    l.panels[i].source = table.player_panel(i);
+                }
+            }
             return l;
         }
         if screen == Screen::Launcher {
@@ -211,6 +223,10 @@ impl Layout {
             let v = origin + dir * t - center;
             (t > 0.).then_some(vec2(600., 400.) + vec2(v.x, v.dot(down)) * (1200. / self.center[3]))
         };
+        if self.tabletop() {
+            let p = point(0.)?;
+            return ((p.x - 1120.).abs() <= 58. && (p.y - 39.).abs() <= 23.).then_some((p, true));
+        }
         for (index, panel) in self.panels.into_iter().enumerate() {
             if let Some(p) = point(panel.placement[2]).and_then(|p| panel.map(p)) {
                 if index == 1 && p.distance(vec2(36., 48.)) > 25. {

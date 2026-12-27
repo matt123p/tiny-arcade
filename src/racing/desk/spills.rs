@@ -1,6 +1,10 @@
 use super::*;
 use crate::racing::hazards::spill_outline;
-use crate::racing::{hazards::Surface, tracks::Location};
+use crate::racing::{
+    hazards::Surface,
+    scenery::{CHALK, mm},
+    tracks::Location,
+};
 use glam::Vec2;
 const Y: f32 = 644.;
 fn slot(i: usize) -> f32 {
@@ -136,16 +140,38 @@ fn spill(c: &mut Canvas, area: Surface, location: Location) {
                     224,
                 );
             }
-            let glass = path(&[(76., -21.), (126., -15.), (126., 15.), (76., 21.)], true);
+            // A 72 mm tumbler with a 64 mm mouth. Keep the lip at the
+            // spill origin so the drivable pool still matches its hit area.
+            let glass = path(&[(0., -32.), (72., -25.), (72., 25.), (0., 32.)], true);
+            let g = t.pre_translate(76., 0.).pre_scale(mm(1.), mm(1.));
+            c.t = g.pre_translate(4., 4.);
+            c.fill(&glass, INK, 75);
+            c.t = g;
             c.fill(&glass, 0xc8f3ff, 148);
-            c.stroke(&glass, 3., 0xe5fdff, 255);
+            c.stroke(&glass, 2., 0xe5fdff, 255);
             c.poly(
-                &[(76., -3.), (112., 5.), (121., 2.), (121., 12.), (76., 18.)],
+                &[
+                    (0., -4.),
+                    (16., 2.),
+                    (46., 12.),
+                    (69., 10.),
+                    (69., 22.),
+                    (0., 29.),
+                ],
                 0x48c6fa,
             );
-            c.line(&[(85., -14.), (118., -10.)], 3., PAPER, 231);
-            c.line(&[(121., -14.), (121., 14.)], 2., PAPER, 213);
-            lip(c, 76., 0x73e4ff, 0xe0ffff);
+            c.line(&[(8., -23.), (66., -18.)], 3., PAPER, 218);
+            c.line(&[(12., -18.), (38., -16.)], 1.2, PAPER, 204);
+            c.t = g.pre_translate(72., 0.).pre_scale(0.32, 1.);
+            c.dot(0., 0., 26., 0xd6faff, 210);
+            c.dot(0., 0., 22., 0x6196ac, 136);
+            c.t = g.pre_scale(0.38, 1.);
+            c.dot(0., 0., 33., 0xe0ffff, 255);
+            c.dot(0., 0., 30., 0x508395, 255);
+            c.dot(0., 1., 27., 0x73e4ff, 255);
+            c.t = g;
+            c.line(&[(-17., 0.), (-6., 1.), (1., 6.)], 8., color, 255);
+            c.t = t;
         }
         Oil => {
             for (i, col) in [0x9656d9, 0x497ce7, 0x34e3cd, 0xffc966]
@@ -304,8 +330,9 @@ fn drawing(c: &mut Canvas, location: Location) {
         c.dot(90., 12., 13., color, 255);
         c.dot(90., 12., 8., 0x447dac, 255);
     } else {
-        c.fill(&rounded(69., 6., 55., 16., 5.), color, 255);
-        c.line(&[(75., 10.), (116., 10.)], 3., PAPER, 175);
-        c.line(&[(113., 7.), (113., 21.)], 3., INK, 129);
+        let end = 69. + mm(CHALK);
+        c.fill(&rounded(69., 6., end - 69., 14., 4.), color, 255);
+        c.line(&[(75., 10.), (end - 8., 10.)], 3., PAPER, 175);
+        c.line(&[(end - 11., 7.), (end - 11., 19.)], 3., INK, 129);
     }
 }

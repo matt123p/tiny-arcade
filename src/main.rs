@@ -616,6 +616,7 @@ impl Arcade {
             && let Some(vr) = &mut self.vr
         {
             vr.recenter();
+            self.rally.viewpoint = Default::default();
             return;
         }
         if code == F3 {
@@ -920,7 +921,20 @@ impl Arcade {
                 let c = &mut self.cabinets[k as usize];
                 (c.render_view(&self.gpu, w, h, vr), c.interactive())
             }
-            Screen::Racing => (self.rally.render(&self.gpu, w, h), self.rally.interactive()),
+            Screen::Racing => {
+                #[cfg(any(target_os = "linux", target_os = "windows"))]
+                if let Some(vr) = &self.vr {
+                    if vr.hands.recenter {
+                        self.rally.viewpoint = Default::default();
+                    } else if self.rally.driving() && self.focus {
+                        self.rally.viewpoint.move_stick(vr.hands.right_stick);
+                    }
+                }
+                (
+                    self.rally.render_view(&self.gpu, w, h, self.in_vr()),
+                    self.rally.interactive(),
+                )
+            }
             Screen::Golf => (
                 self.golf.render(&self.gpu, w, h, self.in_vr()),
                 self.golf.interactive(),
@@ -1405,7 +1419,7 @@ fn preview(file: &str, args: &[String]) {
             let [w, h] = [1200, 800];
             #[cfg(any(target_os = "windows", target_os = "linux"))]
             let [w, h] = if eye.is_some() { vr::BOARD } else { [w, h] };
-            racing::Rally::preview(mode, course, seconds).render(&gpu, w, h)
+            racing::Rally::preview(mode, course, seconds).render_view(&gpu, w, h, vr)
         }
         Some("golf") => golf::Golf::preview(args).render(&gpu, 1200, 800, vr),
         Some("reef") => {

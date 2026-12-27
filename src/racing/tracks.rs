@@ -60,12 +60,26 @@ impl Location {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Obstacle {
+    Fork,
+    Books,
+    Train,
+    Bricks,
+    Pencils,
+    Belt,
+    Inlet,
+    Spade,
+    Chocolate,
+}
+
 pub struct Course {
     pub name: &'static str,
     pub palette: [u32; 2],
     pub location: Location,
-    /// Which of the three animal crossings have a launch ramp on approach.
-    pub jumps: &'static [usize],
+    /// Centre of each obstacle as a percentage of the lap. Keep the
+    /// approach and landing on a straight, independent of animal paths.
+    pub jumps: &'static [(f32, Obstacle)],
     pub tip: &'static str,
     /// Distances around the lap in percent, in animal and gate order.
     pub crossings: [u8; 3],
@@ -100,9 +114,9 @@ pub const TRACKS: &[Course] = &[
         name: "Dinner Dash",
         palette: [0xfff3d9, 0xf7cda6],
         location: Location::Dining,
-        jumps: &[1],
-        tip: "Clip the two infield apexes",
-        crossings: [21, 48, 70],
+        jumps: &[(47.7, Obstacle::Fork)],
+        tip: "Clear the fallen fork",
+        crossings: [21, 49, 70],
         gates: [8, 35, 60, 84],
         corners: &[
             (570, 160, 0),
@@ -124,9 +138,15 @@ pub const TRACKS: &[Course] = &[
         name: "Bedroom Floor",
         palette: [0xe7b386, 0xb67758],
         location: Location::Bedroom,
-        jumps: &[0],
-        tip: "Brake before the square bends",
-        crossings: [21, 49, 69],
+        jumps: &[
+            (20.7, Obstacle::Books),
+            (42.1, Obstacle::Train),
+            (49.7, Obstacle::Bricks),
+            (68.2, Obstacle::Pencils),
+            (76.8, Obstacle::Books),
+        ],
+        tip: "Five jumps over books and toys",
+        crossings: [22, 52, 70],
         gates: [6, 31, 57, 81],
         corners: &[
             (570, 142, 0),
@@ -188,9 +208,9 @@ pub const TRACKS: &[Course] = &[
         name: "Backseat Rally",
         palette: [0x456487, 0x182939],
         location: Location::Backseat,
-        jumps: &[1],
-        tip: "Brake for the twin hairpins",
-        crossings: [22, 44, 73],
+        jumps: &[(43.7, Obstacle::Belt)],
+        tip: "Jump the loose seat belt",
+        crossings: [22, 45, 73],
         gates: [8, 30, 55, 82],
         corners: &[
             (570, 151, 0),
@@ -214,9 +234,9 @@ pub const TRACKS: &[Course] = &[
         name: "Beach Break",
         palette: BEACH_SAND,
         location: Location::Beach,
-        jumps: &[1, 2],
-        tip: "Line up both beach jumps",
-        crossings: [26, 50, 63],
+        jumps: &[(49.6, Obstacle::Inlet), (62.6, Obstacle::Spade)],
+        tip: "Clear the inlet and the spade",
+        crossings: [26, 51, 64],
         gates: [7, 33, 54, 81],
         corners: &[
             (570, 149, 0),
@@ -261,9 +281,9 @@ pub const TRACKS: &[Course] = &[
         name: "Candy Curl",
         palette: [0xffbfda, 0xd76197],
         location: Location::Candy,
-        jumps: &[1],
-        tip: "Double back through the spiral",
-        crossings: [60, 49, 78],
+        jumps: &[(48.7, Obstacle::Chocolate)],
+        tip: "Leap over the chocolate bar",
+        crossings: [60, 50, 78],
         gates: [7, 28, 54, 70],
         corners: &[
             (570, 132, 0),

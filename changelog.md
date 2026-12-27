@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Pocket Rally
+
+- Race on a [scale model in VR](docs/VRRally.png). Move around the table or use the right motion-controller stick to change sides and distance from your seat. The monitor still shows each driver's chase view.
+- Each driver sees a chequered **FINAL LAP** banner for 2.5 seconds at the start of lap three.
+- Bedroom Floor has five jumps per lap. Leap between storybooks and clear a toy train, building bricks and pencils.
+- Jump a fallen fork on Dinner Dash, a loose seat belt on Backseat Rally, a tidal inlet and spade on Beach Break, and a chocolate bar on Candy Curl. The course picker shows the ramp count.
+- Tabletop objects now use a 30 mm Roadster as their scale reference. On Desktop Dash a 175 mm pencil is nearly six cars long, and a loose key matches the keys on the keyboard.
+
 ### Flux Fence
 
 - Claim 75% of the grid in [Flux Fence](README.md#flux-fence). Dodge sparks along the rim and keep the plasma core away from your unfinished line.

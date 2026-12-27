@@ -11,6 +11,8 @@ pub mod models;
 mod pinball;
 mod race;
 mod scenery;
+#[cfg(any(target_os = "linux", target_os = "windows"))]
+pub(crate) mod table;
 mod tracks;
 mod trails;
 mod ui;
@@ -51,6 +53,8 @@ enum Action {
 }
 
 pub struct Rally {
+    #[cfg(any(target_os = "linux", target_os = "windows"))]
+    pub(crate) viewpoint: table::Viewpoint,
     stage: Stage,
     players: usize,
     models: [usize; 4],
@@ -164,6 +168,8 @@ impl Rally {
     pub fn new() -> Self {
         let models = [0, 1, 2, 3];
         Self {
+            #[cfg(any(target_os = "linux", target_os = "windows"))]
+            viewpoint: Default::default(),
             stage: Stage::Garage,
             players: 1,
             models,
@@ -361,6 +367,10 @@ impl Rally {
         false
     }
     fn start_race(&mut self, seed: u64) {
+        #[cfg(any(target_os = "linux", target_os = "windows"))]
+        {
+            self.viewpoint = Default::default();
+        }
         self.race = Race::new(self.course, self.players, self.grid_models(), seed);
         self.cameras = std::array::from_fn(|i| views::Camera::at(self.race.drivers[i].pos));
         self.race.difficulty = self.difficulty;
@@ -540,7 +550,7 @@ impl Rally {
             || matches!(self.stage, Stage::Driving | Stage::Garage | Stage::Finish)
             || self.stage == Stage::Results && self.time < 6.
     }
-    pub fn render(&mut self, gpu: &Gpu, w: u32, h: u32) -> Scene {
+    pub fn render_view(&mut self, gpu: &Gpu, w: u32, h: u32, vr: bool) -> Scene {
         let track = self.stage != Stage::Garage;
         if self.upload_track && track {
             gpu.circuit(&desk::draw(&self.race.track, self.course, &gpu.fonts));
@@ -574,49 +584,15 @@ impl Rally {
             } else {
                 0.
             };
-            scenery::animate(
-                &mut s,
-                TRACKS[self.course].location,
-                self.race.time + elapsed,
-            );
-            s.scale_table(self.race.track.location.scale(), desk::BOARD_HEIGHT / 800.);
-            desk::markings(&mut s, &self.race.track);
-            models::trackside(&mut s, &self.race);
-            for (i, d) in self.race.drivers.iter().enumerate() {
-                if ending || d.finish.is_some() {
-                    finish::coast(&mut s, &self.race, i, elapsed);
-                    continue;
-                }
-                if let Some(crash) = d.crash {
-                    models::wreck(&mut s, d, i, crash);
-                    continue;
-                }
-                models::effect(&mut s, d);
-                let pos = d.pos - Vec2::Y * d.height * 0.64;
-                if d.power() == Some(race::Power::Turbo) || d.boost > 0. {
-                    let f = Vec2::from_angle(d.angle);
-                    for v in [-1., 1.] {
-                        let tip = pos + f.perp() * v * 9. - f * 17.;
-                        let length = 24. + 9. * (self.time * 41.).sin();
-                        s.triangle(
-                            [tip - f.perp() * 4., tip + f.perp() * 4., tip - f * length]
-                                .map(|p| p.extend((d.pos.y - 1600.) * 0.045 + d.height)),
-                            [0.31, 1., 0.92, 1.],
-                        );
-                    }
-                }
-                models::racing_toy(&mut s, d, i, 1.);
-                if i < self.players {
-                    let above = pos - glam::vec2(0., 36.);
-                    let below = self
-                        .race
-                        .drivers
-                        .iter()
-                        .any(|other| other.finish.is_none() && other.pos.distance(above) < 31.);
-                    models::pointer(&mut s, pos, i, below);
-                    models::bonus(&mut s, d, !below);
-                }
+            self.draw_course(&mut s, ending, elapsed);
+            #[cfg(any(target_os = "linux", target_os = "windows"))]
+            if vr && self.driving() {
+                s.layers.rally = Some(table::build(self));
+                // The stereo mesh already contains the true height of every model.
+                s.layers.has_relief = false;
             }
+            #[cfg(not(any(target_os = "linux", target_os = "windows")))]
+            let _ = vr;
             views::draw(&mut s, self, ending);
             if ending {
                 finish::scene(&mut s, self);
@@ -628,6 +604,60 @@ impl Rally {
             }
         }
         s
+    }
+
+    fn draw_course(&self, s: &mut Scene, ending: bool, elapsed: f32) {
+        scenery::animate(s, TRACKS[self.course].location, self.race.time + elapsed);
+        s.scale_table(self.race.track.location.scale(), desk::BOARD_HEIGHT / 800.);
+        desk::markings(s, &self.race.track);
+        models::trackside(s, &self.race);
+        for (i, d) in self.race.drivers.iter().enumerate() {
+            if ending || d.finish.is_some() {
+                finish::coast(s, &self.race, i, elapsed);
+                continue;
+            }
+            if let Some(crash) = d.crash {
+                models::wreck(s, d, i, crash);
+                continue;
+            }
+            models::effect(s, d);
+            let pos = if s.model_mesh.is_some() {
+                d.pos
+            } else {
+                d.pos - Vec2::Y * d.height * 0.64
+            };
+            if d.power() == Some(race::Power::Turbo) || d.boost > 0. {
+                let f = Vec2::from_angle(d.angle);
+                for v in [-1., 1.] {
+                    let tip = pos + f.perp() * v * 9. - f * 17.;
+                    let length = 24. + 9. * (self.time * 41.).sin();
+                    s.triangle(
+                        [tip - f.perp() * 4., tip + f.perp() * 4., tip - f * length]
+                            .map(|p| p.extend((d.pos.y - 1600.) * 0.045 + d.height)),
+                        [0.31, 1., 0.92, 1.],
+                    );
+                }
+            }
+            #[cfg(any(target_os = "linux", target_os = "windows"))]
+            if s.model_mesh.is_some() {
+                table::driver(s, &self.race.track, d, i, i < self.players);
+                if i < self.players {
+                    models::bonus(s, d, false);
+                }
+                continue;
+            }
+            models::racing_toy(s, d, i, 1.);
+            if i < self.players {
+                let above = pos - glam::vec2(0., 36.);
+                let below = self
+                    .race
+                    .drivers
+                    .iter()
+                    .any(|other| other.finish.is_none() && other.pos.distance(above) < 31.);
+                models::pointer(s, pos, i, below);
+                models::bonus(s, d, !below);
+            }
+        }
     }
 }
 pub use race::Cue;
@@ -1037,6 +1067,28 @@ mod tests {
         d.pads[0].as_mut().unwrap().buttons = 1 << 9;
         r.devices(d);
         assert!(r.driving());
+    }
+
+    #[test]
+    fn pause_freezes_the_final_lap_message_and_restart_clears_it() {
+        let mut r = Rally::new();
+        r.start_race(0);
+        r.race.time = 1.;
+        let d = &mut r.race.drivers[0];
+        d.progress = r.race.track.length * (LAPS - 1) as f32 - 0.5;
+        let (pos, dir) = r.race.track.sample(d.progress);
+        d.pos = pos;
+        d.velocity = dir * 150.;
+        r.step_race();
+        assert!(r.race.drivers[0].show_final_lap(r.race.time));
+        r.focus_lost();
+        for _ in 0..90 {
+            r.tick(0.05, None);
+        }
+        r.key(Escape, true);
+        assert!(r.driving() && r.race.drivers[0].show_final_lap(r.race.time));
+        r.start_race(0);
+        assert!(!r.race.drivers[0].show_final_lap(r.race.time));
     }
 
     #[test]

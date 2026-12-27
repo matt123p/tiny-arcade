@@ -13,6 +13,7 @@ pub(super) struct WorldRenderer {
     pipeline: g::RenderPipeline,
     depth: g::TextureView,
     vertices: g::Buffer,
+    linear: g::Sampler,
 }
 impl WorldRenderer {
     pub fn new(gpu: &Gpu, format: g::TextureFormat, size: [u32; 2]) -> Self {
@@ -70,6 +71,11 @@ impl WorldRenderer {
             pipeline,
             depth,
             vertices,
+            linear: d.create_sampler(&g::SamplerDescriptor {
+                min_filter: g::FilterMode::Linear,
+                mag_filter: g::FilterMode::Linear,
+                ..Default::default()
+            }),
         }
     }
     fn draw(
@@ -110,7 +116,12 @@ impl WorldRenderer {
                 world.sky[2],
                 if world.floating { 0. } else { camera.params[3] },
             ],
-            [f32::from(world.scope), f32::from(world.floating), 0., 0.],
+            [
+                f32::from(world.scope),
+                f32::from(world.floating),
+                f32::from(camera.layout.tabletop()),
+                0.,
+            ],
         ];
         let uniform = gpu
             .device
@@ -130,6 +141,10 @@ impl WorldRenderer {
                 g::BindGroupEntry {
                     binding: 1,
                     resource: g::BindingResource::TextureView(board),
+                },
+                g::BindGroupEntry {
+                    binding: 2,
+                    resource: g::BindingResource::Sampler(&self.linear),
                 },
             ],
         });
@@ -176,8 +191,16 @@ impl Renderer {
         size: [u32; 2],
         upload: bool,
     ) {
-        if let Some(vertices) = &layers.marble {
-            let (renderer, view) = self.marble.get_or_init(|| {
+        if let Some(vertices) = layers
+            .rally
+            .as_ref()
+            .map(|table| &table.vertices)
+            .or(layers.marble.as_ref())
+        {
+            if upload && let Some(table) = &layers.rally {
+                gpu.vr_circuit(&table.surface, &self.board);
+            }
+            let (renderer, view) = self.track.get_or_init(|| {
                 let format = g::TextureFormat::Rgba8Unorm;
                 let target = gpu.device.create_texture(&texture(
                     [size[0], size[1], 1],
@@ -200,7 +223,11 @@ impl Renderer {
                     scope: false,
                     floating: true,
                 },
-                &self.board,
+                if layers.rally.is_some() {
+                    &self.board
+                } else {
+                    &self.landscape
+                },
                 upload,
             );
             return self.draw(gpu, target, camera, false);
