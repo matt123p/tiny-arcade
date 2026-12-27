@@ -18,7 +18,7 @@ struct Camera {
     slopes: vec4f,
     params: vec4f, // Room, seconds, audio envelope, sRGB target
     panels3d:Layout,
-    scores:array<vec4f,11>,
+    scores:array<vec4f,15>,
     score_cursor:vec4f,
 }
 @group(0) @binding(0) var<uniform> cam: Camera;
@@ -27,6 +27,8 @@ struct Camera {
 @group(0) @binding(4) var standings:texture_2d<f32>;
 @group(0) @binding(3) var overlay:texture_2d<f32>;
 @group(0) @binding(5) var backglass:texture_2d<f32>;
+@group(0) @binding(6) var trackEye:texture_2d<f32>;
+@group(0) @binding(7) var landscape:texture_2d<f32>;
 
 struct Vertex {
     @builtin(position) pos: vec4f,
@@ -562,7 +564,7 @@ fn score_wall(o:vec3f,d:vec3f)->vec4f {
     var depth=1e6;
     var index=-1;
     var uv=vec2f(0.);
-    for(var i=0;i<11;i++){
+    for(var i=0;i<15;i++){
         let card=cam.scores[i];
         let t=(card.z-o.z)/d.z;
         if card.w<=0. || t<=0. || t>=depth {continue;}
@@ -575,8 +577,8 @@ fn score_wall(o:vec3f,d:vec3f)->vec4f {
     if index<0 {return vec4f(0.);}
     let cursor=cam.score_cursor;
     let hot=i32(cursor.z)==index+1;
-    let cell=vec2f(f32(index%6),f32(index/6));
-    let st=(cell+clamp(uv,vec2f(.002),vec2f(.998)))/vec2f(6,2);
+    let cell=vec2f(f32(index%8),f32(index/8));
+    let st=(cell+clamp(uv,vec2f(.002),vec2f(.998)))/vec2f(8,2);
     var color=textureSampleLevel(standings,linear,st,0.).rgb;
     let edge=min(uv,1.-uv)*vec2f(480,600);
     let border=1.-smoothstep(3.,6.,min(edge.x,edge.y));
@@ -681,7 +683,7 @@ fn pinball(o:vec3f,d:vec3f)->vec4f {
     }
     return vec4f(color,1.);
 }
-fn scene(d:vec3f,cleared:bool)->vec3f {
+fn scene(d:vec3f,cleared:bool,pixel:vec2i)->vec3f {
     let o=cam.eye.xyz;
     if d.z>.001 {
         let card=score_wall(o,d);
@@ -705,6 +707,16 @@ fn scene(d:vec3f,cleared:bool)->vec3f {
         if table.a>0. {return table.rgb;}
         return arcade(o,d,id);
     }
+    var floating=vec3f(0.);
+    if l.cursor.w==4. {
+        // Wrap the level artwork around the seat. The track itself is rendered
+        // once per eye in metres and stays independent of the panorama.
+        let azimuth=atan2(d.x,-d.z);
+        let uv=vec2f(.5+.5*sin(azimuth),clamp(.48-.62*asin(d.y),0.,1.));
+        let sky=textureSampleLevel(landscape,linear,uv,0.).rgb;
+        let track=textureLoad(trackEye,pixel,0);
+        floating=mix(sky,track.rgb,track.a);
+    }
     let border=abs(p-l.body.xy-.5*l.body.zw)-.5*l.body.zw;
     let edge=max(border.x,border.y);
     let popup=l.panels[0].source;
@@ -721,7 +733,7 @@ fn scene(d:vec3f,cleared:bool)->vec3f {
             if i==0 {
                 // Composite the raised menu over the view behind it.
                 let ui=front(q);
-                let under=textureSampleLevel(board,linear,p/vec2f(1200,800),0.).rgb;
+                let under=select(textureSampleLevel(board,linear,p/vec2f(1200,800),0.).rgb,floating,l.cursor.w==4.);
                 return pointer(ui.rgb+under*(1.-ui.a),q);
             }
             let dist=abs(q-r.xy-.5*r.zw)-.5*r.zw;
@@ -733,6 +745,14 @@ fn scene(d:vec3f,cleared:bool)->vec3f {
             if inside(q,popup){color=vec3f(.04,.08,.14);}
             return pointer(mix(color,k*.55+.3,smoothstep(-2.,-.4,rim)),q);
         }
+        if l.cursor.w==4. {
+            // Keep the course-clear notice, without duplicating a raised menu.
+            if popup.z==0. && inside(p,vec4f(377,357,446,86)) {
+                let ui=front(p);
+                return ui.rgb+(1.-ui.a)*floating;
+            }
+            return floating;
+        }
         if edge<=0. {
             if inside(p,popup) {
                 // Do not leave a second copy of the popup on the board.
@@ -743,6 +763,7 @@ fn scene(d:vec3f,cleared:bool)->vec3f {
         if edge<3. {return k*.72+.28;}
         if edge<8. {return vec3f(.055,.093,.145);}
     }
+    if l.cursor.w==4. {return floating;}
     if desk {return study(o,d,id==6);}
     var c:vec3f;
     if l.normal.w>0. {return ascent(o,d,i32(l.normal.w));}
@@ -789,7 +810,7 @@ fn scene(d:vec3f,cleared:bool)->vec3f {
             cloud=puff(p,fx.x);
         }
     }
-    let base=clamp(scene(d,cloud.cleared),vec3f(0),vec3f(1));
+    let base=clamp(scene(d,cloud.cleared,vec2i(v.pos.xy)),vec3f(0),vec3f(1));
     var color=mix(base,cloud.color,cloud.density)*(1.-fx.y);
     if cam.params.w>0. {color=pow(color,vec3f(2.2));}
     return vec4f(color,1);

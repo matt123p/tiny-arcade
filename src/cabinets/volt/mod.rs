@@ -103,7 +103,7 @@ fn formation(level: u32, wave: usize) -> &'static [Hull] {
         },
         5 if wave % 3 == 1 => &[Wasp, Tank],
         5 => &[Wasp, Squid, Cruiser],
-        6.. if wave % 3 == 0 => &[Wasp, Tank],
+        6.. if wave.is_multiple_of(3) => &[Wasp, Tank],
         _ => &[Wasp, Squid, Cruiser],
     }
 }

@@ -34,12 +34,12 @@ enum Room {
 fn room(screen: Screen) -> Room {
     match screen {
         Screen::Pinball | Screen::Shooter | Screen::Launcher => Room::Nova,
-        Screen::Cabinet(Kind::Volt) => Room::Volt,
+        Screen::Cabinet(Kind::Siege | Kind::Volt | Kind::Marble | Kind::Flux) => Room::Volt,
         Screen::Prism => Room::Prism,
         Screen::Cabinet(Kind::Quarry) => Room::Quarry,
         Screen::Cabinet(Kind::Ferry) => Room::Ember,
-        Screen::Solitaire => Room::Desk,
-        Screen::Golf => Room::Garden,
+        Screen::Bloom | Screen::Solitaire => Room::Desk,
+        Screen::Racing | Screen::Golf => Room::Garden,
         Screen::Reef => Room::Reef,
         Screen::Climb | Screen::Cabinet(Kind::Coil) | Screen::Crossing => Room::Garden,
     }
@@ -174,9 +174,11 @@ impl Vr {
         {
             match actions.sample(
                 &self.session,
-                &self.space,
-                time,
-                seat,
+                input::TrackingFrame {
+                    base: &self.space,
+                    time,
+                    seat,
+                },
                 layout,
                 screen == Screen::Launcher,
                 &mut self.wall,
@@ -219,7 +221,7 @@ impl Vr {
                 gpu,
                 &self.images[index][i],
                 camera,
-                scene.layers.golf.as_ref(),
+                &scene.layers,
                 [
                     self.rect.extent.width as u32,
                     self.rect.extent.height as u32,
@@ -265,7 +267,9 @@ struct Camera {
     scores: scores::Display,
 }
 struct Renderer {
-    golf: std::cell::OnceCell<golf::CourseRenderer>,
+    world: std::cell::OnceCell<golf::WorldRenderer>,
+    marble: std::cell::OnceCell<(golf::WorldRenderer, g::TextureView)>,
+    landscape: g::TextureView,
     eye_format: g::TextureFormat,
     scores: g::Texture,
     score_view: g::TextureView,
@@ -328,7 +332,9 @@ impl Renderer {
             g::TextureUsages::COPY_DST | g::TextureUsages::TEXTURE_BINDING,
         ));
         Self {
-            golf: Default::default(),
+            world: Default::default(),
+            marble: Default::default(),
+            landscape: gpu.circuit.create_view(&Default::default()),
             eye_format: format,
             score_view: scores.create_view(&Default::default()),
             backbox: Default::default(),
@@ -367,6 +373,7 @@ impl Renderer {
             usage: g::BufferUsages::UNIFORM,
         });
         let cached = self.backbox.borrow();
+        let course = self.marble.get().map_or(&self.board, |(_, view)| view);
         let glass = cached.as_ref().map_or(&self.board, |(_, view)| view);
         let bind = device.create_bind_group(&g::BindGroupDescriptor {
             label: None,
@@ -379,6 +386,14 @@ impl Renderer {
                 g::BindGroupEntry {
                     binding: 1,
                     resource: g::BindingResource::TextureView(&self.board),
+                },
+                g::BindGroupEntry {
+                    binding: 6,
+                    resource: g::BindingResource::TextureView(course),
+                },
+                g::BindGroupEntry {
+                    binding: 7,
+                    resource: g::BindingResource::TextureView(&self.landscape),
                 },
                 g::BindGroupEntry {
                     binding: 5,
@@ -422,11 +437,18 @@ impl Renderer {
 pub fn preview(gpu: &Gpu, scene: Scene, game: &str, eye: f32) -> tiny_skia::Pixmap {
     let screen = match game {
         "pinball" => Screen::Pinball,
+        "flux" => Screen::Cabinet(Kind::Flux),
+        "marble" => Screen::Cabinet(Kind::Marble),
+        "siege" => Screen::Cabinet(Kind::Siege),
         "volt" => Screen::Cabinet(Kind::Volt),
         "quarry" => Screen::Cabinet(Kind::Quarry),
         "ferry" => Screen::Cabinet(Kind::Ferry),
         "prism" | "breakout" | "shield" => Screen::Prism,
+        "solo" | "duo" | "trio" | "race" | "garage" | "courses" | "grid" | "results" | "pause" => {
+            Screen::Racing
+        }
         "golf" => Screen::Golf,
+        "bloom" => Screen::Bloom,
         "reef" => Screen::Reef,
         "climb" | "ascent" => Screen::Climb,
         "coil" | "cargo" => Screen::Cabinet(Kind::Coil),
@@ -435,11 +457,13 @@ pub fn preview(gpu: &Gpu, scene: Scene, game: &str, eye: f32) -> tiny_skia::Pixm
         "patrol" | "battle" | "initials" | "patrol-scores" => Screen::Shooter,
         _ => Screen::Solitaire,
     };
-    let pitch = if scene.layers.pinball.is_some() {
+    let pitch = if scene.layers.scope.is_some() {
+        0.
+    } else if scene.layers.pinball.is_some() {
         -0.425
     } else if scene.layers.golf.is_some() {
         -0.35
-    } else if matches!(screen, Screen::Solitaire | Screen::Reef) {
+    } else if matches!(screen, Screen::Bloom | Screen::Solitaire | Screen::Reef) {
         -0.56
     } else {
         -0.08
@@ -500,7 +524,7 @@ impl Preview {
                 scores: Default::default(),
                 params: [room(screen) as u8 as f32, view.time, view.level, 0.],
             },
-            scene.layers.golf.as_ref(),
+            &scene.layers,
             [self.target.width(), self.target.height()],
             true,
         );
@@ -511,6 +535,71 @@ impl Preview {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    #[ignore = "needs a graphics adapter"]
+    fn marble_clock_and_ball_have_distinct_stereo_depths() {
+        let gpu = futures_lite::future::block_on(Gpu::new(
+            &g::Instance::default(),
+            None,
+            BOARD[0],
+            BOARD[1],
+        ));
+        let preview = Preview::new(&gpu, 1200, 800);
+        let mut game = crate::cabinets::Cabinet::preview(Kind::Marble, 3, Some(0.8));
+        let mut frame = |x, yaw| {
+            let scene = game.render_view(&gpu, 1200, 800, true);
+            assert!(scene.layers.marble.is_some());
+            preview.frame(
+                &gpu,
+                scene,
+                Screen::Cabinet(Kind::Marble),
+                View {
+                    eye: Vec3::X * x,
+                    rotation: Quat::from_rotation_y(yaw) * Quat::from_rotation_x(-0.08),
+                    half_height: 0.78,
+                    time: 4.,
+                    level: 0.,
+                },
+            )
+        };
+        let [left, right] = [-0.032, 0.032].map(|x| {
+            let img = frame(x, 0.);
+            let center = |y, clock| {
+                let mut sum = 0;
+                let mut n = 0;
+                for u in 520..760 {
+                    let p = img.pixel(u, y).unwrap();
+                    if if clock {
+                        p.red() > 220 && p.green() > 142 && p.blue() < 208
+                    } else {
+                        p.red() < 110 && p.blue() > 180 && p.green() > 65
+                    } {
+                        sum += u;
+                        n += 1;
+                    }
+                }
+                assert!(n > 4, "missing marble or clock at row {y}");
+                sum as f32 / n as f32
+            };
+            [center(400, false), center(598, true)]
+        });
+        let ball = left[0] - right[0];
+        let clock = left[1] - right[1];
+        assert!(
+            ball > 16. && clock > ball + 5.,
+            "ball {ball}, clock {clock}"
+        );
+        frame(0.42, 0.31)
+            .save_png("target/marble-vr-side.png")
+            .unwrap();
+        assert!(
+            game.render_view(&gpu, 1200, 800, false)
+                .layers
+                .marble
+                .is_none()
+        );
+    }
 
     #[test]
     fn recenter_preserves_eye_separation_and_pitch() {

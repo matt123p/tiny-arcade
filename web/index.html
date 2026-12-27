@@ -68,16 +68,17 @@
     canvas.addEventListener('keydown', event => {
       if (event.ctrlKey || event.metaKey || event.altKey || /^F[0-9]+$/.test(event.key)) {
         event.stopImmediatePropagation();
-      } else if (event.code === 'Space' || event.code.startsWith('Arrow')) {
+      } else if (event.code === 'Space' || event.code.startsWith('Arrow') ||
+                 (event.code === 'Tab' && canvas.dataset.controls === 'garage')) {
         event.preventDefault();
       }
     }, true);
     canvas.addEventListener('contextmenu', event => event.preventDefault());
     canvas.addEventListener('pointerdown', () => canvas.focus());
     try {
-      const { default: init, set_input_devices } = await import('./tinyarcade.js');
+      const { default: init, set_input_devices, rally_devices } = await import('./tinyarcade.js');
       await init();
-      installControls(canvas, set_input_devices);
+      installControls(canvas, set_input_devices, rally_devices);
     } catch (error) {
       console.error(error);
       document.querySelector('#status').textContent = 'Could not load Tiny Arcade. Serve the build over HTTP and reload.';

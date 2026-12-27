@@ -2,6 +2,33 @@
 
 ## Unreleased
 
+### Flux Fence
+
+- Claim 75% of the grid in [Flux Fence](README.md#flux-fence). Dodge sparks along the rim and keep the plasma core away from your unfinished line.
+- Hold Draw to double your territory points or release it to finish a cut faster. Enclose stars for bonus points.
+
+### Bloom Blocks
+
+- Fit 20 different shapes into a garden and clear rows, columns and 3 × 3 squares. Preview points before placing a piece and collect bonuses for flowers and intersecting clears.
+- Choose untimed Free Play or a daily set of 18 pieces. [Bloom Blocks](README.md#bloom-blocks) saves both boards separately and supports undo, touch, keyboard and controller play.
+
+### Marble Drift
+
+- Choose any of six starting levels and race through 36 courses. Later levels feature faster sentries, longer routes and icy bridges.
+- Explore six landscapes from Dawn Peaks to Lava Rift. In VR, the course floats in front of you with solid bridges, marbles and clocks.
+- A short tap rolls the marble farther. Brake before turns and collect clocks to carry up to ten spare seconds into the next level.
+- Play with a keyboard, gamepad or touch joystick. [Marble Drift](README.md#marble-drift) has a local top ten and a score table on the VR wall.
+
+### Controller fixes
+
+- Fixed a desktop gamepad bug that reversed button presses and releases. In Pinball, each flipper now drops when you release its button.
+- In Pocket Rally, steer with the left stick without accidentally accelerating or braking on diagonals. Use RT or RB for gas and LT or LB to brake. You can also pick up a controller after starting a solo race with the keyboard.
+
+### Vector Siege
+
+- Flank the patrol in a 144-meter arena with more cover and supplies. The radar marks nearby towers and keeps distant enemies in view.
+- Watch the patrol and guardian assemble line by line. A destroyed tank bursts into spinning pieces of its own wireframe. Lose a life and the gunsight breaks apart, then reforms for your next tank.
+
 ### Mini-Golf
 
 - Pick any of ten themed nine-hole courses from the new Mini-Golf cabinet. The scorecard shows par and strokes for each hole, and your best round on each course stays on your device.

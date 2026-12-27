@@ -11,12 +11,7 @@ pub fn offset(n: usize) -> Vec2 {
     let col = if row == 1 { 2 - n % 3 } else { n % 3 };
     vec2((col as f32 - 1.) * 9., row as f32 * 16.)
 }
-#[repr(C)]
-#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
-pub struct Vertex {
-    pub p: [f32; 3],
-    pub color: [f32; 3],
-}
+use crate::render::WorldVertex as Vertex;
 pub struct World {
     pub vertices: Vec<Vertex>,
     #[cfg(any(target_os = "linux", target_os = "windows"))]

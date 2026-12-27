@@ -164,11 +164,10 @@ impl Reef {
                         && b.neighbors(i).any(|j| b.cells[j].open)
                 })
                 .min_by_key(|&i| (i % b.cols).abs_diff(8) + (i / b.cols).abs_diff(8))
+                && (flag || b.cells.iter().filter(|c| !c.open && !c.mine).count() > 1)
             {
-                if flag || b.cells.iter().filter(|c| !c.open && !c.mine).count() > 1 {
-                    self.play(i, flag);
-                    self.started = None;
-                }
+                self.play(i, flag);
+                self.started = None;
             }
         }
         self.tick(1. / 120., None);

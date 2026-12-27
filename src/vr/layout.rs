@@ -33,17 +33,20 @@ pub(super) struct Layout {
     center: [f32; 4], // xyz, width in metres
     normal: [f32; 4], // xyz, Acorn stage (zero for other games)
     body: [f32; 4],
-    cursor: [f32; 4], // logical x/y, geometry type, 1 for golf course, 2 for pinball cabinet
+    cursor: [f32; 4], // logical x/y, geometry type, 1 for golf course, 2 for pinball cabinet, 3 for scope, 4 for marble
     pub(super) transition: [f32; 4],
     palette: [[f32; 4]; 4],
     panels: [Panel; 4], // popup, home, header or side panel, footer
 }
 impl Layout {
+    pub fn in_scope(&self) -> bool {
+        self.cursor[3] == 3.
+    }
     pub fn on_course(&self) -> bool {
         self.cursor[3] == 1.
     }
     pub fn new(screen: Screen, layers: &Layers, mouse: Vec2) -> Self {
-        let desk = matches!(screen, Screen::Solitaire | Screen::Reef);
+        let desk = matches!(screen, Screen::Bloom | Screen::Solitaire | Screen::Reef);
         let mut l = Self {
             center: if desk {
                 [0., -0.317, -0.77, 0.96]
@@ -60,10 +63,14 @@ impl Layout {
                 mouse.y,
                 match screen {
                     Screen::Solitaire => 1.,
-                    Screen::Reef => 2.,
+                    Screen::Bloom | Screen::Reef => 2.,
                     _ => 0.,
                 },
-                f32::from(layers.golf.is_some()),
+                if layers.scope.is_some() {
+                    3.
+                } else {
+                    f32::from(layers.golf.is_some())
+                },
             ],
             transition: [layers.transition[0], layers.transition[1], 0., 0.],
             body: [0., 0., 1200., 800.],
@@ -80,6 +87,10 @@ impl Layout {
                 ]
             });
         }
+        if layers.marble.is_some() {
+            l.cursor[3] = 4.;
+            l.center[3] = 2.22;
+        }
         if screen == Screen::Pinball {
             if layers.pinball.is_some() {
                 let (sin, cos) = crate::pinball::PITCH.sin_cos();
@@ -88,6 +99,10 @@ impl Layout {
                 l.cursor[3] = 2.;
                 l.body = [367., 8., 466., 784.];
             }
+            return l;
+        }
+        // Keep the garage, split screens and timing strip on one surface.
+        if matches!(screen, Screen::Racing | Screen::Bloom) {
             return l;
         }
         if screen == Screen::Launcher {
@@ -117,6 +132,7 @@ impl Layout {
             Screen::Solitaire => (102., 710.),
             Screen::Reef => (148., 750.),
             Screen::Shooter => (86., 760.),
+            Screen::Cabinet(Kind::Marble) => (84., 700.),
             _ => (84., 750.),
         };
         l.body = if screen == Screen::Cabinet(Kind::Coil) {
@@ -151,6 +167,12 @@ impl Layout {
             lift,
             0.98,
         );
+        if layers.marble.is_some() {
+            // Keep the route and controls above the approaching bridges.
+            l.panels[1].placement[1] = -56.;
+            l.panels[2].placement[1] = -56.;
+            l.panels[3].placement[1] = 39.;
+        }
         l
     }
 
@@ -243,8 +265,12 @@ mod tests {
             Screen::Reef,
             Screen::Prism,
             Screen::Cabinet(Kind::Coil),
+            Screen::Cabinet(Kind::Marble),
         ] {
             let mut layers = Layers::default();
+            if screen == Screen::Cabinet(Kind::Marble) {
+                layers.marble = Some(Vec::new());
+            }
             layers.popup = Some([300., 300., 600., 200.]);
             let l = Layout::new(screen, &layers, Vec2::ZERO);
             let (center, n, down) = l.axes();

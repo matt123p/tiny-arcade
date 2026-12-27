@@ -374,11 +374,13 @@ fn export(gpu: &mut Gpu, out: &Path, cut: Cut, proof: bool) -> Result<()> {
             } else {
                 let play = gpu.screenshot(scene, w, h);
                 let mut p = overlay.img.clone();
-                for (line, row) in play
-                    .data()
-                    .chunks_exact(w as usize * 4)
-                    .zip(p.data_mut().chunks_exact_mut(W as usize * 4).skip(40))
-                {
+                for (line, row) in play.data().chunks_exact(w as usize * 4).zip(
+                    p.data_mut()
+                        .as_chunks_mut::<{ W as usize * 4 }>()
+                        .0
+                        .iter_mut()
+                        .skip(40),
+                ) {
                     row[420 * 4..].copy_from_slice(line);
                 }
                 p
@@ -396,11 +398,11 @@ fn export(gpu: &mut Gpu, out: &Path, cut: Cut, proof: bool) -> Result<()> {
                 };
                 std::fs::write(out.join(file), store_media::png(&frame)?)?;
             }
-            if let Some(child) = &mut encoder {
-                if let Err(err) = child.stdin.as_mut().unwrap().write_all(frame.data()) {
-                    let _ = child.wait();
-                    return Err(err.into());
-                }
+            if let Some(child) = &mut encoder
+                && let Err(err) = child.stdin.as_mut().unwrap().write_all(frame.data())
+            {
+                let _ = child.wait();
+                return Err(err.into());
             }
         }
     }
@@ -442,7 +444,9 @@ fn screenshots(gpu: &mut Gpu, dir: &Path, snap: bool) -> Result<()> {
         // Store screenshots are opaque RGB, without an alpha channel.
         let rgb: Vec<_> = frame
             .data()
-            .chunks_exact(4)
+            .as_chunks::<4>()
+            .0
+            .iter()
             .flat_map(|p| &p[..3])
             .copied()
             .collect();

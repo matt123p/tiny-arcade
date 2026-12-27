@@ -41,8 +41,8 @@ impl Mechanism {
         let right = (1. + pan.min(0.)) * gain / 32768.;
         let pcm = self.pcm();
         let mut out = Vec::with_capacity(pcm.len());
-        for bytes in pcm.chunks_exact(2) {
-            let v = i16::from_le_bytes([bytes[0], bytes[1]]) as f32;
+        for &bytes in pcm.as_chunks::<2>().0 {
+            let v = i16::from_le_bytes(bytes) as f32;
             out.extend([v * left, v * right]);
         }
         out

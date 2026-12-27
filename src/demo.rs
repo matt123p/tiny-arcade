@@ -60,18 +60,23 @@ enum Game {
     Pinball(crate::pinball::Pinball),
     Prism(Prism),
     Reef(Reef),
+    Bloom(Box<crate::bloom::Bloom>),
     Shooter(Patrol),
     Cabinet(Cabinet),
     Crossing(Crossing),
     Climb(Climb),
-    Cards(Play),
+    Cards(Box<Play>),
 }
 
 // Start each excerpt after the serve, countdown or opening deal.
-const ROTATION: &[(&str, u32, fn() -> Game)] = &[
+type DemoEntry = (&'static str, u32, fn() -> Game);
+const ROTATION: &[DemoEntry] = &[
     ("Prism Break", 8, || Game::Prism(Prism::demo())),
     ("Pinball", 12, || {
         Game::Pinball(crate::pinball::Pinball::demo())
+    }),
+    ("Vector Siege", 1, || {
+        Game::Cabinet(Cabinet::demo(Kind::Siege, 1))
     }),
     ("Volt Vixen", 24, || {
         Game::Cabinet(Cabinet::demo(Kind::Volt, 2))
@@ -83,14 +88,23 @@ const ROTATION: &[(&str, u32, fn() -> Game)] = &[
     ("Orchard Coil", 4, || {
         Game::Cabinet(Cabinet::demo(Kind::Coil, 1))
     }),
+    ("Flux Fence", 1, || {
+        Game::Cabinet(Cabinet::demo(Kind::Flux, 1))
+    }),
+    ("Marble Drift", 1, || {
+        Game::Cabinet(Cabinet::demo(Kind::Marble, 1))
+    }),
     ("Nova Patrol", 3, || Game::Shooter(Patrol::demo())),
     ("Puddle Dash", 1, || Game::Crossing(Crossing::demo())),
     ("Ember Ferry", 2, || {
         Game::Cabinet(Cabinet::demo(Kind::Ferry, 1))
     }),
+    ("Bloom Blocks", 0, || {
+        Game::Bloom(Box::new(crate::bloom::Bloom::demo()))
+    }),
     ("Reef Sweep", 6, || Game::Reef(Reef::demo())),
     ("Solitaire", 9, || {
-        Game::Cards(Play::new(solitaire::play::FIRST))
+        Game::Cards(Box::new(Play::new(solitaire::play::FIRST)))
     }),
 ];
 
@@ -133,6 +147,7 @@ impl Demo {
         match &mut self.game {
             Game::Pinball(g) => g.demo_step(),
             Game::Prism(g) => g.demo_step(),
+            Game::Bloom(g) => g.demo_step(self.tick),
             Game::Reef(g) => g.demo_step(self.tick),
             Game::Shooter(g) => g.demo_step(self.tick),
             Game::Cabinet(g) => g.demo_step(self.tick),
@@ -152,6 +167,7 @@ impl Demo {
         match &self.game {
             Game::Pinball(g) => g.board.visible(),
             Game::Prism(g) => g.board.visible(),
+            Game::Bloom(g) => g.table().visible(),
             Game::Reef(g) => g.scores_visible(),
             Game::Shooter(g) => g.board.visible(),
             Game::Cabinet(g) => g.scores_visible(),
@@ -164,6 +180,7 @@ impl Demo {
         match &mut self.game {
             Game::Pinball(g) => g.board.open(),
             Game::Prism(g) => g.board.open(),
+            Game::Bloom(g) => g.demo_scores(),
             Game::Reef(g) => g.scores().open(),
             Game::Shooter(g) => g.board.open(),
             Game::Cabinet(g) => g.demo_scores(),
@@ -198,6 +215,7 @@ impl Demo {
         match &mut self.game {
             Game::Pinball(g) => g.render(gpu, w, h),
             Game::Prism(g) => g.render(gpu, w, h),
+            Game::Bloom(g) => g.render(gpu, w, h),
             Game::Reef(g) => g.render(gpu, w, h),
             Game::Shooter(g) => g.render(gpu, w, h),
             Game::Cabinet(g) => g.render(gpu, w, h),

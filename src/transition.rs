@@ -121,15 +121,23 @@ mod tests {
         let half = frame([0., 0.5]);
         for (a, b) in start
             .data()
-            .chunks_exact(4)
-            .zip(half.data().chunks_exact(4))
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .zip(half.data().as_chunks::<4>().0)
         {
             for i in 0..3 {
                 assert!(b[i].abs_diff(a[i] / 2) <= 2);
             }
         }
         let dark = frame([0., 1.]);
-        assert!(dark.data().chunks_exact(4).all(|p| p == [0, 0, 0, 255]));
+        assert!(
+            dark.data()
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .all(|p| *p == [0, 0, 0, 255])
+        );
     }
 
     #[cfg(any(target_os = "linux", target_os = "windows"))]
@@ -158,6 +166,12 @@ mod tests {
         assert_ne!(start.pixel(600, 400), puff.pixel(600, 400));
         assert_eq!(start.pixel(8, 8), puff.pixel(8, 8));
         let dark = frame([0., 1.]);
-        assert!(dark.data().chunks_exact(4).all(|p| p == [0, 0, 0, 255]));
+        assert!(
+            dark.data()
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .all(|p| *p == [0, 0, 0, 255])
+        );
     }
 }

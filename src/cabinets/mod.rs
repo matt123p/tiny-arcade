@@ -4,7 +4,10 @@ mod orchard;
 pub use orchard::marquee as orchard_marquee;
 mod ferry;
 mod flight;
+mod flux;
+mod marble;
 mod quarry;
+mod siege;
 pub mod volt;
 
 use crate::{
@@ -51,6 +54,9 @@ pub enum Kind {
     Ferry,
     Coil,
     Volt,
+    Siege,
+    Marble,
+    Flux,
 }
 
 impl Kind {
@@ -58,13 +64,24 @@ impl Kind {
         if self == Self::Volt { 0.62 } else { 0.36 }
     }
 
-    pub const ALL: [Self; 4] = [Self::Quarry, Self::Ferry, Self::Coil, Self::Volt];
+    pub const ALL: [Self; 7] = [
+        Self::Quarry,
+        Self::Ferry,
+        Self::Coil,
+        Self::Volt,
+        Self::Siege,
+        Self::Marble,
+        Self::Flux,
+    ];
     pub fn title(self) -> &'static str {
         match self {
             Self::Quarry => "Comet Quarry",
             Self::Ferry => "Ember Ferry",
             Self::Coil => "Orchard Coil",
             Self::Volt => "Volt Vixen",
+            Self::Siege => "Vector Siege",
+            Self::Marble => "Marble Drift",
+            Self::Flux => "Flux Fence",
         }
     }
     // Orchard Coil keeps the original coil storage keys for existing saves.
@@ -74,6 +91,9 @@ impl Kind {
             Self::Ferry => "ferry-scores.txt",
             Self::Coil => "coil-scores.txt",
             Self::Volt => "volt-scores.txt",
+            Self::Siege => "siege-scores.txt",
+            Self::Marble => "marble-scores.txt",
+            Self::Flux => "flux-scores.txt",
         }
     }
     fn mute_file(self) -> &'static str {
@@ -82,6 +102,9 @@ impl Kind {
             Self::Ferry => "ferry-mute.txt",
             Self::Coil => "coil-mute.txt",
             Self::Volt => "volt-mute.txt",
+            Self::Siege => "siege-mute.txt",
+            Self::Marble => "marble-mute.txt",
+            Self::Flux => "flux-mute.txt",
         }
     }
     fn playlist(self) -> &'static str {
@@ -90,6 +113,9 @@ impl Kind {
             Self::Ferry => "ferry-music.txt",
             Self::Coil => "coil-music.txt",
             Self::Volt => "volt-music.txt",
+            Self::Siege => "siege-music.txt",
+            Self::Marble => "marble-music.txt",
+            Self::Flux => "flux-music.txt",
         }
     }
     fn default_track(self) -> Theme {
@@ -98,6 +124,9 @@ impl Kind {
             Self::Ferry => Theme::Hitman,
             Self::Coil => Theme::ColdFunk,
             Self::Volt => Theme::NeonUnderworld,
+            Self::Siege => Theme::Lasers,
+            Self::Marble => Theme::Techno,
+            Self::Flux => Theme::Stars,
         }
     }
     fn track(self, saved: Option<&str>) -> usize {
@@ -118,12 +147,18 @@ enum World {
     Ferry(ferry::Ferry),
     Coil(orchard::Garden),
     Volt(volt::Flight),
+    Siege(siege::Arena),
+    Marble(marble::Race),
+    Flux(flux::Field),
 }
 impl World {
     fn new(k: Kind, stage: u32) -> Self {
         match k {
             Kind::Quarry => Self::Quarry(quarry::Quarry::new(stage)),
             Kind::Ferry => Self::Ferry(ferry::Ferry::new(stage)),
+            Kind::Flux => Self::Flux(flux::Field::new(stage)),
+            Kind::Marble => Self::Marble(marble::Race::new(stage)),
+            Kind::Siege => Self::Siege(siege::Arena::new(stage)),
             Kind::Volt => Self::Volt(volt::Flight::new(stage)),
             Kind::Coil => Self::Coil(orchard::Garden::new(stage)),
         }
@@ -132,7 +167,13 @@ impl World {
         match self {
             Self::Quarry(_) => quarry::backdrop(c, stage),
             Self::Ferry(f) => f.backdrop(c, stage),
+            Self::Siege(_) => c.poly(
+                &[(0., 0.), (1200., 0.), (1200., 800.), (0., 800.)],
+                siege::SKY,
+            ),
             Self::Volt(v) => v.backdrop(c, fonts),
+            Self::Flux(_) => flux::backdrop(c, stage),
+            Self::Marble(_) => marble::backdrop(c, stage),
             Self::Coil(g) => g.backdrop(c, stage),
         }
     }
@@ -140,7 +181,10 @@ impl World {
         match self {
             Self::Quarry(q) => q.draw(s, t, hit.is_some()),
             Self::Ferry(f) => f.draw(s, t, hit.is_some()),
+            Self::Siege(_) => return,
             Self::Volt(v) => v.draw(s, t, hit.is_some()),
+            Self::Flux(g) => g.draw(s, t, hit),
+            Self::Marble(r) => r.draw(s, t, hit),
             Self::Coil(g) => g.draw(s, t, hit, ready),
         }
         if let Some(i) = hit {
@@ -151,7 +195,10 @@ impl World {
         match self {
             Self::Quarry(q) => q.respawn(),
             Self::Ferry(f) => f.respawn(),
+            Self::Siege(a) => a.respawn(),
             Self::Volt(v) => v.respawn(),
+            Self::Flux(g) => g.respawn(),
+            Self::Marble(r) => r.respawn(),
             Self::Coil(g) => g.respawn(),
         }
     }
@@ -166,6 +213,7 @@ struct Input {
     fire: bool,
     reverse: bool,
     pulse: bool,
+    tracks: [bool; 4],
 }
 #[derive(Default)]
 struct Events {
@@ -188,6 +236,7 @@ enum Outcome {
 
 #[derive(PartialEq)]
 struct Display {
+    choice: Option<stage_ui::Choice>,
     flight_seconds: Option<u32>,
     boss_status: Option<stage_ui::BossStatus>,
     hud: Hud,
@@ -198,6 +247,8 @@ struct Display {
 
 pub struct Cabinet {
     kind: Kind,
+    single_stick: bool,
+    start_stage: u32,
     world: World,
     phase: Phase,
     stage: u32,
@@ -222,6 +273,12 @@ impl Cabinet {
     fn new(kind: Kind, stage: u32) -> Self {
         Self {
             kind,
+            single_stick: false,
+            start_stage: if kind == Kind::Marble {
+                (marble::level(stage) - 1) * marble::PER_LEVEL + 1
+            } else {
+                1
+            },
             world: World::new(kind, stage),
             stage,
             lives: 3,
@@ -245,6 +302,9 @@ impl Cabinet {
     }
     pub fn load(kind: Kind) -> Self {
         let mut c = Self::new(kind, 1);
+        if kind == Kind::Siege {
+            c.single_stick = storage::load("siege-controls.txt").as_deref() == Some("single");
+        }
         c.board = Board::load(kind.table());
         c.muted = storage::load_mute(kind.mute_file());
         c.track = kind.track(storage::load(kind.playlist()).as_deref());
@@ -289,7 +349,7 @@ impl Cabinet {
         }
     }
     fn restart(&mut self) {
-        self.stage = 1;
+        self.stage = self.start_stage;
         self.lives = 3;
         self.hit = None;
         self.clear = 0.;
@@ -299,7 +359,7 @@ impl Cabinet {
         self.elapsed = 0.;
         self.input = Input::default();
         self.events = Events::default();
-        self.world = World::new(self.kind, 1);
+        self.world = World::new(self.kind, self.stage);
         self.phase = Phase::Ready;
         self.upload = true;
     }
@@ -315,6 +375,45 @@ impl Cabinet {
     pub fn pointer(&mut self, p: Vec2) {
         self.mouse = p;
     }
+    pub fn siege_layout(&self) -> &'static str {
+        if self.single_stick {
+            "siege-steer"
+        } else {
+            "siege"
+        }
+    }
+    fn choosing_level(&self) -> bool {
+        self.kind == Kind::Marble
+            && matches!(self.phase, Phase::Ready | Phase::Over)
+            && !self.board.visible()
+    }
+    fn choose_level(&mut self, index: usize) {
+        self.start_stage = 1 + index as u32 * marble::PER_LEVEL;
+        self.restart();
+    }
+    fn choice_at_pointer(&self) -> Option<usize> {
+        if self.choosing_level() {
+            stage_ui::Choice::at(self.mouse, marble::LEVELS.len())
+        } else if self.choosing_controls() {
+            stage_ui::Choice::at(self.mouse, 2)
+        } else {
+            None
+        }
+    }
+    fn choosing_controls(&self) -> bool {
+        self.kind == Kind::Siege
+            && matches!(self.phase, Phase::Ready | Phase::Over)
+            && !self.board.visible()
+    }
+    fn choose_controls(&mut self, single: bool) {
+        self.single_stick = single;
+        self.input = Input::default();
+        if let Err(err) =
+            storage::save("siege-controls.txt", if single { "single" } else { "twin" })
+        {
+            eprintln!("Could not save tank controls: {err}");
+        }
+    }
     fn selector(&self) -> i8 {
         stage_ui::track_button(self.mouse)
     }
@@ -322,11 +421,21 @@ impl Cabinet {
         if self.board.visible() {
             return self.board.interactive(self.mouse);
         }
-        self.selector() != 0 || stage_ui::button(self.mouse, self.phase).is_some()
+        self.choice_at_pointer().is_some()
+            || self.selector() != 0
+            || stage_ui::button(self.mouse, self.phase).is_some()
     }
     pub fn click(&mut self) -> bool {
         if self.board.visible() {
             self.board.click(self.mouse);
+            return false;
+        }
+        if let Some(index) = self.choice_at_pointer() {
+            if self.choosing_level() {
+                self.choose_level(index);
+            } else {
+                self.choose_controls(index == 1);
+            }
             return false;
         }
         if self.selector() != 0 {
@@ -377,6 +486,16 @@ impl Cabinet {
                 self.pause();
                 return true;
             }
+            ArrowLeft | KeyA | ArrowRight | KeyD if down && self.choosing_level() => {
+                let delta = if matches!(code, ArrowLeft | KeyA) {
+                    -1
+                } else {
+                    1
+                };
+                let index = marble::level(self.start_stage) as i32 - 1;
+                self.choose_level((index + delta).rem_euclid(marble::LEVELS.len() as i32) as usize);
+            }
+            KeyC if down && self.choosing_controls() => self.choose_controls(!self.single_stick),
             KeyM if down => crate::storage::toggle_mute(self.kind.mute_file(), &mut self.muted),
             KeyL if down => {
                 self.pause();
@@ -391,13 +510,26 @@ impl Cabinet {
                 self.start();
                 self.input.fire = code == Space && self.kind != Kind::Coil;
             }
-            _ if self.phase == Phase::Playing && self.clear <= 0. && self.hit.is_none() => {
+            _ if self.phase == Phase::Playing
+                && (self.kind == Kind::Siege || (self.clear <= 0. && self.hit.is_none())) =>
+            {
                 if let World::Coil(g) = &mut self.world
                     && down
                 {
                     g.key(code);
                 }
                 match code {
+                    ArrowLeft | ArrowRight | ArrowUp | ArrowDown | KeyA | KeyD
+                        if self.kind == Kind::Siege && !self.single_stick => {}
+                    KeyW | KeyS | KeyI | KeyK if self.kind == Kind::Siege && !self.single_stick => {
+                        let index = match code {
+                            KeyW => 0,
+                            KeyS => 1,
+                            KeyI => 2,
+                            _ => 3,
+                        };
+                        self.input.tracks[index] = down;
+                    }
                     KeyA | ArrowLeft => self.input.left = down,
                     KeyD | ArrowRight => self.input.right = down,
                     KeyW | ArrowUp => self.input.up = down,
@@ -416,6 +548,14 @@ impl Cabinet {
     fn flight_seconds(&self) -> Option<u32> {
         (self.kind == Kind::Volt).then_some(self.played_ticks / TICKS_PER_SECOND)
     }
+    fn finish(&mut self) {
+        self.phase = Phase::Over;
+        self.board.finish_with_time(
+            self.events.points,
+            self.stage,
+            Some(self.played_ticks / TICKS_PER_SECOND),
+        );
+    }
     fn step(&mut self) {
         if self.paused() || self.board.visible() {
             return;
@@ -429,15 +569,14 @@ impl Cabinet {
             return;
         }
         if let Some(hit) = &mut self.hit {
+            if let World::Siege(a) = &mut self.world {
+                a.advance_debris();
+            }
             if hit.advance(STEP) {
+                let terminal = hit.terminal;
                 self.hit = None;
-                if self.lives == 0 {
-                    self.phase = Phase::Over;
-                    self.board.finish_with_time(
-                        self.events.points,
-                        self.stage,
-                        Some(self.played_ticks / TICKS_PER_SECOND),
-                    );
+                if terminal {
+                    self.finish();
                 } else {
                     self.world.respawn();
                     if self.kind == Kind::Volt {
@@ -449,13 +588,20 @@ impl Cabinet {
         }
         if self.clear > 0. {
             // Let debris and outgoing shots leave the screen during the blast.
-            if let World::Volt(v) = &mut self.world {
+            if let World::Siege(a) = &mut self.world {
+                a.advance_debris();
+            } else if let World::Volt(v) = &mut self.world {
                 v.advance_clear();
             }
             self.clear -= STEP;
             if self.clear <= 0. {
+                if self.kind == Kind::Marble && self.stage == marble::COURSES {
+                    self.finish();
+                    return;
+                }
                 self.stage += 1;
                 self.world = match &mut self.world {
+                    World::Marble(r) => World::Marble(r.next(self.stage)),
                     World::Volt(v) => {
                         self.lives = (self.lives + 1).min(3);
                         self.countdown = volt::COUNTDOWN;
@@ -481,14 +627,23 @@ impl Cabinet {
         let outcome = match &mut self.world {
             World::Quarry(q) => q.step(&self.input, &mut self.events),
             World::Ferry(f) => f.step(&self.input, &mut self.events),
+            World::Siege(a) => a.step(&self.input, &mut self.events),
             World::Volt(v) => v.step(&self.input, &mut self.events),
+            World::Flux(g) => g.step(&self.input, &mut self.events),
+            World::Marble(r) => r.step(&self.input, &mut self.events),
             World::Coil(g) => g.step(&self.input, &mut self.events),
         };
         match outcome {
             Outcome::Play => return,
             Outcome::Crash(p) => {
-                self.lives -= 1;
-                self.hit = Some(Impact::new(p, self.lives == 0));
+                let terminal = match &self.world {
+                    World::Marble(r) => r.seconds() == 0,
+                    _ => {
+                        self.lives -= 1;
+                        self.lives == 0
+                    }
+                };
+                self.hit = Some(Impact::new(p, terminal));
                 self.events.tones.push((290., 52., 0.48));
             }
             Outcome::Clear => {
@@ -499,10 +654,16 @@ impl Cabinet {
                     self.clear = 1.15;
                     self.events.tones.push((523., 1976., 0.45));
                 }
-                self.events.points += 500 * self.lives as u32;
+                self.events.points += match &self.world {
+                    World::Marble(r) => 1000 + 25 * r.seconds(),
+                    _ => 500 * self.lives as u32,
+                };
             }
         }
-        self.input = Input::default();
+        // The tank resumes with the actual stick positions after a hit or stage clear.
+        if self.kind != Kind::Siege {
+            self.input = Input::default();
+        }
     }
     pub fn tick(&mut self, dt: f32, audio: Option<&Audio>) -> bool {
         let active = !self.paused() && !self.board.visible();
@@ -522,11 +683,19 @@ impl Cabinet {
     }
 
     pub fn render(&mut self, gpu: &Gpu, w: u32, h: u32) -> Scene {
+        self.render_view(gpu, w, h, false)
+    }
+    pub fn render_view(&mut self, gpu: &Gpu, w: u32, h: u32, vr: bool) -> Scene {
         if std::mem::take(&mut self.upload) {
             let mut c = Canvas::new(1200, 800, 2);
             self.world.backdrop(&mut c, self.stage, &gpu.fonts);
             gpu.circuit(&c.img);
         }
+        let prompts = if vr && self.kind == Kind::Marble {
+            crate::prompts::Prompts::Gamepad
+        } else {
+            gpu.prompts
+        };
         let (bg, desc, tip, controls, stat, count, notice) = match &self.world {
             World::Quarry(q) => (
                 0x161d42,
@@ -554,6 +723,28 @@ impl Cabinet {
                 f.pods.len(),
                 Some("Crew rescued!"),
             ),
+            World::Siege(a) => {
+                (
+                    siege::SKY,
+                    "Destroy the patrol, then break the guardian’s armor.",
+                    "Cyan shields block a hit. Gold bolts give nine seconds of rapid fire.",
+                    if self.single_stick {
+                        gpu.prompts.choose("↑ ↓ Drive    ← → Turn    Space Fire","Left stick or D-pad to drive and turn    ·    RT or A fires","Joystick up/down to drive, left/right to turn    ·    Hold Fire to shoot")
+                    } else if vr {
+                        "Both sticks drive the tracks    ·    Right trigger fires"
+                    } else {
+                        gpu.prompts.choose(
+                            "W/S Left track    I/K Right track    Space Fire",
+                            "Both sticks drive the tracks    ·    RT or A fires",
+                            "Slide each tread up or down    ·    Hold Fire to shoot",
+                        )
+                    },
+                    if a.guardian() { "ARMOR" } else { "TANKS" },
+                    a.remaining(),
+                    // Give the guardian time to shatter before covering the sight.
+                    (self.clear <= 0.65).then_some("Guardian destroyed!"),
+                )
+            }
             World::Volt(v) => {
                 let (stat, count) = v.meter(gpu.prompts);
                 (
@@ -574,6 +765,38 @@ impl Cabinet {
                     None,
                 )
             }
+            World::Flux(g) => (
+                0x111935,
+                "Claim 75% by cutting off areas away from the pink core.",
+                "Dodge the sparks. Release Draw to speed up. Stopping lights a fuse.",
+                gpu.prompts.choose(
+                    "Arrows / WASD Move    Space Cut    Hold for 2×",
+                    "Stick Move    ·    A Cut    ·    Hold for 2×",
+                    "Joystick Move    ·    Draw to cut    ·    Hold for 2×",
+                ),
+                "AREA %",
+                g.percent(),
+                Some("Field secured!"),
+            ),
+            World::Marble(r) => (
+                0x171938,
+                "Race six courses per level. Bank time at each finish.",
+                "Tap to steer. Brake early on ice. Gold clocks add 3 seconds.",
+                prompts.choose(
+                    "Arrows / WASD Roll    Space Brake",
+                    "Stick to roll    ·    A to brake",
+                    "Joystick to roll    ·    Hold Brake to slow",
+                ),
+                "TIME",
+                r.seconds() as usize,
+                Some(if self.stage == marble::COURSES {
+                    "All courses clear!"
+                } else if self.stage.is_multiple_of(marble::PER_LEVEL) {
+                    "Level clear!"
+                } else {
+                    "Course clear!"
+                }),
+            ),
             World::Coil(g) => (
                 0x133e38,
                 "Eat eight fruits. Avoid the fence, rocks and your own tail.",
@@ -589,7 +812,7 @@ impl Cabinet {
             ),
         };
         let hud = Hud {
-            prompts: gpu.prompts,
+            prompts,
             phase: self.phase,
             stage: self.stage,
             score: self.events.points,
@@ -598,7 +821,39 @@ impl Cabinet {
             muted: self.muted,
             hover: stage_ui::button(self.mouse, self.phase),
         };
+        let choice = if self.choosing_level() {
+            Some(stage_ui::Choice {
+                labels: marble::LEVELS,
+                selected: marble::level(self.start_stage) as usize - 1,
+                hover: self.choice_at_pointer(),
+                shortcut: if vr {
+                    "Point and pull the trigger to choose a level"
+                } else {
+                    gpu.prompts.choose(
+                        "←  Choose starting level  →",
+                        "D-pad left / right to choose starting level",
+                        "Tap a starting level",
+                    )
+                },
+            })
+        } else {
+            self.choosing_controls().then(|| stage_ui::Choice {
+                labels: &["Twin treads", "Single stick"],
+                selected: usize::from(self.single_stick),
+                hover: self.choice_at_pointer(),
+                shortcut: if vr {
+                    "Left Y / B to change controls"
+                } else {
+                    gpu.prompts.choose(
+                        "C to change controls",
+                        "Y to change controls",
+                        "Tap to choose controls",
+                    )
+                },
+            })
+        };
         let display = Display {
+            choice,
             flight_seconds: self.flight_seconds(),
             boss_status: match &self.world {
                 World::Volt(v) => v.boss_status(),
@@ -623,6 +878,11 @@ impl Cabinet {
                         && old.selector == display.selector
                 });
             let style = stage_ui::Style::Cabinet {
+                choice,
+                course: match &self.world {
+                    World::Marble(r) => Some((r.name(), marble::level(self.stage), r.theme.name)),
+                    _ => None,
+                },
                 boss_status: display.boss_status,
                 flight_seconds: display.flight_seconds,
                 bg,
@@ -644,7 +904,11 @@ impl Cabinet {
             ));
             self.display = Some(display);
         }
-        let mut s = Scene::arcade(w, h, true);
+        let mut s = if self.kind == Kind::Flux {
+            Scene::level_arcade(w, h)
+        } else {
+            Scene::arcade(w, h, true)
+        };
         // Draw behind the jet and pickups before their transparent glows write depth.
         if let World::Volt(v) = &self.world {
             if self.clear > 0. {
@@ -656,8 +920,19 @@ impl Cabinet {
                 }
             }
         }
-        self.world
-            .draw(&mut s, self.time, self.hit, self.phase == Phase::Ready);
+        if let World::Siege(a) = &self.world {
+            a.draw(
+                &mut s,
+                self.time,
+                self.hit,
+                self.lives,
+                self.events.points,
+                vr && self.phase == Phase::Playing && !self.board.visible(),
+            );
+        } else {
+            self.world
+                .draw(&mut s, self.time, self.hit, self.phase == Phase::Ready);
+        }
         if self.kind == Kind::Volt {
             if self.phase == Phase::Ready {
                 volt::lineup(&mut s, self.time);
@@ -669,11 +944,15 @@ impl Cabinet {
                 art::sparkle(&mut s, p, age / self.kind.burst_duration());
             }
         }
+        #[cfg(any(target_os = "linux", target_os = "windows"))]
+        if vr && let World::Marble(r) = &self.world {
+            s.layers.marble = Some(r.mesh(self.time, self.hit));
+        }
         s.mask_sides();
         s.layers.popup = if self.board.visible() || self.phase == Phase::Paused {
             Some(crate::leaderboard::PANEL)
         } else if self.phase != Phase::Playing {
-            Some([306., 299., 588., 215.])
+            Some([306., 299., 588., if choice.is_some() { 316. } else { 215. }])
         } else {
             None
         };
@@ -698,14 +977,27 @@ impl Cabinet {
                 self.input.up = (66..123).contains(&(i % 480));
             }
             World::Ferry(f) => self.input = f.demo(),
+            World::Siege(a) => self.input = a.demo(),
             World::Volt(v) => self.input = v.demo(),
+            World::Flux(g) => self.input = g.demo(),
+            World::Marble(r) => self.input = r.demo(),
             World::Coil(g) => g.chase_fruit(),
         }
         self.tick(STEP, None);
     }
     #[cfg(not(target_arch = "wasm32"))]
     pub fn preview(kind: Kind, stage: u32, seconds: Option<f32>) -> Self {
-        let mut c = Self::new(kind, stage.clamp(1, 99));
+        let mut c = Self::new(
+            kind,
+            stage.clamp(
+                1,
+                if kind == Kind::Marble {
+                    marble::COURSES
+                } else {
+                    99
+                },
+            ),
+        );
         if let Some(sec) = seconds {
             c.start();
             for i in 0..(sec.clamp(0., 60.) / STEP) as u32 {
@@ -716,7 +1008,10 @@ impl Cabinet {
                         c.input.up = i > 65 && i < 123;
                     }
                     World::Ferry(f) => c.input = f.demo(),
+                    World::Siege(a) => c.input = a.demo(),
                     World::Volt(v) => c.input = v.demo(),
+                    World::Flux(g) => c.input = g.demo(),
+                    World::Marble(r) => c.input = r.demo(),
                     World::Coil(g) => g.demo(i),
                 }
                 c.tick(STEP, None);
@@ -729,7 +1024,10 @@ pub fn attract(s: &mut Scene, k: Kind, x: f32, t: f32) {
     match k {
         Kind::Quarry => quarry::attract(s, x, t),
         Kind::Ferry => ferry::attract(s, x, t),
+        Kind::Siege => siege::attract(s, x, t),
         Kind::Volt => volt::attract(s, x, t),
+        Kind::Flux => flux::attract(s, x, t),
+        Kind::Marble => marble::attract(s, x, t),
         Kind::Coil => orchard::attract(s, x, t),
     }
 }

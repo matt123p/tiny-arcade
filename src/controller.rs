@@ -28,11 +28,20 @@ struct Input {
     pointer: Option<Vec2>,
 }
 
+fn key_changes(old: &Input, next: &Input) -> impl Iterator<Item = (KeyCode, bool)> {
+    // Release old actions before a new press can change the active screen.
+    let released = old.keys.iter().filter(|k| !next.keys.contains(k));
+    let pressed = next.keys.iter().filter(|k| !old.keys.contains(k));
+    released
+        .map(|&k| (k, false))
+        .chain(pressed.map(|&k| (k, true)))
+}
+
 fn bindings(mode: &str, stick: Vec2, pressed: impl Fn(Button) -> bool) -> Input {
     use Button::*;
     use KeyCode::*;
     let mut input = Input::default();
-    if stick.length() > STICK_DEAD_ZONE {
+    if mode != "siege" && stick.length() > STICK_DEAD_ZONE {
         if mode == "cards" {
             input.motion = stick;
         } else {
@@ -42,6 +51,8 @@ fn bindings(mode: &str, stick: Vec2, pressed: impl Fn(Button) -> bool) -> Input 
                     | "golf-menu"
                     | "about"
                     | "scores"
+                    | "flux"
+                    | "bloom"
                     | "reef"
                     | "coil"
                     | "crossing"
@@ -67,13 +78,17 @@ fn bindings(mode: &str, stick: Vec2, pressed: impl Fn(Button) -> bool) -> Input 
     let (main, secondary) = match mode {
         "launcher" => (Enter, Some(ContextMenu)),
         "about" => (ArrowRight, Some(Tab)),
-        "paused" | "board-paused" | "scores" => (Enter, None),
+        "resume" | "race" | "paused" | "board-paused" | "scores" => (Enter, None),
         "cards" => (Space, Some(Space)),
         "volt" => (Space, Some(KeyZ)),
         "golf" => (Space, Some(KeyX)),
+        "bloom" => (Space, Some(KeyX)),
         "reef" => (Space, Some(KeyF)),
         _ => (Space, None),
     };
+    if mode == "bloom" && pressed(LeftTrigger) {
+        input.keys.push(KeyD);
+    }
     if mode == "pinball" {
         if pressed(LeftTrigger) || pressed(LeftTrigger2) || pressed(West) {
             input.keys.push(ShiftLeft);
@@ -90,7 +105,7 @@ fn bindings(mode: &str, stick: Vec2, pressed: impl Fn(Button) -> bool) -> Input 
         }
     }
     if let Some(key) = secondary
-        && (pressed(West) || pressed(LeftTrigger) || pressed(LeftTrigger2))
+        && (pressed(West) || (mode != "bloom" && pressed(LeftTrigger)) || pressed(LeftTrigger2))
         && !input.keys.contains(&key)
     {
         input.keys.push(key);
@@ -99,8 +114,8 @@ fn bindings(mode: &str, stick: Vec2, pressed: impl Fn(Button) -> bool) -> Input 
         match mode {
             "about" => input.keys.push(KeyP),
             "golf" => input.keys.push(KeyY),
-            "volt" => input.keys.push(KeyC),
-            "cards" => input.keys.push(KeyZ),
+            "volt" | "siege" | "siege-steer" => input.keys.push(KeyC),
+            "bloom" | "cards" => input.keys.push(KeyZ),
             _ => {}
         }
     }
@@ -114,7 +129,12 @@ fn bindings(mode: &str, stick: Vec2, pressed: impl Fn(Button) -> bool) -> Input 
                 | "pinball"
                 | "tables"
                 | "volt"
+                | "siege"
+                | "siege-steer"
                 | "flight"
+                | "bloom"
+                | "flux"
+                | "marble"
                 | "coil"
                 | "cards"
         )
@@ -139,17 +159,21 @@ fn bindings(mode: &str, stick: Vec2, pressed: impl Fn(Button) -> bool) -> Input 
 #[cfg(any(target_os = "windows", target_os = "linux"))]
 fn hand_bindings(mode: &str, h: crate::vr::Hands, stick_mode: &mut bool, old: &Input) -> Input {
     use Button::*;
-    let pointable = (h.over_control && mode != "golf")
+    let pointable = (h.over_control && !matches!(mode, "golf" | "siege" | "siege-steer"))
         || mode == "golf-menu"
         || matches!(
             mode,
             "launcher"
                 | "tables"
+                | "garage"
+                | "race"
+                | "resume"
                 | "about"
                 | "paused"
                 | "board-paused"
                 | "scores"
                 | "cards"
+                | "bloom"
                 | "reef"
         );
     // Let the stick navigate without the resting hand stealing selection.
@@ -174,6 +198,9 @@ fn hand_bindings(mode: &str, h: crate::vr::Hands, stick_mode: &mut bool, old: &I
         Button::Select => h.scores,
         _ => false,
     });
+    if mode == "siege" {
+        tracks(&mut input, h.stick, h.right_stick);
+    }
     input.pointer = pointer;
     input.flag = flag;
     input.firing = firing;
@@ -214,7 +241,19 @@ fn gamepad_bindings(
         }
         return input;
     }
-    bindings(mode, left, pressed)
+    let mut input = bindings(mode, left, pressed);
+    if mode == "siege" {
+        tracks(&mut input, left, right);
+    }
+    input
+}
+fn tracks(input: &mut Input, left: Vec2, right: Vec2) {
+    use KeyCode::*;
+    for (axis, up, down) in [(left.y, KeyW, KeyS), (right.y, KeyI, KeyK)] {
+        if axis.abs() > STICK_DEAD_ZONE {
+            input.keys.push(if axis < 0. { up } else { down });
+        }
+    }
 }
 
 pub struct Controller {
@@ -242,6 +281,56 @@ impl Controller {
         }
     }
 
+    fn rally_devices(&self) -> crate::racing::Devices {
+        use Button::*;
+        let mut result = crate::racing::Devices::default();
+        let Some(devices) = &self.devices else {
+            return result;
+        };
+        for (slot, (id, pad)) in result.pads.iter_mut().zip(devices.gamepads()) {
+            let mut buttons = 0;
+            for (i, b) in [
+                South,
+                East,
+                West,
+                North,
+                LeftTrigger,
+                RightTrigger,
+                LeftTrigger2,
+                RightTrigger2,
+                Button::Select,
+                Start,
+                LeftThumb,
+                RightThumb,
+                DPadUp,
+                DPadDown,
+                DPadLeft,
+                DPadRight,
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                if pad.is_pressed(b) {
+                    buttons |= 1 << i;
+                }
+            }
+            if buttons == 0
+                && pad.button_code(South).is_none()
+                && pad.state().buttons().any(|(_, b)| b.is_pressed())
+            {
+                buttons = 1;
+            }
+            let x = pad.value(Axis::LeftStickX);
+            let y = pad.value(Axis::LeftStickY);
+            *slot = Some(crate::racing::Pad {
+                id: id.into(),
+                stick: vec2(x, -y),
+                buttons,
+            });
+        }
+        result
+    }
+
     fn read(&mut self, mode: &'static str, focus: bool, hands: Input, hands_active: bool) -> Input {
         if !focus || (mode != self.mode && !self.mode.is_empty()) {
             self.wait_for_release = true;
@@ -257,6 +346,11 @@ impl Controller {
         };
         while devices.next_event().is_some() {}
         devices.inc();
+        if matches!(mode, "garage" | "driving" | "resume") {
+            self.connected = devices.gamepads().next().is_some();
+            self.wait_for_release = !focus;
+            return if focus { hands } else { Input::default() };
+        }
         self.connected = false;
         for (_, pad) in devices.gamepads() {
             self.connected = true;
@@ -269,7 +363,7 @@ impl Controller {
             if pressed(DPadUp) || pressed(DPadDown) {
                 stick.y = if pressed(DPadDown) { 1. } else { -1. };
             }
-            let right = if mode == "launcher" {
+            let right = if matches!(mode, "launcher" | "siege") {
                 vec2(pad.value(Axis::RightStickX), -pad.value(Axis::RightStickY))
             } else {
                 Vec2::ZERO
@@ -330,13 +424,20 @@ impl Arcade {
                     &mut self.controller.stick_mode,
                     &self.controller.held,
                 ),
-                h.active(),
+                h.active() || (mode == "siege" && h.right_stick.y.abs() > STICK_DEAD_ZONE),
             )
         });
         #[cfg(not(any(target_os = "windows", target_os = "linux")))]
         let (hands, active) = (Input::default(), false);
         let same_mode = self.controller.mode == mode;
         let next = self.controller.read(mode, self.focus, hands, active);
+        if matches!(mode, "garage" | "driving" | "resume")
+            && self.focus
+            && self.transition.is_none()
+            && self.rally.devices(self.controller.rally_devices())
+        {
+            self.switch(crate::Screen::Launcher);
+        }
         if matches!(mode, "launcher" | "demo") && !next.keys.is_empty() && self.wake_launcher() {
             self.controller.wait_for_release = true;
             return;
@@ -384,14 +485,10 @@ impl Arcade {
                 return;
             }
         }
-        for (from, to, down) in [(&old, &next, false), (&next, &old, true)] {
-            for &code in &to.keys {
-                if !from.keys.contains(&code) {
-                    self.key(code, logical_key(code), down);
-                    if self.layout() != mode {
-                        break;
-                    }
-                }
+        for (code, down) in key_changes(&old, &next) {
+            self.key(code, logical_key(code), down);
+            if self.layout() != mode {
+                break;
             }
         }
         self.controller.held = next;
@@ -404,6 +501,93 @@ mod tests {
     use Button::*;
     use KeyCode::*;
 
+    #[test]
+    fn gamepad_actions_press_once_and_release_on_neutral() {
+        let idle = Input::default();
+        for (mode, button, key) in [
+            ("launcher", South, Enter),
+            ("cards", West, Space),
+            ("bloom", West, KeyX),
+            ("bloom", LeftTrigger, KeyD),
+            ("marble", South, Space),
+            ("shooter", RightTrigger2, Space),
+            ("climb", South, Space),
+            ("crossing", South, Space),
+            ("volt", LeftTrigger2, KeyZ),
+            ("prism", South, Space),
+            ("flight", RightTrigger2, Space), // Comet Quarry and Ember Ferry
+            ("coil", South, Space),
+            ("reef", West, KeyF),
+            ("golf", LeftTrigger2, KeyX),
+            ("race", South, Enter),
+            ("siege", RightTrigger2, Space),
+            ("siege-steer", RightTrigger2, Space),
+        ] {
+            let sample = |stick| gamepad_bindings(mode, stick, Vec2::ZERO, false, |b| b == button);
+            let held = sample(Vec2::ZERO);
+            assert!(key_changes(&idle, &held).eq([(key, true)]), "{mode}");
+            assert!(key_changes(&held, &held).next().is_none(), "{mode}");
+            assert!(key_changes(&held, &idle).eq([(key, false)]), "{mode}");
+            if mode != "cards" {
+                let moving = sample(-Vec2::Y);
+                let up = if mode == "siege" { KeyW } else { ArrowUp };
+                assert!(key_changes(&held, &moving).eq([(up, true)]), "{mode}");
+                assert!(key_changes(&moving, &held).eq([(up, false)]), "{mode}");
+            }
+        }
+    }
+
+    #[test]
+    fn pinball_gamepad_presses_holds_and_releases_each_control() {
+        let mut held = Input::default();
+        let mut poll = |buttons: &[Button]| {
+            let next = gamepad_bindings("pinball", Vec2::ZERO, Vec2::ZERO, false, |b| {
+                buttons.contains(&b)
+            });
+            let changes = key_changes(&held, &next).collect::<Vec<_>>();
+            held = next;
+            changes
+        };
+        assert_eq!(poll(&[South]), [(Space, true)]);
+        assert_eq!(poll(&[]), [(Space, false)]);
+        for (left, right) in [
+            (LeftTrigger2, RightTrigger2),
+            (LeftTrigger, RightTrigger),
+            (West, North),
+        ] {
+            assert_eq!(poll(&[left]), [(ShiftLeft, true)]);
+            assert!(poll(&[left]).is_empty());
+            assert_eq!(poll(&[left, right]), [(ShiftRight, true)]);
+            assert_eq!(poll(&[right]), [(ShiftLeft, false)]);
+            assert_eq!(poll(&[left]), [(ShiftRight, false), (ShiftLeft, true)]);
+            assert_eq!(poll(&[]), [(ShiftLeft, false)]);
+            assert!(poll(&[]).is_empty());
+        }
+    }
+
+    #[cfg(any(target_os = "windows", target_os = "linux"))]
+    #[test]
+    fn siege_trigger_fires_while_sticks_pivot() {
+        let steering = gamepad_bindings("siege-steer", vec2(-0.9, -0.9), Vec2::Y, false, |b| {
+            b == RightTrigger2
+        });
+        assert_eq!(steering.keys, [ArrowLeft, ArrowUp, Space]);
+        for layout in ["siege", "siege-steer"] {
+            assert_eq!(bindings(layout, Vec2::ZERO, |b| b == North).keys, [KeyC]);
+        }
+        let hands = crate::vr::Hands {
+            stick: -Vec2::Y,
+            right_stick: Vec2::Y,
+            trigger: true,
+            over_control: true,
+            ..Default::default()
+        };
+        let vr = hand_bindings("siege", hands, &mut false, &Input::default());
+        assert_eq!(vr.keys, [Space, KeyW, KeyK]);
+        assert!(!vr.click);
+        let pad = gamepad_bindings("siege", Vec2::Y, -Vec2::Y, false, |b| b == RightTrigger2);
+        assert_eq!(pad.keys, [Space, KeyS, KeyI]);
+    }
     #[cfg(any(target_os = "windows", target_os = "linux"))]
     #[test]
     fn pinball_uses_independent_triggers() {
