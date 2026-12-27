@@ -52,7 +52,6 @@ fn bindings(mode: &str, stick: Vec2, pressed: impl Fn(Button) -> bool) -> Input 
                     | "about"
                     | "scores"
                     | "flux"
-                    | "bloom"
                     | "reef"
                     | "coil"
                     | "crossing"
@@ -82,13 +81,9 @@ fn bindings(mode: &str, stick: Vec2, pressed: impl Fn(Button) -> bool) -> Input 
         "cards" => (Space, Some(Space)),
         "volt" => (Space, Some(KeyZ)),
         "golf" => (Space, Some(KeyX)),
-        "bloom" => (Space, Some(KeyX)),
         "reef" => (Space, Some(KeyF)),
         _ => (Space, None),
     };
-    if mode == "bloom" && pressed(LeftTrigger) {
-        input.keys.push(KeyD);
-    }
     if mode == "pinball" {
         if pressed(LeftTrigger) || pressed(LeftTrigger2) || pressed(West) {
             input.keys.push(ShiftLeft);
@@ -105,7 +100,7 @@ fn bindings(mode: &str, stick: Vec2, pressed: impl Fn(Button) -> bool) -> Input 
         }
     }
     if let Some(key) = secondary
-        && (pressed(West) || (mode != "bloom" && pressed(LeftTrigger)) || pressed(LeftTrigger2))
+        && (pressed(West) || pressed(LeftTrigger) || pressed(LeftTrigger2))
         && !input.keys.contains(&key)
     {
         input.keys.push(key);
@@ -115,7 +110,7 @@ fn bindings(mode: &str, stick: Vec2, pressed: impl Fn(Button) -> bool) -> Input 
             "about" => input.keys.push(KeyP),
             "golf" => input.keys.push(KeyY),
             "volt" | "siege" | "siege-steer" => input.keys.push(KeyC),
-            "bloom" | "cards" => input.keys.push(KeyZ),
+            "cards" => input.keys.push(KeyZ),
             _ => {}
         }
     }
@@ -132,7 +127,6 @@ fn bindings(mode: &str, stick: Vec2, pressed: impl Fn(Button) -> bool) -> Input 
                 | "siege"
                 | "siege-steer"
                 | "flight"
-                | "bloom"
                 | "flux"
                 | "marble"
                 | "coil"
@@ -173,7 +167,6 @@ fn hand_bindings(mode: &str, h: crate::vr::Hands, stick_mode: &mut bool, old: &I
                 | "board-paused"
                 | "scores"
                 | "cards"
-                | "bloom"
                 | "reef"
         );
     // Let the stick navigate without the resting hand stealing selection.
@@ -507,8 +500,6 @@ mod tests {
         for (mode, button, key) in [
             ("launcher", South, Enter),
             ("cards", West, Space),
-            ("bloom", West, KeyX),
-            ("bloom", LeftTrigger, KeyD),
             ("marble", South, Space),
             ("shooter", RightTrigger2, Space),
             ("climb", South, Space),

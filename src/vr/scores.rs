@@ -9,12 +9,14 @@ use crate::{
 use glam::{vec2, vec3};
 use std::time::{Duration, Instant};
 
-pub(super) const SIZE: [u32; 3] = [3840, 1200, 1];
-// Fit eight cards, including the outside edges, in the rear camera's view.
-const WALL_Z: f32 = 3.65;
-const COLORS: [u32; 15] = [
+// Golf and Rally have no wall table. Keep the grid in sync with room.wgsl.
+const TABLES: usize = Arcade::GAMES.len() - 2;
+const COLUMNS: usize = TABLES / 2;
+pub(super) const SIZE: [u32; 3] = [480 * COLUMNS as u32, 1200, 1];
+const WALL_Z: f32 = 3.2;
+const COLORS: [u32; TABLES] = [
     MINT, 0xff96dd, 0xb8ef85, 0x79ccff, 0xff887e, 0x68eaff, 0xc5a1ff, 0xffad64, 0xbfef67, 0x65ffe6,
-    0xffcc56, 0x62ffab, 0x81ebff, 0xffb580, 0x70ffdf,
+    0xffcc56, 0x62ffab, 0x81ebff, 0x70ffdf,
 ];
 
 #[derive(PartialEq)]
@@ -30,23 +32,14 @@ impl Table {
         Self {
             title,
             subtitle: "HIGH SCORES".into(),
-            columns: [
-                "NAME",
-                stage,
-                if board.untimed { "" } else { "TIME" },
-                "SCORE",
-            ],
+            columns: ["NAME", stage, "TIME", "SCORE"],
             rows: board
                 .standings()
                 .map(|(name, points, level, seconds)| {
                     [
                         name.into(),
                         level.to_string(),
-                        if board.untimed {
-                            String::new()
-                        } else {
-                            seconds.map(timer).unwrap_or_else(|| "—".into())
-                        },
+                        seconds.map(timer).unwrap_or_else(|| "—".into()),
                         points.to_string(),
                     ]
                 })
@@ -76,7 +69,10 @@ impl Table {
 
     fn paint(&self, c: &mut Canvas, f: &Fonts, i: usize) {
         let accent = COLORS[i];
-        c.t = tiny_skia::Transform::from_translate((i % 8 * 480) as f32, (i / 8 * 600) as f32);
+        c.t = tiny_skia::Transform::from_translate(
+            (i % COLUMNS * 480) as f32,
+            (i / COLUMNS * 600) as f32,
+        );
         c.gradient(
             &rounded(0., 0., 480., 600., 0.),
             0.,
@@ -88,9 +84,7 @@ impl Table {
         c.star(432., 42., 10., accent);
         c.text(&f.sans, self.title, 240., 43., 34., PAPER, 0.);
         c.text(&f.sans, &self.subtitle, 240., 82., 18., accent, 2.);
-        let xs = if self.columns[2].is_empty() && !self.columns[0].is_empty() {
-            [128., 252., 0., 390.]
-        } else if self.columns[2].is_empty() {
+        let xs = if self.columns[2].is_empty() {
             [0., 168., 0., 349.]
         } else if self.columns[0].is_empty() {
             [0., 134., 260., 389.]
@@ -140,7 +134,7 @@ impl Table {
     }
 }
 
-fn upload(gpu: &Gpu, renderer: &Renderer, tables: &[Table; 15]) {
+fn upload(gpu: &Gpu, renderer: &Renderer, tables: &[Table; TABLES]) {
     let mut c = Canvas::new(SIZE[0], SIZE[1], 1);
     for (i, t) in tables.iter().enumerate() {
         t.paint(&mut c, &gpu.fonts, i);
@@ -177,10 +171,6 @@ impl Arcade {
                     )
                 }
             }
-            Screen::Bloom => Table {
-                subtitle: self.bloom.mode_name().to_uppercase(),
-                ..Table::arcade("Bloom Blocks", "MOVES", self.bloom.table())
-            },
             Screen::Shooter => Table::arcade("Nova Patrol", "WAVE", &self.patrol.board),
             Screen::Climb => Table::arcade("Acorn Ascent", "LEVEL", &self.climb.board),
             Screen::Crossing => Table::arcade("Puddle Dash", "LEVEL", &self.crossing.board),
@@ -214,7 +204,7 @@ impl Arcade {
 #[derive(Clone, Copy, Default, bytemuck::Pod, bytemuck::Zeroable)]
 #[repr(C)]
 pub(super) struct Display {
-    poses: [[f32; 4]; 15],
+    poses: [[f32; 4]; TABLES],
     cursor: [f32; 4], // uv, hovered index + 1, focus amount
 }
 
@@ -222,9 +212,9 @@ pub(super) struct Display {
 pub(super) struct Wall {
     checked: Option<Instant>,
     saved: Option<solitaire::scores::HighScores>,
-    tables: Option<[Table; 15]>,
+    tables: Option<[Table; TABLES]>,
     focus: Option<usize>,
-    progress: [f32; 15],
+    progress: [f32; TABLES],
     last: f32,
     hover: Option<(usize, Vec2)>,
     pressed: [bool; 2],
@@ -250,8 +240,8 @@ impl Wall {
         let u = t * t * (3. - 2. * t);
         // Looking back, viewer right is seat-local negative X.
         let center = vec3(
-            ((if i < 8 { 3.5 } else { 3. }) - (i % 8) as f32) * 0.91,
-            if i < 8 { 0.55 } else { -0.57 },
+            ((COLUMNS - 1) as f32 * 0.5 - (i % COLUMNS) as f32) * 0.91,
+            if i < COLUMNS { 0.55 } else { -0.57 },
             WALL_Z,
         )
         .lerp(vec3(0., -0.03, 1.12), u);
@@ -273,7 +263,7 @@ impl Wall {
         }
         let mut best = None;
         let mut depth = f32::INFINITY;
-        for i in 0..15 {
+        for i in 0..TABLES {
             let [x, y, z, w] = self.pose(i);
             let t = (z - origin.z) / dir.z;
             if t <= 0. || t >= depth {
@@ -324,7 +314,7 @@ mod tests {
     #[test]
     fn both_hands_can_pull_and_return_all_tables() {
         for hand in 0..2 {
-            for i in 0..15 {
+            for i in 0..TABLES {
                 let mut wall = Wall::default();
                 let far = ray(&wall, i, hand);
                 assert_eq!(wall.hit(far.0, far.1).unwrap().0, i);

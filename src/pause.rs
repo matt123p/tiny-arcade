@@ -24,7 +24,6 @@ impl Arcade {
             Screen::Pinball => self.pinball.quit(),
             Screen::Prism => self.prism.quit(),
             Screen::Golf => self.golf.quit(),
-            Screen::Bloom => {}
             Screen::Reef => self.reef.quit(),
             Screen::Cabinet(k) => self.cabinets[k as usize].quit(),
             Screen::Racing => return, // Rally has its own restart and garage menu.

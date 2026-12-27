@@ -60,7 +60,6 @@ enum Game {
     Pinball(crate::pinball::Pinball),
     Prism(Prism),
     Reef(Reef),
-    Bloom(Box<crate::bloom::Bloom>),
     Shooter(Patrol),
     Cabinet(Cabinet),
     Crossing(Crossing),
@@ -98,9 +97,6 @@ const ROTATION: &[DemoEntry] = &[
     ("Puddle Dash", 1, || Game::Crossing(Crossing::demo())),
     ("Ember Ferry", 2, || {
         Game::Cabinet(Cabinet::demo(Kind::Ferry, 1))
-    }),
-    ("Bloom Blocks", 0, || {
-        Game::Bloom(Box::new(crate::bloom::Bloom::demo()))
     }),
     ("Reef Sweep", 6, || Game::Reef(Reef::demo())),
     ("Solitaire", 9, || {
@@ -147,7 +143,6 @@ impl Demo {
         match &mut self.game {
             Game::Pinball(g) => g.demo_step(),
             Game::Prism(g) => g.demo_step(),
-            Game::Bloom(g) => g.demo_step(self.tick),
             Game::Reef(g) => g.demo_step(self.tick),
             Game::Shooter(g) => g.demo_step(self.tick),
             Game::Cabinet(g) => g.demo_step(self.tick),
@@ -167,7 +162,6 @@ impl Demo {
         match &self.game {
             Game::Pinball(g) => g.board.visible(),
             Game::Prism(g) => g.board.visible(),
-            Game::Bloom(g) => g.table().visible(),
             Game::Reef(g) => g.scores_visible(),
             Game::Shooter(g) => g.board.visible(),
             Game::Cabinet(g) => g.scores_visible(),
@@ -180,7 +174,6 @@ impl Demo {
         match &mut self.game {
             Game::Pinball(g) => g.board.open(),
             Game::Prism(g) => g.board.open(),
-            Game::Bloom(g) => g.demo_scores(),
             Game::Reef(g) => g.scores().open(),
             Game::Shooter(g) => g.board.open(),
             Game::Cabinet(g) => g.demo_scores(),
@@ -215,7 +208,6 @@ impl Demo {
         match &mut self.game {
             Game::Pinball(g) => g.render(gpu, w, h),
             Game::Prism(g) => g.render(gpu, w, h),
-            Game::Bloom(g) => g.render(gpu, w, h),
             Game::Reef(g) => g.render(gpu, w, h),
             Game::Shooter(g) => g.render(gpu, w, h),
             Game::Cabinet(g) => g.render(gpu, w, h),

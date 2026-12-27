@@ -5,7 +5,6 @@
 
 mod about;
 mod audio;
-mod bloom;
 mod brand;
 mod cabinets;
 mod canvas;
@@ -71,7 +70,6 @@ enum Screen {
     Racing,
     Golf,
     Reef,
-    Bloom,
     Cabinet(cabinets::Kind),
 }
 
@@ -96,7 +94,6 @@ struct Arcade {
     rally: racing::Rally,
     golf: golf::Golf,
     reef: reef::Reef,
-    bloom: bloom::Bloom,
     pinball: pinball::Pinball,
     prism: prism::Prism,
     cabinets: [cabinets::Cabinet; cabinets::Kind::ALL.len()],
@@ -174,7 +171,6 @@ impl Arcade {
             rally: racing::Rally::load(),
             golf: golf::Golf::new(),
             reef: reef::Reef::load(),
-            bloom: bloom::Bloom::load(),
             pinball: pinball::Pinball::load(),
             prism: prism::Prism::load(),
             cabinets: cabinets::Kind::ALL.map(cabinets::Cabinet::load),
@@ -294,7 +290,6 @@ impl Arcade {
             Screen::Shooter => self.patrol.paused(),
             Screen::Racing => self.rally.paused(),
             Screen::Golf => self.golf.paused(),
-            Screen::Bloom => self.bloom.paused,
             Screen::Reef => self.reef.paused(),
             Screen::Pinball => self.pinball.paused,
             Screen::Prism => self.prism.paused(),
@@ -330,7 +325,7 @@ impl Arcade {
                 Screen::Climb => Theme::Acorn,
                 Screen::Crossing => Theme::Puddle,
                 Screen::Racing => self.rally.music(),
-                Screen::Bloom | Screen::Golf | Screen::Reef => Theme::Bossa,
+                Screen::Golf | Screen::Reef => Theme::Bossa,
                 Screen::Pinball => self.pinball.music(),
                 Screen::Prism => self.prism.music(),
                 Screen::Cabinet(k) => self.cabinets[k as usize].music(),
@@ -395,10 +390,6 @@ impl Arcade {
                 self.golf.show(self.mouse);
                 "Mini-Golf"
             }
-            Screen::Bloom => {
-                self.bloom.show(self.mouse);
-                "Bloom Blocks"
-            }
             Screen::Reef => {
                 self.reef.show(self.mouse);
                 "Reef Sweep"
@@ -428,7 +419,7 @@ impl Arcade {
         self.sync_music();
         self.window.request_redraw();
     }
-    const GAMES: [Screen; 17] = [
+    const GAMES: [Screen; 16] = [
         Screen::Solitaire,
         Screen::Shooter,
         Screen::Climb,
@@ -444,7 +435,6 @@ impl Arcade {
         Screen::Racing,
         Screen::Cabinet(cabinets::Kind::Siege),
         Screen::Cabinet(cabinets::Kind::Marble),
-        Screen::Bloom,
         Screen::Cabinet(cabinets::Kind::Flux),
     ];
     // Consume the waking input so a tap on the demo cannot launch a game.
@@ -488,7 +478,6 @@ impl Arcade {
             Screen::Crossing => self.crossing.pointer(p),
             Screen::Racing => self.rally.pointer(p),
             Screen::Golf => self.golf.pointer(p),
-            Screen::Bloom => self.bloom.pointer(p),
             Screen::Reef => self.reef.pointer(p),
             Screen::Pinball => self.pinball.mouse = p,
             Screen::Prism => self.prism.pointer(p),
@@ -598,7 +587,6 @@ impl Arcade {
                 }
             }
             Screen::Golf if !right && self.golf.click(down) => self.switch(Screen::Launcher),
-            Screen::Bloom if !right && self.bloom.click(down) => self.switch(Screen::Launcher),
             Screen::Reef if down && self.reef.click(right) => self.switch(Screen::Launcher),
             Screen::Pinball if self.pinball.click(right, down) => self.switch(Screen::Launcher),
             Screen::Prism if !right && down && self.prism.click() => self.switch(Screen::Launcher),
@@ -715,9 +703,6 @@ impl Arcade {
             }
             Screen::Racing if self.rally.key(code, down) => self.switch(Screen::Launcher),
             Screen::Golf if self.golf.key(code, down) => self.switch(Screen::Launcher),
-            Screen::Bloom if down && self.bloom.key(code, &logical) => {
-                self.switch(Screen::Launcher)
-            }
             Screen::Reef if self.reef.scores_visible() => {
                 if down {
                     self.reef.scores().key(code, &logical);
@@ -768,12 +753,11 @@ impl Arcade {
             Screen::Shooter if self.patrol.board.visible() => "scores",
             Screen::Climb if self.climb.board.visible() => "scores",
             Screen::Crossing if self.crossing.board.visible() => "scores",
-            Screen::Bloom if self.bloom.table().visible() => "scores",
             Screen::Reef if self.reef.scores_visible() => "scores",
             Screen::Pinball if self.pinball.board.visible() => "scores",
             Screen::Prism if self.prism.board.visible() => "scores",
             Screen::Cabinet(k) if self.cabinets[k as usize].scores_visible() => "scores",
-            Screen::Bloom | Screen::Solitaire | Screen::Reef if self.paused() => "board-paused",
+            Screen::Solitaire | Screen::Reef if self.paused() => "board-paused",
             Screen::Racing if self.paused() => "resume",
             _ if self.paused() => "paused",
             Screen::Solitaire => "cards",
@@ -781,7 +765,6 @@ impl Arcade {
             Screen::Racing if self.rally.driving() => "driving",
             Screen::Racing => "race",
             Screen::Golf => self.golf.layout(),
-            Screen::Bloom => "bloom",
             Screen::Reef => "reef",
             Screen::Shooter => "shooter",
             Screen::Climb => "climb",
@@ -942,7 +925,6 @@ impl Arcade {
                 self.golf.render(&self.gpu, w, h, self.in_vr()),
                 self.golf.interactive(),
             ),
-            Screen::Bloom => (self.bloom.render(&self.gpu, w, h), self.bloom.interactive()),
             Screen::Reef => (self.reef.render(&self.gpu, w, h), self.reef.interactive()),
             Screen::Pinball => (
                 self.pinball.render(&self.gpu, w, h),
@@ -1061,7 +1043,6 @@ impl Arcade {
             Screen::Cabinet(k) => (self.cabinets[k as usize].tick(dt, self.audio.as_ref()), 12),
             Screen::Racing => (self.rally.tick(dt, self.audio.as_ref()), 12),
             Screen::Golf => (self.golf.tick(dt, self.audio.as_ref()), 12),
-            Screen::Bloom => (self.bloom.tick(dt, self.audio.as_ref()), 32),
             Screen::Reef => (self.reef.tick(dt, self.audio.as_ref()), 32),
             Screen::Pinball => (self.pinball.tick(dt, self.audio.as_ref()), 8),
             Screen::Prism => (self.prism.tick(dt, self.audio.as_ref()), 8),
@@ -1230,9 +1211,6 @@ impl ApplicationHandler<Ready> for App {
                 }
                 if !focus && t.screen == Screen::Golf {
                     t.golf.pause()
-                }
-                if !focus && t.screen == Screen::Bloom {
-                    t.bloom.pause();
                 }
                 if !focus && t.screen == Screen::Reef {
                     t.reef.pause();
@@ -1430,9 +1408,6 @@ fn preview(file: &str, args: &[String]) {
             racing::Rally::preview(mode, course, seconds).render(&gpu, w, h)
         }
         Some("golf") => golf::Golf::preview(args).render(&gpu, 1200, 800, vr),
-        Some("bloom") => {
-            bloom::Bloom::preview(args.get(1).map(String::as_str)).render(&gpu, 1200, 800)
-        }
         Some("reef") => {
             let level = args
                 .get(1)
@@ -1552,7 +1527,6 @@ fn main() {
             "--smoke-test" => app.smoke = Some(Instant::now()),
             "--racing" | "--rally" => app.screen = Screen::Racing,
             "--golf" => app.screen = Screen::Golf,
-            "--bloom" => app.screen = Screen::Bloom,
             "--reef" => app.screen = Screen::Reef,
             "--quarry" => app.screen = Screen::Cabinet(cabinets::Kind::Quarry),
             "--ferry" => app.screen = Screen::Cabinet(cabinets::Kind::Ferry),
