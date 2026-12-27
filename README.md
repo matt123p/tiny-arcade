@@ -214,6 +214,8 @@ To start directly from a source checkout, run `cargo run --release --locked -- -
 
 Try **Pine Hollow** for a tour of the obstacles. Time a shot through the spinning windmill on hole 1, putt under a hopping rabbit on 2 and aim through the cottage on 3. On 4, aim up the [striped ramp](docs/GolfJump.png). A shot just over the water can stop in the sand on the far bank. Add power to carry the sand and climb the hill. On 5, hit firmly between the red bumpers. Enter the loop a little left or right of centre to steer the exit. A weak shot rolls back toward you. On 6, the [curved tunnel](docs/GolfTunnel.png) carries the ball across the green. The last three holes add moving animals to the landing zone.
 
+You can aim straight from the tee at each windmill, cottage, tunnel, ramp or loop. If a stream crosses the approach to a windmill or cottage, line up the wider bridge with the doorway. Time your shot so the ball reaches the windmill between sails.
+
 The ball disappears while it travels through a tunnel, cottage or windmill. The floor slopes down toward the far opening. A weak shot into the low end can roll back out the way it came in.
 
 The arrows point uphill. Check the side view in the bottom left to see where the next crest or drop lies. A fast ball can leave the ground at a sharp crest. Watch its shadow to judge the landing. A weak putt can roll back. Deep sand on the outside of an obstacle can stop even a full-power drive and leave you a recovery shot.

@@ -122,9 +122,12 @@ pub struct Obstacle {
     pub r: f32,
 }
 impl Obstacle {
+    pub fn travel(self) -> f32 {
+        if self.kind == Slider { 0.83 } else { 0. }
+    }
     pub fn at(self, t: f32) -> Vec2 {
         if self.kind == Slider {
-            self.center + Vec2::X * (0.83 * (2.1 * t + self.center.y).sin())
+            self.center + Vec2::X * (self.travel() * (2.1 * t + self.center.y).sin())
         } else {
             self.center
         }
@@ -254,6 +257,17 @@ impl Hole {
             }
         } else {
             feature.p.x = mid(3) * 0.52;
+            // A steep diagonal can hit the far jamb even when aimed directly
+            // at the arch. Pipes only need alignment at the near opening.
+            if !feature.animal() {
+                let entry = feature.entry();
+                tee.x = if feature.kind == Stunt::Tunnel {
+                    tee.x.clamp(entry.x - 1.45, entry.x + 1.45)
+                } else {
+                    entry.x + (tee.x - entry.x) * 0.31
+                };
+                control[..2].fill(tee.x);
+            }
             for x in &mut control[2..=4] {
                 *x = feature.p.x + (*x - feature.p.x) * 0.27;
             }

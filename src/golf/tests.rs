@@ -115,7 +115,7 @@ fn route(mut g: Golf) -> bool {
             let aim = entry.x.atan2(entry.y) + i as f32 * 0.035;
             (0..9).map(move |j| (aim, 1. - j as f32 * 0.04))
         });
-        // The island blocks the approach, so also test wider bank angles.
+        // Try wider bank angles around rock gardens.
         let island = matches!(g.hole.terrain, Terrain::Garden(_)) && g.ball == g.hole.tee;
         let around_island = (-46..=46).step_by(2).filter(|_| island).flat_map(|deg| {
             (64..=100)
@@ -475,6 +475,81 @@ fn maximum_speed_windmill_detour_needs_a_recovery_putt() {
 
 // A shortcut counts only after the ball uses the stunt and comes to rest
 // on the far side, with enough strokes left to finish at par.
+fn clear_approach(mut g: Golf, angle: f32, power: f32, wait: f32) -> bool {
+    let f = g.hole.feature;
+    g.time = wait;
+    g.power = power;
+    g.aim = angle;
+    g.shoot();
+    while !g.ready() && g.delay <= 0. && g.ball.y < f.p.y + stunts::FRONT {
+        let velocity = g.velocity;
+        g.step();
+        match f.kind {
+            Stunt::Tunnel if g.motion.tunnel.is_some() => return true,
+            Stunt::Loop if g.motion.rail.is_some() => return true,
+            Stunt::Jump if g.motion.vertical.is_some() => return g.ball.y >= f.p.y,
+            _ => {}
+        }
+        // An impact or a trip through a surface hazard isn't a clean approach.
+        if g.velocity.distance(velocity) > 0.2 || g.inside != 0 {
+            return false;
+        }
+    }
+    matches!(f.kind, Stunt::Mill | Stunt::Cottage)
+        && g.ball.y >= f.p.y + stunts::FRONT
+        && (g.ball.x - f.p.x).abs() < stunts::HALF - R
+}
+
+#[test]
+fn tee_shots_have_room_for_aim_and_power_errors_at_every_entrance() {
+    for (c, course) in COURSES.iter().enumerate() {
+        for n in 0..9 {
+            let g = play(c, n);
+            let f = g.hole.feature;
+            if f.animal() {
+                continue;
+            }
+            let entry = f.entry() - g.ball;
+            let direction = entry.normalize();
+            for o in g.hole.objects.iter().filter(|o| o.center.y < f.entry().y) {
+                // Check the entire slider sweep, including between simulated releases.
+                let distance = direction.perp_dot(o.center - g.ball).abs();
+                let clearance = distance - o.r - direction.y * o.travel();
+                assert!(
+                    clearance >= 2. * R,
+                    "{} hole {} blocked by {:?}",
+                    course.name,
+                    n + 1,
+                    o.kind
+                );
+            }
+            let aim = entry.x.atan2(entry.y);
+            // Test a full blade interval. The same release must work across
+            // a two-degree spread instead of relying on a perfect ricochet.
+            let timings = if f.kind == Stunt::Mill { 12 } else { 1 };
+            let powers = [0.85, 0.90, 0.95, 1.]
+                .into_iter()
+                .filter(|&power| {
+                    (0..timings).any(|i| {
+                        let wait =
+                            std::f32::consts::FRAC_PI_2 * i as f32 / (f.rate * timings as f32);
+                        [-1_f32, 0., 1.].into_iter().all(|degrees| {
+                            clear_approach(g.clone(), aim + degrees.to_radians(), power, wait)
+                        })
+                    })
+                })
+                .count();
+            assert!(
+                powers >= 2,
+                "{} hole {} has a narrow approach to {:?}",
+                course.name,
+                n + 1,
+                f.kind
+            );
+        }
+    }
+}
+
 fn through_stunt(mut g: Golf, aim: f32, power: f32) -> bool {
     g.aim = aim;
     g.power = power;
@@ -486,6 +561,10 @@ fn through_stunt(mut g: Golf, aim: f32, power: f32) -> bool {
             Stunt::Jump => g.motion.height > 0. && g.ball.y > 5.6,
             Stunt::Loop => g.motion.rail.is_some_and(|(angle, _)| angle > 5.),
             Stunt::Tunnel => g.motion.tunnel.is_some_and(|(u, _)| u > 0.95),
+            Stunt::Mill | Stunt::Cottage => {
+                let d = g.ball - g.hole.feature.p;
+                d.y.abs() < R && d.x.abs() < stunts::HALF
+            }
             _ => unreachable!(),
         };
     }
@@ -493,12 +572,12 @@ fn through_stunt(mut g: Golf, aim: f32, power: f32) -> bool {
 }
 
 #[test]
-fn every_ramp_loop_and_tunnel_has_a_playable_route_to_the_cup() {
+fn every_fixed_feature_has_a_playable_route_to_the_cup() {
     for (c, course) in COURSES.iter().enumerate() {
         for n in 0..9 {
             let g = play(c, n);
             let f = g.hole.feature;
-            if !matches!(f.kind, Stunt::Jump | Stunt::Loop | Stunt::Tunnel) {
+            if f.animal() {
                 continue;
             }
             let entry = f.entry() - g.ball;
