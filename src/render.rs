@@ -283,6 +283,37 @@ impl Scene {
         self.vertices.extend(verts);
     }
 
+    pub fn platform_face(&mut self, corners: [Vec2; 4], z: f32, rgb: u32) {
+        self.quad(corners.map(|p| {
+            let ndc = (p - vec2(600., 400.)) * vec2(2., -2.) / self.extent;
+            Vertex {
+                position: [ndc.x, ndc.y, 0.5 - z / 3000.],
+                uv: (p / vec2(1200., 800.)).to_array(),
+                tint: crate::model::color(rgb, 1.),
+                kind: -37,
+            }
+        }));
+    }
+
+    pub fn ice_reflection(
+        &mut self,
+        corners: [Vec2; 4],
+        contact: Vec2,
+        radius: f32,
+        spin: f32,
+        material: u8,
+    ) {
+        self.quad(corners.map(|p| {
+            let ndc = (p - vec2(600., 400.)) * vec2(2., -2.) / self.extent;
+            Vertex {
+                position: [ndc.x, ndc.y, 0.5 - 22. / 3000.],
+                uv: ((p - contact) / vec2(radius, radius * 32. / 49.)).to_array(),
+                tint: [spin, f32::from(material), 0., 0.],
+                kind: -36,
+            }
+        }));
+    }
+
     // A luminous vector segment. In local coordinates the core has radius
     // one, with room around both round caps for the phosphor glow.
     pub fn beam(&mut self, a: Vec2, b: Vec2, width: f32, z: f32, rgb: u32) {
@@ -787,6 +818,7 @@ impl Gpu {
                 theme.name().to_ascii_uppercase()
             ));
         }
+        code.push_str(include_str!("cabinets/marble/ice.wgsl"));
         code.push_str(include_str!("solitaire/table.wgsl"));
         code.push_str(include_str!("neon.wgsl"));
         let shader = device.create_shader_module(ShaderModuleDescriptor {

@@ -325,6 +325,7 @@ Race through **36 courses in six levels**. Travel from Dawn Peaks through Jade F
 - With a controller, use the stick or D-pad and hold **A** to brake. On touchscreens use the joystick and **Brake**.
 - Brake before the pale blue ice. The marble keeps sliding after you release the controls. Watch the red patrol lines and cross when the sentry moves away.
 - Daybreak starts with **26 seconds**. Each course adds its own time allowance. Keep all spare time within a level and carry up to **10 seconds** into the next level. A fall costs two seconds and returns you to the last checkpoint. A gold clock adds three seconds and 250 points.
+- With **5 seconds** left, the marble turns gold and the timer flashes once a second. Collect a clock to turn the marble blue again if you get back above five seconds.
 - Each new turn checkpoint earns 100 points. A finish earns 1,000 points plus 25 per second showing on the clock. Finish Zenith, course 36, to win.
 
 Launch directly with `--marble`. See the [design notes and reference links](docs/MarbleDrift.md) for the arcade research behind the game.

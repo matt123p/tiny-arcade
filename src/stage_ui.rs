@@ -63,6 +63,7 @@ pub enum Style {
     Cabinet {
         choice: Option<Choice>,
         boss_status: Option<BossStatus>,
+        timer_flash: bool,
         flight_seconds: Option<u32>,
         course: Option<(&'static str, u32, &'static str)>,
         bg: u32,
@@ -254,9 +255,28 @@ fn header(c: &mut Canvas, f: &Fonts, h: &Hud, board: &Board, style: &Style, bg: 
             c.poly(&[(x - 11.5, 54.), (x + 11.5, 54.), (x, 67.)], color);
         }
     }
-    if let Style::Cabinet { stat, count, .. } = style {
-        c.text(font, stat, 124., 24., 12., MINT, 1.5);
-        let ink = if course.is_some() && *count <= 5 {
+    if let Style::Cabinet {
+        stat,
+        count,
+        timer_flash,
+        ..
+    } = style
+    {
+        if *timer_flash {
+            c.fill(&rounded(84., 8., 80., 68., 14.), GOLD, 255);
+        }
+        c.text(
+            font,
+            stat,
+            124.,
+            24.,
+            12.,
+            if *timer_flash { INK } else { MINT },
+            1.5,
+        );
+        let ink = if *timer_flash {
+            INK
+        } else if course.is_some() && *count <= 5 {
             0xff796d
         } else {
             PAPER
@@ -513,6 +533,7 @@ mod tests {
                 Style::Cabinet {
                     choice: None,
                     boss_status: Some(BossStatus::Guardian(110, 110)),
+                    timer_flash: false,
                     flight_seconds: Some(95),
                     course: None,
                     bg: 0x1b103c,

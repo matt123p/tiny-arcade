@@ -711,11 +711,10 @@ fn scene(d:vec3f,cleared:bool,pixel:vec2i)->vec3f {
     if l.cursor.w==4. {
         // Wrap the level artwork around the seat. The track itself is rendered
         // once per eye in metres and stays independent of the panorama.
-        let azimuth=atan2(d.x,-d.z);
-        let uv=vec2f(.5+.5*sin(azimuth),clamp(.48-.62*asin(d.y),0.,1.));
+        let uv=marbleSkyUV(d);
         let sky=textureSampleLevel(landscape,linear,uv,0.).rgb;
         let track=textureLoad(trackEye,pixel,0);
-        floating=mix(sky,track.rgb,track.a);
+        floating=track.rgb+sky*(1.-track.a);
     }
     let border=abs(p-l.body.xy-.5*l.body.zw)-.5*l.body.zw;
     let edge=max(border.x,border.y);

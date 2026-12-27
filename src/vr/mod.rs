@@ -295,7 +295,12 @@ impl Renderer {
         let shader = device.create_shader_module(g::ShaderModuleDescriptor {
             label: Some("VR room"),
             source: g::ShaderSource::Wgsl(
-                concat!(include_str!("../smoke.wgsl"), include_str!("room.wgsl")).into(),
+                concat!(
+                    include_str!("../smoke.wgsl"),
+                    include_str!("panorama.wgsl"),
+                    include_str!("room.wgsl")
+                )
+                .into(),
             ),
         });
         let pipeline = |format: g::TextureFormat| {
