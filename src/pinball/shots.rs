@@ -118,13 +118,13 @@ impl Game {
         let (x, y, u, v) = TABLES[self.id].banks[0];
         Rail::new(vec2(x as f32, y as f32), vec2(u as f32, v as f32), 5.)
     }
-    fn light_shot(&mut self) {
+    fn light_shot(&mut self, at: Vec2) {
         self.switches.hurry = 15.;
         self.switches.bank = 0;
         self.switches.spins = 0;
-        self.sounds.push(Sweep(380., 1690., 0.32));
+        self.sounds.push(Sweep(at, 380., 1690., 0.32));
     }
-    fn collect_shot(&mut self) {
+    fn collect_shot(&mut self, at: Vec2) {
         self.switches.made += 1;
         if self.special() == Special::Multiball && self.switches.made.is_multiple_of(2) {
             self.toys.request_split = true;
@@ -135,10 +135,10 @@ impl Game {
             self.switches.collected = 1.2;
             self.switches.hurry = 0.;
             self.sounds
-                .extend([Sweep(560., 2240., 0.42), Strike(1320.)]);
+                .extend([Sweep(at, 560., 2240., 0.42), Strike(at, 1320.)]);
         } else {
             self.award(750);
-            self.sounds.push(Strike(840.));
+            self.sounds.push(Strike(at, 840.));
         }
     }
     pub(super) fn tick_switches(&mut self, dt: f32) {
@@ -152,11 +152,11 @@ impl Game {
         if m.turns.floor() > prev {
             self.score += 100;
             self.sounds
-                .push(Mechanical(Mechanism::Tick, spinner(self.id).x, 0.75));
+                .push(Mechanical(Mechanism::Tick, spinner(self.id), 0.75));
             if m.hurry == 0. {
                 m.spins += 1;
                 if m.spins == 12 {
-                    self.light_shot();
+                    self.light_shot(spinner(self.id));
                 }
             }
         }
@@ -167,7 +167,7 @@ impl Game {
             if m.distance >= 54. {
                 m.distance = 54.;
                 m.speed *= -0.32;
-                self.collect_shot();
+                self.collect_shot(SHOTS[self.id].1.mouth() - Vec2::Y * 54.);
             } else if m.distance <= 0. {
                 m.distance = 0.;
                 m.speed = 0.;
@@ -196,9 +196,9 @@ impl Game {
             if self.switches.bank & bit == 0 {
                 self.switches.bank |= bit;
                 self.award(400);
-                self.sounds.push(Mechanical(Mechanism::Reel, q.x, 1.));
+                self.sounds.push(Mechanical(Mechanism::Reel, q, 1.));
                 if self.switches.bank == 7 {
-                    self.light_shot();
+                    self.light_shot(q);
                 }
             }
         }
@@ -222,7 +222,7 @@ impl Game {
                 let impact = ball.collide(Rail::new(p, p, 10.).with_bounce(0.56), Vec2::ZERO, 0.);
                 if impact > 0. && self.switches.distance == 0. {
                     self.switches.speed = impact * 0.78;
-                    self.sounds.push(Mechanical(Mechanism::Tick, p.x, 1.));
+                    self.sounds.push(Mechanical(Mechanism::Tick, p, 1.));
                 }
             }
             Ramp { .. }
@@ -232,13 +232,13 @@ impl Game {
                     && ball.p.y < p.y =>
             {
                 ball.transit = Some(Transit::Wire(0.));
-                self.sounds.push(Sweep(185., 860., 0.4));
+                self.sounds.push(Sweep(p, 185., 860., 0.4));
             }
             Cup(_) if ball.cooldown <= 0. && ball.v.y < 0. && ball.p.distance(p) < 19. => {
                 ball.omega = Vec3::ZERO;
                 ball.transit = Some(Transit::Saucer(0.));
                 ball.p = p;
-                self.collect_shot();
+                self.collect_shot(ball.p);
             }
             _ => {}
         }
@@ -266,12 +266,12 @@ impl Game {
                     ball.v.x *= 0.18;
                     ball.start_rolling();
                     ball.transit = None;
-                    self.sounds.push(Sweep(240., 110., 0.13));
+                    self.sounds.push(Sweep(ball.p, 240., 110., 0.13));
                 } else if u >= 1. {
                     ball.v = vec2(0., (-ball.v.y * 0.42).clamp(270., 460.));
                     ball.start_rolling();
                     ball.transit = None;
-                    self.collect_shot();
+                    self.collect_shot(ball.p);
                 } else {
                     ball.transit = Some(Transit::Wire(u));
                 }
@@ -285,7 +285,7 @@ impl Game {
                     vec2(-242., 385.)
                 };
                 ball.transit = None;
-                self.sounds.push(Mechanical(Mechanism::Reel, ball.p.x, 1.));
+                self.sounds.push(Mechanical(Mechanism::Reel, ball.p, 1.));
             }
         }
         ball.trail.fill(ball.p);

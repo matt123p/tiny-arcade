@@ -624,6 +624,13 @@ fn upright(v:vec3f)->vec3f {
     let tilt=cam.panels3d.normal.yz;
     return vec3f(v.x,dot(v.yz,tilt),dot(v.yz,vec2f(-tilt.y,tilt.x)));
 }
+fn pinballGlass(uv:vec2f)->vec3f {
+    let print=textureSampleLevel(backglass,linear,uv,0.);
+    // The score panel and both eyes share the same frame of the mural.
+    let sceneUV=vec2f(29.,310.)+vec2f(310.,198.)*clamp(uv*vec2f(1.,416./264.),vec2f(0.),vec2f(1.));
+    let picture=textureSampleLevel(board,linear,sceneUV/vec2f(1200.,800.),0.).rgb;
+    return print.rgb+(1.-print.a)*picture;
+}
 fn pinballHead(p:vec3f,d:vec3f)->vec3f {
     let q=vec2f(p.x-330.,426.-p.z);
     let edge=min(q,vec2f(540.,416.)-q);
@@ -633,7 +640,7 @@ fn pinballHead(p:vec3f,d:vec3f)->vec3f {
         if p.z>435.9 {return vec3f(.19,.20,.24);}
         let u=(10.-p.y)/144.;
         let uv=vec2f(.5+(u-.5)*.48,clamp(q.y/416.,0.,.62));
-        let art=textureSampleLevel(backglass,linear,uv,0.).rgb;
+        let art=pinballGlass(uv);
         let band=abs(u-.5);
         if band>.46 {return ink+.21*exp(-150.*abs(band-.475));}
         return mix(ink,art,.53)*(1.-.4*u);
@@ -643,10 +650,18 @@ fn pinballHead(p:vec3f,d:vec3f)->vec3f {
         let bevel=exp(-.7*abs(rim+8.))+.42*exp(-.85*abs(rim+2.));
         return ink+vec3f(.40,.45,.52)*bevel;
     }
-    var color=textureSampleLevel(backglass,linear,q/vec2f(540.,416.),0.).rgb;
+    var color=pinballGlass(q/vec2f(540.,416.));
     if abs(q.x-270.)<159. && abs(q.y-340.)<60. {
         color=pinballDisplay(q);
     } else if q.y<264. {
+        // Clockwork reuses the live score-panel clock inside the printed
+        // Roman dial. Undo the backglass transform from backbox.rs.
+        if cam.panels3d.cursor.z==10. {
+            let dial=(q-vec2f(270.,174.))/.65;
+            if length(dial)<79. {
+                color=textureSampleLevel(board,linear,(vec2f(184.,415.)+dial*.61)/vec2f(1200.,800.),0.).rgb;
+            }
+        }
         // A faint reflection slides across the glass as the player leans.
         let x=q.x+.42*q.y+130.*d.x;
         let sheen=exp(-.00023*(x-135.)*(x-135.))+.52*exp(-.003*(x-212.)*(x-212.));

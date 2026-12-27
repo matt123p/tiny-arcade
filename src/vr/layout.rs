@@ -92,7 +92,8 @@ impl Layout {
             l.center[3] = 2.22;
         }
         if screen == Screen::Pinball {
-            if layers.pinball.is_some() {
+            if let Some(table) = layers.pinball {
+                l.cursor[2] = (table + 1) as f32;
                 let (sin, cos) = crate::pinball::PITCH.sin_cos();
                 l.center = [0., -0.405, -0.88, 1200. / crate::pinball::UNITS_PER_METRE];
                 l.normal = [0., cos, sin, 0.];
@@ -176,7 +177,7 @@ impl Layout {
         l
     }
 
-    fn axes(self) -> (Vec3, Vec3, Vec3) {
+    pub(super) fn axes(self) -> (Vec3, Vec3, Vec3) {
         let center = Vec4::from_array(self.center).truncate();
         let n = Vec4::from_array(self.normal).truncate();
         (center, n, Vec3::X.cross(n))

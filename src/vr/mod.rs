@@ -195,8 +195,20 @@ impl Vr {
             }
         }
         let level = audio.map_or(0., |a| {
-            a.music
-                .spatialize(seat.inverse_yaw * rotation(views[0].pose) * Vec3::X)
+            let [left, right] = [views[0].pose, views[1].pose];
+            let orientation = seat.inverse_yaw * rotation(left).slerp(rotation(right), 0.5);
+            let cabinet =
+                (screen == Screen::Pinball && scene.layers.pinball.is_some()).then(|| {
+                    let (center, normal, _) = layout.axes();
+                    crate::audio::spatial::Cabinet {
+                        head: seat.inverse_yaw
+                            * ((position(left) + position(right)) * 0.5 - seat.center),
+                        rotation: orientation,
+                        center,
+                        normal,
+                    }
+                });
+            a.music.spatialize(orientation * Vec3::X, cabinet)
         });
         for (i, &view) in views.iter().enumerate() {
             let p = seat.inverse_yaw * (position(view.pose) - seat.center);
@@ -637,6 +649,89 @@ mod tests {
             (seat.inverse_yaw * (position(right) - position(left)))
                 .abs_diff_eq(Vec3::X * 0.064, 1e-5)
         );
+    }
+
+    #[test]
+    #[ignore = "needs a graphics adapter"]
+    fn pinball_live_backglasses() {
+        use tiny_skia::{FilterQuality, IntRect, Pixmap, PixmapPaint, Transform};
+        let gpu = futures_lite::future::block_on(Gpu::new(
+            &g::Instance::default(),
+            None,
+            BOARD[0],
+            BOARD[1],
+        ));
+        let preview = Preview::new(&gpu, 1200, 800);
+        let mut heads = Pixmap::new(1640, 496).unwrap();
+        let mut fields = Pixmap::new(1410, 960).unwrap();
+        let paint = PixmapPaint {
+            quality: FilterQuality::Bilinear,
+            ..Default::default()
+        };
+        for id in 0..10 {
+            let mut table =
+                crate::pinball::Pinball::preview(id + 1, if id == 6 { 4. } else { 2.6 });
+            let scene = table.render(&gpu, 1200, 800);
+            let desk = gpu.screenshot(scene, BOARD[0], BOARD[1]);
+            let w = (470 * BOARD[0] / 1200) as i32;
+            let h = BOARD[1] as i32;
+            let field = desk
+                .clone_rect(
+                    IntRect::from_xywh((BOARD[0] as i32 - w) / 2, 0, w as u32, BOARD[1]).unwrap(),
+                )
+                .unwrap();
+            let (x, y) = ((id % 5) as i32, (id / 5) as i32);
+            fields.draw_pixmap(
+                x * w,
+                y * h,
+                field.as_ref(),
+                &paint,
+                Transform::from_scale(282. / w as f32, 480. / h as f32),
+                None,
+            );
+            let mut last = None;
+            for _ in 0..2 {
+                let scene = table.render(&gpu, 1200, 800);
+                let eye = preview.frame(
+                    &gpu,
+                    scene,
+                    Screen::Pinball,
+                    View {
+                        eye: Vec3::ZERO,
+                        rotation: Quat::from_rotation_x(-0.425),
+                        half_height: 0.78,
+                        time: 4.,
+                        level: 0.4,
+                    },
+                );
+                let image = eye
+                    .clone_rect(IntRect::from_xywh(436, 49, 328, 248).unwrap())
+                    .unwrap();
+                let glass = image
+                    .clone_rect(IntRect::from_xywh(29, 76, 270, 84).unwrap())
+                    .unwrap();
+                if let Some(prev) = last {
+                    if id != 9 {
+                        assert!(glass != prev, "frozen VR mural on table {id}");
+                    }
+                } else {
+                    heads.draw_pixmap(
+                        x * 328,
+                        y * 248,
+                        image.as_ref(),
+                        &paint,
+                        Transform::identity(),
+                        None,
+                    );
+                }
+                last = Some(glass);
+                for _ in 0..18 {
+                    table.demo_step();
+                }
+            }
+        }
+        fields.save_png("target/pinball-fields.png").unwrap();
+        heads.save_png("target/pinball-backglasses.png").unwrap();
     }
 
     #[test]

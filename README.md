@@ -64,7 +64,7 @@ Sit facing forward. Press **F8** to recenter at any time. Keep the desktop mirro
 - **Mini-Golf** puts you on a full nine-hole course. Follow the paths between numbered tees, scout a bank shot or teleport back to the ball. The desktop mirror shows the current hole from above.
 - **Pocket Rally** puts the race on a wide screen in the garden. Use a keyboard or gamepad to steer.
 - **Nova Patrol, Volt Vixen, Prism Break, Comet Quarry and Ember Ferry** float in themed environments. The music pans as you turn your head, and its volume drives the glow around the playfield.
-- **Pinball** puts an inclined cabinet in front of you with metal rails, a spring plunger and solid flippers. Each table has its own [illustrated backglass](docs/Pinball.md#vr-backbox). Look between the speakers for the amber score, ball count and active bonus. Select a table with the right trigger. Hold A to pull the plunger and release it to launch. Use each trigger for its own flipper.
+- **Pinball** puts an inclined cabinet in front of you with metal rails, a spring plunger and solid flippers. Each table has its own [illustrated backglass](docs/Pinball.md#vr-backbox). Look between the speakers for the amber score, ball count and active bonus. With headphones, the music comes from those speakers and each impact comes from its position on the table as you lean or turn. Select a table with the right trigger. Hold A to pull the plunger and release it to launch. Use each trigger for its own flipper.
 - **Solitaire and Reef Sweep** sit on a tilted board on a wooden desk overlooking a lake. Watch clouds drift and birds fly past the windows as the water ripples below. A brief shower passes through about every 20 minutes.
 - **Orchard Coil** floats in a summer garden. Only the fenced playing grid appears on the board, with the trees and flowers around you.
 - **Acorn Ascent** changes the surrounding landscape with each of its eight levels, from Pine Switchbacks to Canopy Crown.
@@ -352,6 +352,8 @@ Four gates per lap offer a choice of two powers. Take Turbo for a straight or Gr
 ## Pinball
 
 ![Pinball table selection](docs/PinballTables.png)
+
+Watch the [animated tables](docs/Pinball.md#animated-tables) react to your shots. Break the ice to start an avalanche or catch a ball on Sunset Speedway to light the brakes.
 
 Choose one of [ten tables](docs/Pinball.md#the-lineup) with the arrow keys and Enter, a controller or a tap. Each table keeps its own top ten. Play three balls and aim for the unlit bumpers. Completing the set pays 5,000 points and triples bumper and portal points for 12 seconds. Shoot through the glowing star at the top for another 10,000. Chain hits less than 1.6 seconds apart for up to 5×.
 

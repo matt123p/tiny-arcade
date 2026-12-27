@@ -1,5 +1,8 @@
+#[cfg(any(target_os = "windows", target_os = "linux"))]
+pub(crate) mod spatial;
 use crate::music;
 use crate::solitaire::play::Sound;
+use glam::Vec2;
 use rodio::{OutputStream, OutputStreamHandle, Sink, Source, buffer::SamplesBuffer};
 
 pub struct Audio {
@@ -15,10 +18,6 @@ impl Audio {
         let (stream, out) = OutputStream::try_default()
             .inspect_err(|e| eprintln!("Audio output unavailable: {e}"))
             .ok()?;
-        let music = music::Control::default();
-        if let Err(e) = out.play_raw(music::Stream::new(music.clone())) {
-            eprintln!("Music output unavailable: {e}");
-        }
         // Six complete motor cycles. Vary the playback rate as the toys accelerate.
         let motor = Sink::try_new(&out).ok()?;
         motor.pause();
@@ -93,13 +92,35 @@ impl Audio {
 }
 
 impl Audio {
-    pub fn pinball_sample(&self, stereo: Vec<f32>) {
-        let _ = self.out.play_raw(SamplesBuffer::new(2, 24000, stereo));
+    pub fn pinball_sample(&self, kind: crate::pinball::Mechanism, at: Vec2, gain: f32) {
+        #[cfg(any(target_os = "windows", target_os = "linux"))]
+        if let Some(pose) = self.music.cabinet.current() {
+            let voice = self
+                .music
+                .cabinet
+                .effect(pose, at, 24000, kind.mono(gain).collect());
+            let _ = self.out.play_raw(voice);
+            return;
+        }
+        let _ = self
+            .out
+            .play_raw(SamplesBuffer::new(2, 24000, kind.stereo(at.x, gain)));
     }
-
+    fn tone(&self, _at: Option<Vec2>, samples: Vec<f32>) {
+        #[cfg(any(target_os = "windows", target_os = "linux"))]
+        if let Some(p) = _at
+            && let Some(pose) = self.music.cabinet.current()
+        {
+            let _ = self
+                .out
+                .play_raw(self.music.cabinet.effect(pose, p, 44100, samples));
+            return;
+        }
+        let _ = self.out.play_raw(SamplesBuffer::new(1, 44100, samples));
+    }
     // Two detuned resonances over a short solenoid impact. Vary the
     // resonator pitch with the cabinet and keep the impact transient brief.
-    pub fn pinball_hit(&self, frequency: f32, table: usize) {
+    pub fn pinball_hit(&self, at: Vec2, frequency: f32, table: usize) {
         let f = frequency * (0.92 + table as f32 * 0.018);
         let samples = (0..9702)
             .map(|i| {
@@ -111,7 +132,7 @@ impl Audio {
                 strike + ring + thump
             })
             .collect::<Vec<_>>();
-        let _ = self.out.play_raw(SamplesBuffer::new(1, 44100, samples));
+        self.tone(Some(at), samples);
     }
     pub fn engine(&self, speed: f32) {
         if speed < 4. {
@@ -155,6 +176,12 @@ impl Audio {
     }
 
     pub fn sweep(&self, freq: f32, end: f32, length: f32) {
+        self.sweep_at(None, freq, end, length);
+    }
+    pub fn pinball_sweep(&self, at: Vec2, freq: f32, end: f32, length: f32) {
+        self.sweep_at(Some(at), freq, end, length);
+    }
+    fn sweep_at(&self, at: Option<Vec2>, freq: f32, end: f32, length: f32) {
         let samples = (0..(44100. * length) as usize)
             .map(|i| {
                 let t = i as f32 / 44100.;
@@ -165,7 +192,7 @@ impl Audio {
                     * (1. - t / length)
             })
             .collect::<Vec<_>>();
-        let _ = self.out.play_raw(SamplesBuffer::new(1, 44100, samples));
+        self.tone(at, samples);
     }
 }
 

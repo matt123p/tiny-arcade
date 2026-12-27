@@ -237,7 +237,7 @@ impl Rail {
         self.rubber = true;
         self
     }
-    fn closest(self, p: Vec2) -> Vec2 {
+    pub(super) fn closest(self, p: Vec2) -> Vec2 {
         let e = self.b - self.a;
         self.a + e * ((p - self.a).dot(e) / e.length_squared().max(0.001)).clamp(0., 1.)
     }
@@ -287,7 +287,7 @@ impl Bat {
     }
 }
 pub struct Pop {
-    home: Vec2,
+    pub home: Vec2,
     velocity: Vec2,
     pub p: Vec2,
     pub flash: f32,
@@ -303,9 +303,9 @@ pub enum Phase {
 }
 use super::sound::Mechanism;
 pub enum Effect {
-    Mechanical(Mechanism, f32, f32),
-    Strike(f32),
-    Sweep(f32, f32, f32),
+    Mechanical(Mechanism, Vec2, f32),
+    Strike(Vec2, f32),
+    Sweep(Vec2, f32, f32, f32),
 }
 use Effect::{Mechanical, Strike, Sweep};
 #[path = "shots.rs"]
@@ -343,7 +343,16 @@ impl Ball {
         }
     }
 }
+// Accumulated movement keeps animations continuous across speed and polarity
+// changes. All distances advance on simulation ticks, never on redraw.
+#[derive(Default)]
+pub struct Scenery {
+    pub travel: f32,
+    pub burst: f32,
+    pub oasis: f32,
+}
 pub struct Game {
+    pub scenery: Scenery,
     pub id: usize,
     pub rails: Vec<Rail>,
     pub bats: Vec<Bat>,
@@ -462,6 +471,7 @@ impl Game {
             .collect();
         Self {
             id,
+            scenery: Default::default(),
             rails,
             bats,
             pops,
@@ -514,7 +524,7 @@ impl Game {
         self.save = if self.saved_ball { 0. } else { 4. };
         self.balls[0] = Ball::plunge(power);
         self.sounds
-            .push(Mechanical(Mechanism::Launch, START.x, power));
+            .push(Mechanical(Mechanism::Launch, START, power));
     }
     fn award(&mut self, points: u32) {
         self.chain = (self.chain + 1).min(5);
@@ -527,7 +537,7 @@ impl Game {
         self.award(250);
         self.sounds.push(Mechanical(
             Mechanism::Pop(i),
-            self.pops[i].p.x,
+            self.pops[i].p,
             0.64 + 0.36 * (speed / 900.).min(1.),
         ));
         if self.pops.iter().all(|b| b.lit) {
@@ -538,8 +548,10 @@ impl Game {
 
             self.bonus = 12.;
             self.score += 5000;
-            self.sounds
-                .extend([Sweep(285., 1450., 0.44), Sweep(430., 2180., 0.43)]);
+            self.sounds.extend([
+                Sweep(self.pops[i].p, 285., 1450., 0.44),
+                Sweep(self.pops[i].p, 430., 2180., 0.43),
+            ]);
         }
         if self.magic <= 0. {
             self.magic = match self.special() {
@@ -558,16 +570,40 @@ impl Game {
             b.lift = (b.previous + if up { DT * 24. } else { -DT * 16. }).clamp(0., 1.);
             if b.previous == 0. && up && b.length >= 90. {
                 self.sounds
-                    .push(Mechanical(Mechanism::Flip(b.side), b.pivot.x, 1.));
+                    .push(Mechanical(Mechanism::Flip(b.side), b.pivot, 1.));
             } else if b.previous > 0. && b.lift == 0. && b.length >= 90. {
                 self.sounds
-                    .push(Mechanical(Mechanism::Return(b.side), b.pivot.x, 1.));
+                    .push(Mechanical(Mechanism::Return(b.side), b.pivot, 1.));
             }
         }
         self.queued = [false; 2];
     }
+    fn advance_scenery(&mut self) {
+        self.scenery.burst = (self.scenery.burst - DT).max(0.);
+        let live = self.phase == Phase::Live;
+        let velocity = match self.special() {
+            Special::Multiball => {
+                let speed = self.balls.iter().map(|b| b.v.length()).fold(0., f32::max);
+                16. + speed * 0.22 + if self.balls.len() > 1 { 270. } else { 0. }
+            }
+            Special::Gravity if live && self.magic > 0. => -1.8,
+            Special::Portals if live && self.bonus > 0. => 6.,
+            Special::Drift => {
+                let target = if live {
+                    self.chain.saturating_sub(1) as f32 * 0.25
+                } else {
+                    0.
+                };
+                self.scenery.oasis += (target - self.scenery.oasis).clamp(-DT * 2., DT * 2.);
+                1.
+            }
+            _ => 1.,
+        };
+        self.scenery.travel += velocity * DT;
+    }
     pub fn step(&mut self) {
         self.time += DT;
+        self.advance_scenery();
         if matches!(self.phase, Phase::Ready | Phase::Live) {
             self.move_flippers();
         }
@@ -629,7 +665,7 @@ impl Game {
         // knock a second ball back up from underneath the table.
         balls.retain(|b| {
             if b.p.y > 705. {
-                self.sounds.push(Mechanical(Mechanism::Drain, b.p.x, 0.84));
+                self.sounds.push(Mechanical(Mechanism::Drain, b.p, 0.84));
                 false
             } else {
                 true
@@ -663,11 +699,12 @@ impl Game {
             if self.special() == Special::Multiball {
                 self.toys.request_split = true;
             }
+            let lane = LANES[self.lane];
             self.lane = (self.lane + 1) % 3;
             self.sounds.extend([
-                Sweep(780., 2360., 0.34),
-                Sweep(1470., 520., 0.43),
-                Sweep(365., 1380., 0.55),
+                Sweep(lane, 780., 2360., 0.34),
+                Sweep(lane, 1470., 520., 0.43),
+                Sweep(lane, 365., 1380., 0.55),
             ]);
         }
         ball.roll(dt, self.special() == Special::Gravity && self.magic > 0.);
@@ -702,7 +739,7 @@ impl Game {
                     ball.v = vec2(if i == 0 { -speed } else { speed }, -628. + ball.v.x * 0.14);
                     self.magic = 0.55;
                     self.award(450);
-                    self.sounds.push(Sweep(1380., 185., 0.31));
+                    self.sounds.push(Sweep(ball.p, 1380., 185., 0.31));
                     break;
                 }
             }
@@ -718,12 +755,12 @@ impl Game {
                 r.flash = 0.18;
                 self.score += 75;
                 self.sounds
-                    .push(Mechanical(Mechanism::Pop(2), ball.p.x, 0.7));
+                    .push(Mechanical(Mechanism::Pop(2), r.closest(ball.p), 0.7));
             } else if speed > 260. && self.knock <= 0. {
                 self.knock = 0.08;
                 self.sounds.push(Mechanical(
                     Mechanism::Tick,
-                    ball.p.x,
+                    r.closest(ball.p),
                     (speed / 1400.).min(0.75),
                 ));
             }
