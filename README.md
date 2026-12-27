@@ -344,6 +344,8 @@ Press **C** or click the map to [compare all ten circuits](docs/RallyCourses.png
 
 Your car accelerates automatically. Steer with **Left / Right**, hold **Up** for extra speed, use **Down** to brake or reverse and tap **Space** to jump. Press **Esc** to pause.
 
+On a controller, tilt the **left stick** left or right. A small tilt gives a gentle turn. Moving the stick up or down has no effect on speed. Hold **RT** or **RB** for extra gas, **LT** or **LB** to brake or reverse, and tap **X** or **Y** to jump. In a solo race you can pick up the controller even if you started with the keyboard.
+
 **Try a drift on Backseat Rally.** Approach a bend at speed, steer into it and hold the brake briefly. Release the brake when the sparks turn mint to boost out of the bend. On a controller use the left stick and **LT**. On touch, point the stick and hold **Brake**. A wall hit spoils the drift.
 
 Four gates per lap offer a choice of two powers. Take Turbo for a straight or Grip for a tight turn. Ram gives you a harder shove in traffic and Shield protects against spills and knocks. Each driver can take one side of each gate per lap.

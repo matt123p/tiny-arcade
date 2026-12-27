@@ -458,11 +458,8 @@ impl Rally {
 
     fn step_race(&mut self) {
         let mut inputs = self.inputs;
-        // A solo driver can also use a keyboard after starting on a pad or touch.
-        if self.players == 1 && self.seats[0] != Device::Wasd {
-            for keys in self.keyboard_input {
-                inputs[0] = inputs[0].with_keys(keys);
-            }
+        if self.players == 1 {
+            inputs[0] = self.solo_input();
         }
         self.race.step(&inputs);
         for keys in &mut self.keyboard_input {
@@ -825,17 +822,18 @@ mod tests {
         for key in [KeyS, KeyD, ArrowUp, ArrowLeft] {
             r.key(key, true);
         }
-        devices.pads[0].as_mut().unwrap().stick = Vec2::new(-0.7, 0.85);
+        devices.pads[0].as_mut().unwrap().stick = Vec2::new(-0.56, 0.8);
         devices.pads[1].as_mut().unwrap().buttons = (1 << 12) | (1 << 15);
         r.devices(devices);
         assert!(r.inputs.iter().all(|i| i.direction.is_none() && !i.coast));
-        assert_eq!(r.inputs.map(|i| i.brake), [true, false, true, false]);
+        assert_eq!(r.inputs.map(|i| i.brake), [true, false, false, false]);
         assert_eq!(r.inputs.map(|i| i.gas), [false, true, false, true]);
-        assert_eq!(r.inputs.map(|i| i.left), [false, true, true, false]);
+        assert_eq!(r.inputs.map(|i| i.left), [false, true, false, false]);
         assert_eq!(r.inputs.map(|i| i.right), [true, false, false, true]);
+        assert!((r.inputs[2].analog.unwrap() + 0.5).abs() < 0.001);
         devices.pads[0].as_mut().unwrap().stick = Vec2::splat(0.1);
         r.devices(devices);
-        assert!(!r.inputs[2].left && !r.inputs[2].brake);
+        assert_eq!(r.inputs[2].analog, Some(0.));
     }
 
     #[test]
@@ -972,9 +970,101 @@ mod tests {
         pad.stick.x = 0.34;
         r.devices(devices);
         assert!((r.inputs[0].analog.unwrap() - 0.25).abs() < 0.001);
-        devices.pads[0].as_mut().unwrap().buttons = 1 << 14;
+        let pad = devices.pads[0].as_mut().unwrap();
+        pad.stick.x = 1.;
+        pad.buttons = 1 << 14;
         r.devices(devices);
-        assert!(r.inputs[0].left && r.inputs[0].analog.is_none());
+        assert!(r.inputs[0].left && !r.inputs[0].right && r.inputs[0].analog.is_none());
+        devices.pads[0].as_mut().unwrap().buttons = 0;
+        r.devices(devices);
+        assert_eq!(r.inputs[0].analog, Some(1.));
+    }
+
+    #[test]
+    fn steering_and_shoulders_are_independent() {
+        let mut r = Rally::new();
+        let mut d = pads(1, true);
+        r.devices(d);
+        r.act(Action::Start);
+        for (x, y, turn) in [
+            (0., -1., 0.),
+            (-0.56, 0.8, -0.5),
+            (0.56, -0.8, 0.5),
+            (0., 1., 0.),
+        ] {
+            d.pads[0].as_mut().unwrap().stick = Vec2::new(x, y);
+            for (buttons, gas, brake) in [
+                (0, false, false),
+                (1 << 7, true, false),
+                (1 << 6, false, true),
+                (1 << 5, true, false),
+                (1 << 4, false, true),
+                (0, false, false),
+            ] {
+                d.pads[0].as_mut().unwrap().buttons = buttons;
+                r.devices(d);
+                let input = r.inputs[0];
+                assert_eq!((input.gas, input.brake), (gas, brake));
+                assert!((input.analog.unwrap() - turn).abs() < 0.001);
+            }
+        }
+    }
+
+    #[test]
+    fn solo_pad_holds_jump_across_steps_and_can_pause_after_keyboard_start() {
+        let mut r = Rally::new();
+        let mut d = pads(1, true);
+        r.devices(d);
+        r.key(Enter, true);
+        r.key(Enter, false);
+        r.race.time = 0.;
+        d.pads[0].as_mut().unwrap().buttons = 1 << 2;
+        r.devices(d);
+        r.tick(2. * STEP, None);
+        assert!(r.race.drivers[0].height > 0.);
+        for _ in 0..90 {
+            r.devices(d);
+            r.tick(2. * STEP, None);
+        }
+        assert_eq!(r.race.drivers[0].jump_delay, 0.);
+        d.pads[0].as_mut().unwrap().buttons = 1 << 9;
+        r.devices(d);
+        assert!(r.paused());
+        r.devices(d);
+        assert!(r.paused());
+        d.pads[0].as_mut().unwrap().buttons = 0;
+        r.devices(d);
+        d.pads[0].as_mut().unwrap().buttons = 1 << 9;
+        r.devices(d);
+        assert!(r.driving());
+    }
+
+    #[test]
+    fn solo_keyboard_start_accepts_a_pad_and_returns_to_keys_on_disconnect() {
+        let mut r = Rally::new();
+        r.key(Enter, true);
+        r.key(Enter, false);
+        r.race.time = 0.;
+        let mut d = pads(1, true);
+        let pad = d.pads[0].as_mut().unwrap();
+        pad.stick.x = -0.56;
+        pad.buttons = 1 << 7;
+        r.devices(d);
+        let start = r.race.drivers[0].angle;
+        r.step_race();
+        let left = r.race.drivers[0].angle;
+        assert!(left < start && r.solo_input().gas);
+        d.pads[0].as_mut().unwrap().stick.x = 1.;
+        r.devices(d);
+        r.step_race();
+        assert!(r.race.drivers[0].angle > left);
+        r.key(ArrowLeft, true);
+        r.devices(d);
+        assert!(r.solo_input().left && r.solo_input().analog.is_none());
+        r.devices(pads(0, true));
+        assert!(r.driving() && r.solo_input().left && !r.solo_input().gas);
+        r.key(ArrowLeft, false);
+        assert!(!r.inputs[0].left);
     }
 
     #[cfg(not(target_arch = "wasm32"))]

@@ -20,6 +20,7 @@
 ### Controller fixes
 
 - Fixed a desktop gamepad bug that reversed button presses and releases. In Pinball, each flipper now drops when you release its button.
+- In Pocket Rally, steer with the left stick without accidentally accelerating or braking on diagonals. Use RT or RB for gas and LT or LB to brake. You can also pick up a controller after starting a solo race with the keyboard.
 
 ### Vector Siege
 

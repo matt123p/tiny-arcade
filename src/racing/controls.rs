@@ -9,7 +9,25 @@ pub(crate) struct Pad {
 }
 
 impl Pad {
-    fn buttons_with_stick(self) -> u32 {
+    fn drive_input(self) -> Input {
+        // Only menus convert stick motion to D-pad buttons. A diagonal
+        // turn must never add gas or brake, or fight a real D-pad press.
+        let held = |n: u32| self.buttons & (1 << n) != 0;
+        let left = held(14);
+        let right = held(15);
+        let x = self.stick.x;
+        Input {
+            analog: (!left && !right).then(|| x.signum() * ((x.abs() - 0.12) / 0.88).clamp(0., 1.)),
+            left,
+            right,
+            gas: held(0) || held(5) || held(7) || held(12),
+            brake: held(1) || held(4) || held(6) || held(13),
+            jump: held(2) || held(3),
+            ..Default::default()
+        }
+    }
+
+    fn menu_buttons(self) -> u32 {
         let mut buttons = self.buttons;
         let Vec2 { x, y } = self.stick;
         if x.abs() > 0.45 {
@@ -268,6 +286,20 @@ impl Rally {
         })
     }
 
+    pub(super) fn solo_input(&self) -> Input {
+        // Starting with Enter selects the keyboard. The first connected pad
+        // can still drive, even if it was plugged in after the start.
+        if self.seats[0] == Device::Wasd {
+            let keys = self.inputs[0];
+            let pad = self.devices.pads.iter().flatten().next();
+            return pad.map_or(keys, |pad| pad.drive_input().with_keys(keys));
+        }
+        // A pad or touch driver can also use either set of keys.
+        self.inputs[0]
+            .with_keys(self.keyboard_input[0])
+            .with_keys(self.keyboard_input[1])
+    }
+
     pub(crate) fn devices(&mut self, next: Devices) -> bool {
         let old = std::mem::replace(&mut self.devices, next);
         let changed = old.touch != next.touch
@@ -289,17 +321,29 @@ impl Rally {
             self.inputs[0].direction = stick_direction(next.stick);
             self.inputs[0].coast = self.inputs[0].direction.is_none();
         }
-        for pad in next.pads.into_iter().flatten() {
-            let buttons = pad.buttons_with_stick();
+        for (slot, pad) in next.pads.into_iter().flatten().enumerate() {
+            let owner = self.seats.iter().position(|s| *s == Device::Pad(pad.id));
             let previous = old
                 .pads
                 .iter()
                 .flatten()
                 .find(|p| p.id == pad.id)
-                .map_or(buttons, |p| p.buttons_with_stick());
-            let held = |n: u32| buttons & (1u32 << n) != 0;
+                .copied()
+                .unwrap_or(pad);
+            if self.driving() {
+                if let Some(i) = owner {
+                    self.inputs[i] = pad.drive_input();
+                }
+                let solo_pad = self.players == 1 && self.seats[0] == Device::Wasd && slot == 0;
+                let start_pressed = pad.buttons & !previous.buttons & (1 << 9) != 0;
+                if start_pressed && (owner.is_some() || solo_pad) {
+                    return self.act(Action::Pause);
+                }
+                continue;
+            }
+            let buttons = pad.menu_buttons();
+            let previous = previous.menu_buttons();
             let pressed = |n: u32| (buttons & !previous) & (1u32 << n) != 0;
-            let owner = self.seats.iter().position(|s| *s == Device::Pad(pad.id));
             if self.garage() && pressed(8) {
                 return self.act(Action::Courses);
             }
@@ -337,26 +381,6 @@ impl Rally {
                     if pressed(13) || pressed(15) {
                         return self.key(ArrowDown, true);
                     }
-                }
-                continue;
-            }
-            if self.driving() {
-                if let Some(i) = owner {
-                    if pressed(9) {
-                        return self.act(Action::Pause);
-                    }
-                    self.inputs[i] = Input {
-                        jump: held(2) || held(3),
-                        analog: (pad.buttons & (3 << 14) == 0).then(|| {
-                            let x = pad.stick.x;
-                            x.signum() * ((x.abs() - 0.12) / 0.88).clamp(0., 1.)
-                        }),
-                        left: held(14),
-                        right: held(15),
-                        gas: held(0) || held(7) || held(12),
-                        brake: held(1) || held(6) || held(13),
-                        ..Default::default()
-                    };
                 }
                 continue;
             }

@@ -360,18 +360,19 @@ fn garage(c: &mut Canvas, r: &Rally, f: &Fonts) {
             0.,
         );
     }
-    let steering = if r.touch_driver() {
-        "Point to drive. Brake into a bend to drift. Release when the bar turns mint for a boost."
+    let (hint, controls) = if r.touch_driver() {
+        (
+            "Point to drive. Brake into a bend to drift. Release when the bar turns mint for a boost.",
+            "Tap Jump to clear hazards",
+        )
     } else {
-        "Steer left or right. Hold up for gas. Brake into a bend with ↓. Release on mint for a boost."
+        (
+            "← → steer, ↑ gas, ↓ brake, Space or Enter jump. Brake into a bend and release on mint for a boost.",
+            "Controller   ·   Left stick or D-pad to steer   ·   RT / RB gas   ·   LT / LB brake   ·   X or Y jump",
+        )
     };
-    c.text(&f.sans, steering, 600., 673., 16., PAPER, 0.);
-    let jump = if r.touch_driver() {
-        "Tap Jump to clear hazards"
-    } else {
-        "Keyboard jump   ·   Space or Enter        Controller   ·   RT gas, LT brake, X or Y jump"
-    };
-    c.text(&f.sans, jump, 600., 702., 16., GOLD, 0.);
+    c.text(&f.sans, hint, 600., 673., 16., PAPER, 0.);
+    c.text(&f.sans, controls, 600., 702., 16., GOLD, 0.);
     for (i, power) in Power::ALL.into_iter().enumerate() {
         let x = 216. + i as f32 * 172.;
         desk::badge(c, x, 744., power, 0.);
