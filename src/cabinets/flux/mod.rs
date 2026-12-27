@@ -1,18 +1,25 @@
 //! Flux Fence. Riders and trails use grid vertices. Territory belongs to cells.
 mod art;
+mod backdrop;
 use super::{Events, Input, Outcome, STEP};
-pub(super) use art::{attract, backdrop};
+pub(super) use art::attract;
+pub(super) use backdrop::{backdrop, draw_button};
 use glam::{IVec2, Vec2, ivec2, vec2};
 use std::collections::HashSet;
 
-const W: i32 = 88;
-const H: i32 = 48;
+const W: i32 = 64;
+const H: i32 = 56;
 const AREA: usize = (W * H) as usize;
 const GOAL: usize = 75;
-const PITCH: f32 = 12.;
-const ORIGIN: Vec2 = vec2(72., 126.);
+const PITCH: f32 = 10.5;
+const ORIGIN: Vec2 = vec2(264., 120.);
 const DIRECTIONS: [IVec2; 4] = [IVec2::X, IVec2::Y, IVec2::NEG_X, IVec2::NEG_Y];
-const RADIUS: f32 = 2.3;
+// Grid cells per second. A full-height cut takes 5 s or 3.5 s.
+const RIM_SPEED: f32 = 20.;
+const SLOW_SPEED: f32 = 11.2;
+const FAST_SPEED: f32 = 16.;
+const FUSE_SPEED: f32 = 15.;
+const RADIUS: f32 = 5.;
 const START: IVec2 = ivec2(W / 2, H);
 
 fn screen(p: IVec2) -> Vec2 {
@@ -34,17 +41,32 @@ fn sides(a: IVec2, b: IVec2) -> (IVec2, IVec2) {
 struct Spark {
     pos: IVec2,
     dir: IVec2,
+    tail: [IVec2; 4],
+}
+impl Spark {
+    fn new(pos: IVec2, dir: IVec2) -> Self {
+        Self {
+            pos,
+            dir,
+            tail: [pos; 4],
+        }
+    }
+    fn center(&self, clock: f32) -> Vec2 {
+        self.tail[0].as_vec2().lerp(self.pos.as_vec2(), clock)
+    }
 }
 pub(super) struct Field {
     claimed: Vec<bool>,
     count: usize,
     rail: Vec<(IVec2, IVec2)>,
     player: IVec2,
+    previous: IVec2,
     checkpoint: IVec2,
     trail: Vec<IVec2>,
     charged: bool,
     core: Vec2,
     velocity: Vec2,
+    phase: f32,
     wake: std::collections::VecDeque<Vec2>,
     sparks: Vec<Spark>,
     stars: Vec<IVec2>,
@@ -65,17 +87,19 @@ impl Field {
             count: 0,
             rail: vec![],
             player: START,
+            previous: START,
             checkpoint: START,
             trail: vec![],
             charged: false,
-            core: vec2(63., 10.),
+            core: vec2(48., 13.),
             wake: Default::default(),
-            velocity: vec2(6., 4.) * (1. + 0.11 * (level - 1).min(10) as f32),
-            sparks: vec![Spark {
-                pos: ivec2(0, 15),
-                dir: IVec2::Y,
-            }],
-            stars: vec![ivec2(15, 11), ivec2(34, 37), ivec2(72, 32)],
+            velocity: vec2(-0.8, 0.6),
+            phase: (level - 1) as f32 * 2.4,
+            sparks: vec![
+                Spark::new(ivec2(24, 0), IVec2::NEG_X),
+                Spark::new(ivec2(40, 0), IVec2::X),
+            ],
+            stars: vec![ivec2(12, 12), ivec2(24, 47), ivec2(53, 38)],
             level,
             time: 0.,
             move_clock: 0.,
@@ -93,20 +117,20 @@ impl Field {
                 p.x = W - 1 - p.x;
             }
         }
-        if level >= 2 {
-            s.sparks.push(Spark {
-                pos: ivec2(W, 6),
-                dir: IVec2::NEG_Y,
-            });
+        if level >= 3 {
+            s.sparks.push(Spark::new(ivec2(W, 30), IVec2::Y));
         }
-        if level >= 5 {
-            s.sparks.push(Spark {
-                pos: ivec2(30, 0),
-                dir: IVec2::X,
-            });
+        if level >= 6 {
+            s.sparks.push(Spark::new(ivec2(0, 30), IVec2::Y));
         }
         s.outline();
         s
+    }
+    pub(super) fn launch(&mut self, ready_seconds: f32) {
+        // Vary the opening with the time spent on the start screen. Demos
+        // and previews start immediately and keep the same opening.
+        self.phase += ready_seconds;
+        self.velocity = Vec2::from_angle(ready_seconds * 2.).rotate(self.velocity);
     }
     pub(super) fn percent(&self) -> usize {
         self.count * 100 / AREA
@@ -167,6 +191,7 @@ impl Field {
         self.flash = 0.5;
         self.outline();
         self.checkpoint = self.player;
+        self.previous = self.player;
         self.trail.clear();
         let mut points = self.latest.len() as u32 * if self.charged { 10 } else { 5 };
         self.stars.retain(|&p| {
@@ -196,7 +221,9 @@ impl Field {
                         distance
                     })
                     .unwrap();
-                self.sparks[i].pos = far;
+                self.sparks[i] = Spark::new(far, self.sparks[i].dir);
+            } else {
+                self.sparks[i].tail = [self.sparks[i].pos; 4];
             }
         }
         if self.percent() >= GOAL {
@@ -226,11 +253,16 @@ impl Field {
         false
     }
     fn drift(&mut self) {
-        let turn = (self.time * 1.73).sin() * 0.73 + (self.time * 0.63).cos() * 0.31;
+        // Alternate tight hooks with long, quick sweeps. The most abrupt
+        // changes in heading happen during the slower part of a sweep.
+        let t = self.time + self.phase;
+        let pulse = (t * 3.7).sin() * 0.6 + (t * 1.39).cos() * 0.4;
+        let speed = (18.5 + 8.5 * pulse) * (1. + 0.055 * (self.level - 1).min(10) as f32);
+        let turn = ((t * 2.9).sin() * 1.9 + (t * 5.3).cos() * 1.3) * (1. - 0.55 * pulse);
         self.velocity = Vec2::from_angle(turn * STEP).rotate(self.velocity);
         for axis in 0..2 {
             let mut next = self.core;
-            next[axis] += self.velocity[axis] * STEP;
+            next[axis] += self.velocity[axis] * speed * STEP;
             if self.blocked(next) {
                 self.velocity[axis] *= -1.;
             } else {
@@ -240,20 +272,25 @@ impl Field {
     }
     fn patrol(&mut self) {
         for i in 0..self.sparks.len() {
-            let Spark { pos, dir } = self.sparks[i];
+            let Spark { pos, dir, .. } = self.sparks[i];
             for d in [dir, dir.perp(), -dir.perp(), -dir] {
                 if self.edge(pos, pos + d) {
-                    self.sparks[i] = Spark {
-                        pos: pos + d,
-                        dir: d,
-                    };
+                    let spark = &mut self.sparks[i];
+                    spark.tail.rotate_right(1);
+                    spark.tail[0] = pos;
+                    spark.pos = pos + d;
+                    spark.dir = d;
                     break;
                 }
             }
         }
     }
     fn struck(&self, p: IVec2) -> bool {
-        self.grace <= 0. && self.sparks.iter().any(|s| s.pos == p)
+        self.grace <= 0.
+            && self
+                .sparks
+                .iter()
+                .any(|s| s.center(self.spark_clock).distance_squared(p.as_vec2()) < 1.3 * 1.3)
     }
     fn travel(&mut self, d: IVec2, draw: bool, events: &mut Events) -> Outcome {
         let next = self.player + d;
@@ -297,6 +334,7 @@ impl Field {
     }
     pub(super) fn respawn(&mut self) {
         self.player = self.checkpoint;
+        self.previous = self.player;
         self.trail.clear();
         self.grace = 2.;
         self.idle = 0.;
@@ -308,12 +346,12 @@ impl Field {
         self.flash -= STEP;
         self.grace -= STEP;
         self.wake.push_front(self.core);
-        self.wake.truncate(66);
+        self.wake.truncate(36);
         self.drift();
         if let Some(p) = self.trail.windows(2).find_map(|e| self.contact(e[0], e[1])) {
             return Outcome::Crash(p);
         }
-        self.spark_clock += STEP * (5. + self.level.min(10) as f32 * 0.55);
+        self.spark_clock += STEP * (13. + (self.level - 1).min(10) as f32 * 0.6);
         if self.spark_clock >= 1. {
             self.spark_clock -= 1.;
             self.patrol();
@@ -321,12 +359,13 @@ impl Field {
         if self.struck(self.player) {
             return Outcome::Crash(screen(self.player));
         }
+        let draw = input.fire || input.draw_button;
         if !self.trail.is_empty() {
             // Releasing Draw commits the rest of this cut to fast travel.
-            self.charged &= input.fire;
+            self.charged &= draw;
             self.idle += STEP;
             if self.idle > 1. || self.fuse > 0. {
-                self.fuse += STEP * 10.;
+                self.fuse += STEP * FUSE_SPEED;
                 if self.fuse >= (self.trail.len() - 1) as f32 {
                     return Outcome::Crash(screen(self.player));
                 }
@@ -338,55 +377,46 @@ impl Field {
         );
         if d == IVec2::ZERO {
             self.move_clock = 1.;
+            self.previous = self.player;
             return Outcome::Play;
         }
         self.move_clock += STEP
             * if self.trail.is_empty() {
-                24.
+                RIM_SPEED
             } else if self.charged {
-                18.
+                SLOW_SPEED
             } else {
-                28.
+                FAST_SPEED
             };
         if self.move_clock < 1. {
             return Outcome::Play;
         }
         self.move_clock -= 1.;
+        self.previous = self.player;
         let dir = if d.x != 0 { ivec2(d.x, 0) } else { d };
-        self.travel(dir, input.fire, events)
+        self.travel(dir, draw, events)
     }
     pub(super) fn demo(&self) -> Input {
-        let sign = if self.level.is_multiple_of(2) { -1 } else { 1 };
-        let x = sign * (self.player.x - W / 2);
-        let y = self.player.y;
-        let right = IVec2::X * sign;
-        let d = if self.count == 0 {
-            if y == 30 && x < 8 {
-                right
-            } else if y == 15 && x > 0 {
-                -right
-            } else {
-                IVec2::NEG_Y
-            }
-        } else if self.percent() < 55 {
-            if (y == 0 && x < 16) || (y == 12 && x < 29) {
-                right
-            } else if x >= 29 {
-                IVec2::NEG_Y
-            } else {
-                IVec2::Y
-            }
-        } else if y == 0 && x < 34 {
-            right
-        } else {
-            IVec2::Y
+        // Take the first gap quickly, then hold a gold cut on the right
+        // while the core is sweeping the other half of the field.
+        let IVec2 { x, y } = self.player;
+        let d = match self.percent() {
+            0 => IVec2::NEG_Y,
+            50 if x > 8 || y == 14 => IVec2::NEG_X,
+            50 => IVec2::Y,
+            53 if x < 8 || y == 8 => IVec2::X,
+            53 => IVec2::NEG_Y,
+            58 if y == 28 && x > 24 => IVec2::NEG_X,
+            58 => IVec2::Y,
+            _ if y > 28 => IVec2::NEG_Y,
+            _ => IVec2::NEG_X,
         };
         Input {
             up: d.y < 0,
             down: d.y > 0,
             left: d.x < 0,
             right: d.x > 0,
-            fire: true,
+            fire: self.trail.is_empty() || self.percent() == 58,
             ..Default::default()
         }
     }
@@ -405,6 +435,57 @@ mod tests {
     }
 
     #[test]
+    fn demo_uses_both_speeds_and_clears_the_opening_field() {
+        let mut f = Field::new(1);
+        let mut e = Events::default();
+        let mut cuts = vec![];
+        for _ in 0..(16 * 120) {
+            let area = f.count;
+            let result = f.step(&f.demo(), &mut e);
+            if f.count > area {
+                cuts.push(f.charged);
+            }
+            match result {
+                Outcome::Crash(p) => panic!("demo crashed at {p:?} after {}s", f.time),
+                Outcome::Clear => {
+                    assert!(cuts.contains(&true) && cuts.contains(&false));
+                    return;
+                }
+                Outcome::Play => {}
+            }
+        }
+        panic!("demo stalled at {:?}", f.player);
+    }
+
+    #[test]
+    fn pointer_draw_releases_off_button_and_respects_pause_and_keys() {
+        let mut c = Cabinet::new(Kind::Flux, 1);
+        c.pointer(backdrop::BUTTON);
+        assert!(!c.interactive());
+        c.key(KeyCode::Enter, &Key::Named(NamedKey::Enter), true);
+        assert!(c.interactive());
+        c.mouse(true);
+        c.key(KeyCode::ArrowUp, &Key::Named(NamedKey::ArrowUp), true);
+        for _ in 0..24 {
+            c.step();
+        }
+        assert!(matches!(&c.world, World::Flux(f) if !f.trail.is_empty() && f.charged));
+        c.pointer(Vec2::ZERO);
+        c.key(KeyCode::Space, &Key::Named(NamedKey::Space), true);
+        c.mouse(false);
+        c.step();
+        assert!(matches!(&c.world, World::Flux(f) if f.charged));
+        c.key(KeyCode::Space, &Key::Named(NamedKey::Space), false);
+        c.step();
+        assert!(matches!(&c.world, World::Flux(f) if !f.charged));
+        c.pointer(backdrop::BUTTON);
+        c.mouse(true);
+        c.pause();
+        c.mouse(true);
+        assert!(!c.input.draw_button);
+    }
+
+    #[test]
     fn corner_cut_and_reusing_an_existing_rail() {
         let mut f = Field::new(1);
         let mut e = Events::default();
@@ -420,9 +501,9 @@ mod tests {
         assert!(f.trail.is_empty());
         // The old bottom edge is now inside the captured region.
         f.travel(IVec2::X, true, &mut e);
-        assert_eq!(f.player, ivec2(32, H));
+        assert_eq!(f.player, ivec2(W / 2 - 12, H));
         run(&mut f, &mut e, IVec2::NEG_Y, H);
-        assert_eq!(f.count, (32 * H + 12 * 14) as usize);
+        assert_eq!(f.count, ((W / 2 - 12) * H + 12 * 14) as usize);
         assert!(f.free(f.core.floor().as_ivec2()));
         assert!(f.boundary(f.player));
         for _ in 0..600 {
@@ -436,13 +517,15 @@ mod tests {
         fn cut(release: bool) -> (u32, u32) {
             let mut f = Field::new(1);
             let mut e = Events::default();
-            for tick in 1..=400 {
+            // This opening leaves room for either speed on the same side.
+            f.launch(0.6);
+            for tick in 1..=700 {
                 let input = Input {
                     up: true,
                     fire: !release || tick != 20,
                     ..Default::default()
                 };
-                f.step(&input, &mut e);
+                assert!(matches!(f.step(&input, &mut e), Outcome::Play));
                 if f.count > 0 {
                     return (tick, e.points);
                 }
@@ -451,7 +534,8 @@ mod tests {
         }
         let (slow, bonus) = cut(false);
         let (fast, normal) = cut(true);
-        assert!(fast < slow);
+        assert!((415..430).contains(&fast));
+        assert!((590..605).contains(&slow));
         assert_eq!(bonus - 1000, 2 * (normal - 1000));
     }
 
@@ -460,15 +544,15 @@ mod tests {
         let mut f = Field::new(1);
         let mut e = Events::default();
         f.core = vec2(9., 24.);
-        run(&mut f, &mut e, IVec2::NEG_X, 22);
+        run(&mut f, &mut e, IVec2::NEG_X, W / 4);
         run(&mut f, &mut e, IVec2::NEG_Y, H - 1);
         assert!(matches!(
             f.travel(IVec2::NEG_Y, false, &mut e),
             Outcome::Clear
         ));
         assert_eq!(f.percent(), 75);
-        assert!(!f.free(ivec2(22, 0)));
-        assert!(f.free(ivec2(21, 0)));
+        assert!(!f.free(ivec2(W / 4, 0)));
+        assert!(f.free(ivec2(W / 4 - 1, 0)));
         for _ in 0..4000 {
             f.drift();
             assert!(!f.blocked(f.core));
@@ -480,7 +564,7 @@ mod tests {
         let mut f = Field::new(1);
         let mut e = Events::default();
         run(&mut f, &mut e, IVec2::NEG_Y, 12);
-        f.core = vec2(45., 40.5);
+        f.core = vec2(33., 49.5);
         assert!(matches!(
             f.step(&Input::default(), &mut e),
             Outcome::Crash(_)
@@ -488,7 +572,7 @@ mod tests {
         f.respawn();
         assert_eq!(f.player, START);
         assert_eq!(e.points, 0);
-        f.core = vec2(70., 24.);
+        f.core = vec2(53., 24.);
         run(&mut f, &mut e, IVec2::NEG_Y, 8);
         run(&mut f, &mut e, IVec2::X, 4);
         run(&mut f, &mut e, IVec2::Y, 3);
@@ -506,6 +590,7 @@ mod tests {
     #[test]
     fn pause_freezes_live_cut_and_terminal_spark_offers_initials() {
         let mut c = Cabinet::new(Kind::Flux, 1);
+        c.time = 0.6;
         let key = |c: &mut Cabinet, k| {
             c.key(k, &Key::Named(NamedKey::Enter), true);
         };
@@ -525,7 +610,7 @@ mod tests {
         assert!(!f.trail.is_empty() && f.fuse == 0.);
         key(&mut c, KeyCode::KeyP);
         key(&mut c, KeyCode::ArrowUp);
-        for _ in 0..330 {
+        for _ in 0..430 {
             c.step();
         }
         let World::Flux(f) = &mut c.world else {
@@ -533,7 +618,7 @@ mod tests {
         };
         assert_eq!(f.percent(), 50);
         let points = c.events.points;
-        f.sparks[0].pos = f.player;
+        f.sparks[0] = Spark::new(f.player, IVec2::X);
         c.lives = 1;
         c.step();
         assert!(c.hit.is_some());

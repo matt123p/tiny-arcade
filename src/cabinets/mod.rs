@@ -163,7 +163,13 @@ impl World {
             Kind::Coil => Self::Coil(orchard::Garden::new(stage)),
         }
     }
-    fn backdrop(&self, c: &mut Canvas, stage: u32, fonts: &crate::canvas::Fonts) {
+    fn backdrop(
+        &self,
+        c: &mut Canvas,
+        stage: u32,
+        fonts: &crate::canvas::Fonts,
+        prompts: crate::prompts::Prompts,
+    ) {
         match self {
             Self::Quarry(_) => quarry::backdrop(c, stage),
             Self::Ferry(f) => f.backdrop(c, stage),
@@ -172,7 +178,7 @@ impl World {
                 siege::SKY,
             ),
             Self::Volt(v) => v.backdrop(c, fonts),
-            Self::Flux(_) => flux::backdrop(c, stage),
+            Self::Flux(_) => flux::backdrop(c, stage, fonts, prompts),
             Self::Marble(_) => marble::backdrop(c, stage),
             Self::Coil(g) => g.backdrop(c, stage),
         }
@@ -211,6 +217,7 @@ struct Input {
     up: bool,
     down: bool,
     fire: bool,
+    draw_button: bool,
     reverse: bool,
     pulse: bool,
     tracks: [bool; 4],
@@ -370,6 +377,11 @@ impl Cabinet {
         if self.phase == Phase::Ready && self.kind == Kind::Volt {
             self.countdown = volt::COUNTDOWN;
         }
+        if self.phase == Phase::Ready
+            && let World::Flux(g) = &mut self.world
+        {
+            g.launch(self.time);
+        }
         self.phase = Phase::Playing;
     }
     pub fn pointer(&mut self, p: Vec2) {
@@ -421,9 +433,30 @@ impl Cabinet {
         if self.board.visible() {
             return self.board.interactive(self.mouse);
         }
-        self.choice_at_pointer().is_some()
+        self.over_draw_button()
+            || self.choice_at_pointer().is_some()
             || self.selector() != 0
             || stage_ui::button(self.mouse, self.phase).is_some()
+    }
+    fn over_draw_button(&self) -> bool {
+        self.kind == Kind::Flux
+            && self.phase == Phase::Playing
+            && !self.board.visible()
+            && self.clear <= 0.
+            && self.hit.is_none()
+            && flux::draw_button(self.mouse)
+    }
+    pub fn mouse(&mut self, down: bool) -> bool {
+        // Release a captured Draw even if the pointer has left the button.
+        if !down {
+            self.input.draw_button = false;
+            return false;
+        }
+        if self.over_draw_button() {
+            self.input.draw_button = true;
+            return false;
+        }
+        self.click()
     }
     pub fn click(&mut self) -> bool {
         if self.board.visible() {
@@ -686,16 +719,22 @@ impl Cabinet {
         self.render_view(gpu, w, h, false)
     }
     pub fn render_view(&mut self, gpu: &Gpu, w: u32, h: u32, vr: bool) -> Scene {
-        if std::mem::take(&mut self.upload) {
-            let mut c = Canvas::new(1200, 800, 2);
-            self.world.backdrop(&mut c, self.stage, &gpu.fonts);
-            gpu.circuit(&c.img);
-        }
-        let prompts = if vr && self.kind == Kind::Marble {
+        let prompts = if vr && matches!(self.kind, Kind::Marble | Kind::Flux) {
             crate::prompts::Prompts::Gamepad
         } else {
             gpu.prompts
         };
+        if std::mem::take(&mut self.upload)
+            || (self.kind == Kind::Flux
+                && self
+                    .display
+                    .as_ref()
+                    .is_some_and(|old| old.hud.prompts != prompts))
+        {
+            let mut c = Canvas::new(1200, 800, 2);
+            self.world.backdrop(&mut c, self.stage, &gpu.fonts, prompts);
+            gpu.circuit(&c.img);
+        }
         let (bg, desc, tip, controls, stat, count, notice) = match &self.world {
             World::Quarry(q) => (
                 0x161d42,
@@ -767,12 +806,16 @@ impl Cabinet {
             }
             World::Flux(g) => (
                 0x111935,
-                "Claim 75% by cutting off areas away from the pink core.",
-                "Dodge the sparks. Release Draw to speed up. Stopping lights a fuse.",
-                gpu.prompts.choose(
-                    "Arrows / WASD Move    Space Cut    Hold for 2×",
-                    "Stick Move    ·    A Cut    ·    Hold for 2×",
-                    "Joystick Move    ·    Draw to cut    ·    Hold for 2×",
+                "Rejoin the rim to claim the side without the pink core.",
+                prompts.choose(
+                    "Hold Space and move off the rim. Release Space for speed.",
+                    "Hold A and move off the rim. Release A for speed.",
+                    "Hold Draw and move off the rim. Release Draw for speed.",
+                ),
+                prompts.choose(
+                    "Arrows / WASD Move    Space Draw    Hold for 2×",
+                    "Stick Move    ·    A / RT Draw    ·    Hold for 2×",
+                    "Joystick Move    ·    Hold Draw for 2×    ·    Release to speed up",
                 ),
                 "AREA %",
                 g.percent(),
@@ -932,6 +975,13 @@ impl Cabinet {
         } else {
             self.world
                 .draw(&mut s, self.time, self.hit, self.phase == Phase::Ready);
+        }
+        if let World::Flux(g) = &self.world {
+            g.draw_controls(
+                &mut s,
+                self.input.fire || self.input.draw_button,
+                self.over_draw_button(),
+            );
         }
         if self.kind == Kind::Volt {
             if self.phase == Phase::Ready {

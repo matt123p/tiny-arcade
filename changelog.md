@@ -5,7 +5,8 @@
 ### Flux Fence
 
 - Claim 75% of the grid in [Flux Fence](README.md#flux-fence). Dodge sparks along the rim and keep the plasma core away from your unfinished line.
-- Hold Draw to double your territory points or release it to finish a cut faster. Enclose stars for bonus points.
+- A larger, faster core and two sparks patrol a near-square field. The rider moves more slowly, giving the core time to intercept long cuts.
+- Hold the gold **Draw** button, **Space**, **A** or **RT** while moving off the rim. Keep holding for double points or release to finish a cut faster. Enclose stars for bonus points.
 
 ### Marble Drift
 

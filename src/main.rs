@@ -575,7 +575,7 @@ impl Arcade {
                     self.switch(Screen::Launcher);
                 }
             }
-            Screen::Cabinet(k) if !right && down && self.cabinets[k as usize].click() => {
+            Screen::Cabinet(k) if !right && self.cabinets[k as usize].mouse(down) => {
                 self.switch(Screen::Launcher)
             }
             Screen::Racing if !right => {

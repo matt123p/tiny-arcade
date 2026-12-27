@@ -501,6 +501,8 @@ mod tests {
             ("launcher", South, Enter),
             ("cards", West, Space),
             ("marble", South, Space),
+            ("flux", South, Space),
+            ("flux", RightTrigger2, Space),
             ("shooter", RightTrigger2, Space),
             ("climb", South, Space),
             ("crossing", South, Space),

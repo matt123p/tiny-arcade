@@ -71,7 +71,7 @@ Sit facing forward. Press **F8** to recenter at any time. Keep the desktop mirro
 
 In Orchard Coil, the caterpillar’s rounded segments and the bevelled stones rise from the same grid, so you can judge collisions even when you lean to the side. Menus open in front of the playfield. Point at the floating controls and squeeze the right trigger to select one. Look for the four gold squares to return to the launcher. Prism Break keeps them on its separate right panel. The desktop mirror keeps the original mouse layout.
 
-Add a game flag such as `--vr --reef` to start directly. To inspect a single view without a headset, use `cargo run --locked -- --preview room.png --vr patrol`. Replace `patrol` with `solo 1 2.6`, `marble 3 0.8`, `flux 1 5.32`, `siege 1 0.85`, `volt`, `prism`, `pinball 4 2.6`, `quarry`, `ferry`, `solitaire`, `reef`, `climb` or `coil`.
+Add a game flag such as `--vr --reef` to start directly. To inspect a single view without a headset, use `cargo run --locked -- --preview room.png --vr patrol`. Replace `patrol` with `solo 1 2.6`, `marble 3 0.8`, `flux 1 10.7`, `siege 1 0.85`, `volt`, `prism`, `pinball 4 2.6`, `quarry`, `ferry`, `solitaire`, `reef`, `climb` or `coil`.
 
 To preview a specific Acorn Ascent level, run `cargo run --locked -- --preview falls.png --vr ascent 3`. Use `--vr-left` or `--vr-right` in place of `--vr` in preview commands to inspect the two eye views.
 
@@ -298,16 +298,21 @@ All three games start with three lives and pay 500 points per remaining life for
 
 ## Flux Fence
 
-![A gold rider turning across the open grid after claiming 52% of the field](docs/FluxFence.png)
+![A gold rider drawing a double-point line with 58% of the field claimed](docs/FluxFence.png)
 
-Steer the gold diamond around the glowing rim. Cut across the grid and reconnect to the rim to claim the side without the pink core. Reach **75%** to clear the stage. The gold tick below the field marks the target.
+Steer the gold diamond along the glowing rim. Hold **Draw** and steer into the open grid to start a line. Rejoin the rim to claim the side without the pink core. Fill the dial by claiming **75%** of the field.
 
-- **Keyboard** — Move with the arrow keys or WASD. Hold **Space** while steering into open space to begin a cut. Try going straight up from the starting position.
-- **Controller or touch** — Steer with the stick, D-pad or on-screen joystick. Use **A** or **Draw** to cut.
-- **Scoring** — Keep holding Draw until you reconnect to earn 10 points per square. Release it for a faster blue line worth 5 points per square. Each enclosed star adds 500 points, and each remaining life adds 500 at stage clear.
-- **Hazards** — Avoid orange sparks on the rim. The pink core can break your unfinished line anywhere along its length. Crossing your own line costs a life. Stop mid-cut for a second and a fuse starts chasing you. A lost life erases the unfinished cut and preserves claimed territory.
+| Device | Move | Draw |
+| --- | --- | --- |
+| Keyboard and mouse | Arrows or WASD | Hold **Space** or hold the gold **Draw** button |
+| Controller | Left stick or D-pad | Hold **A** or **RT** |
+| Touch | On-screen joystick | Hold **Draw** |
 
-Launch with `--flux`. Press **P** to pause or **L** to check the local top ten.
+**Try a short cut first.** Wait for the core to move away. Hold Draw, move up from the bottom rim, turn left, then head back down. Keep holding for a gold line worth 10 points per square. Release Draw mid-cut to speed up. The line stays blue for the rest of that cut and earns 5 points per square. Each captured star adds 500 points, as does each remaining life at stage clear.
+
+Avoid the orange sparks on the rim. You lose a life if the pink core touches your unfinished line, you cross it, or a fuse catches you after you stop for a second. A lost life erases the line and preserves your territory.
+
+Launch with `--flux`. Press **P** to pause or **L** to check the local top ten. See the [field and movement measurements](docs/FluxFence.md) for the arcade comparison.
 
 ## Marble Drift
 
