@@ -112,7 +112,7 @@ impl WorldRenderer {
         let fade = if world.floating {
             1.
         } else {
-            1. - camera.layout.transition[1]
+            (1. - camera.layout.transition[1]) * (1. - camera.layout.blink())
         };
         let [r, g, b] = world
             .sky
@@ -136,7 +136,7 @@ impl WorldRenderer {
                 f32::from(world.scope),
                 f32::from(world.floating),
                 f32::from(camera.layout.tabletop()),
-                0.,
+                f32::from(camera.layout.pinball()),
             ],
         ];
         let uniform = gpu
@@ -212,12 +212,20 @@ impl Renderer {
             .as_ref()
             .map(|table| &table.vertices)
             .or(layers.marble.as_ref())
+            .or(layers.hardware.as_ref())
         {
             if upload && let Some(table) = &layers.rally {
                 gpu.vr_circuit(&table.surface, &self.board);
             }
-            let (renderer, view) = self.track.get_or_init(|| {
-                let format = g::TextureFormat::Rgba8Unorm;
+            let cabinet = layers.hardware.is_some();
+            let cache = if cabinet { &self.hardware } else { &self.track };
+            let (renderer, view) = cache.get_or_init(|| {
+                // Store ray distance in alpha for comparison with the cabinet.
+                let format = if cabinet {
+                    g::TextureFormat::Rgba16Float
+                } else {
+                    g::TextureFormat::Rgba8Unorm
+                };
                 let target = gpu.device.create_texture(&texture(
                     [size[0], size[1], 1],
                     format,
@@ -228,7 +236,7 @@ impl Renderer {
                         gpu,
                         format,
                         size,
-                        Some(g::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
+                        (!cabinet).then_some(g::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
                     ),
                     target.create_view(&Default::default()),
                 )

@@ -127,6 +127,7 @@ impl Quarry {
         Outcome::Play
     }
     pub fn draw(&self, s: &mut Scene, t: f32, dead: bool) {
+        s.stereo_plane(-45.);
         for i in 0..3 {
             let u = (t * 0.09 + i as f32 * 0.36).fract();
             let p = vec2(1440. - u * 1650., 130. + i as f32 * 171. + u * 154.);
@@ -150,10 +151,12 @@ impl Quarry {
             );
             disk(s, p, 0.9 + 0.6 * (t + i as f32).sin(), 42., 0xb5e2ff);
         }
+        s.stereo_plane(16.);
         for r in &self.rocks {
             let radius = r.radius();
             copies(r.p, radius + 5., |p| rock(s, p, radius, r.spin, r.ore));
         }
+        s.stereo_plane(27.);
         for g in &self.gems {
             if g.life > 1. || (g.life * 20.).sin() > 0. {
                 gem(

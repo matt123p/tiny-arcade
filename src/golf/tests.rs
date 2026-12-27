@@ -10,6 +10,54 @@ fn play(course: usize, hole: usize) -> Golf {
 }
 
 #[test]
+fn last_putt_resolves_before_limits_and_pause_stops_clock() {
+    let mut g = play(0, 8);
+    g.save_records = false;
+    g.score[0] = BALLS - 1;
+    g.ticks_left = 2;
+    g.pause();
+    g.tick(10., None);
+    assert_eq!(g.ticks_left, 2);
+    g.key(Enter, true);
+    g.ball = g.hole.cup - Vec2::Y * 0.26;
+    g.aim = 0.;
+    g.power = 0.15;
+    g.shoot();
+    g.tick(1.6, None);
+    assert_eq!(g.phase, Phase::Result);
+    assert!(!g.failed);
+    g.begin(0);
+    assert_eq!((g.total(), g.seconds()), (0, SECONDS));
+    g.score[0] = BALLS - 1;
+    g.power = 0.1;
+    g.shoot();
+    g.tick(4., None);
+    assert!(g.failed && g.phase == Phase::Result);
+    g.begin(0);
+    g.tick(SECONDS as f32 + 0.1, None);
+    assert!(g.failed && g.phase == Phase::Result);
+}
+
+#[test]
+fn roll_and_return_follow_the_settled_ball() {
+    let mut g = play(0, 0);
+    let seat = g.eye;
+    g.power = 0.23;
+    g.shoot();
+    g.tick(0.1, None);
+    assert_ne!(g.orientation, Quat::IDENTITY);
+    while !g.ready() {
+        g.step();
+    }
+    assert_eq!(seat, g.eye);
+    g.tick(HOP + 0.1, None);
+    assert_ne!(seat, g.eye);
+    let after = g.eye;
+    g.recall();
+    assert_eq!(g.eye, after);
+}
+
+#[test]
 fn pause_freezes_the_shot_and_cancels_pointer_capture() {
     let mut g = play(0, 0);
     g.pointer(art::screen(g.ball) + vec2(240., 0.));
@@ -153,6 +201,82 @@ fn route(mut g: Golf) -> bool {
     false
 }
 #[test]
+fn paced_rounds() {
+    // Model a practised player at 60 Hz. Allow inspection time and input
+    // latency before every putt. Scout a small set of lines, then actually
+    // play it with a minimum 83 ms tap and up to two frames of error.
+    let mut wins = 0;
+    for course in 0..10 {
+        let mut g = play(course, 0);
+        g.save_records = false;
+        let mut rng = fastrand::Rng::with_seed(course as u64);
+        while g.phase == Phase::Play {
+            g.tick(2.5 + rng.f32() * 1.5, None);
+            if g.phase != Phase::Play {
+                break;
+            }
+            let distance = g.ball.distance(g.hole.cup);
+            let power = ((2.6 * distance).sqrt() / 7.).clamp(0.05, 1.);
+            let putt = |s: &mut Golf, x: i32, y: i32, delay: f32| {
+                for (frames, key) in [
+                    (x, if x < 0 { ArrowLeft } else { ArrowRight }),
+                    (y, if y < 0 { ArrowDown } else { ArrowUp }),
+                ] {
+                    if frames == 0 {
+                        continue;
+                    }
+                    s.key(key, true);
+                    s.tick(frames.abs().max(5) as f32 / 60., None);
+                    s.key(key, false);
+                }
+                s.tick(delay, None);
+                if s.phase != Phase::Play {
+                    return;
+                }
+                s.key(Space, true);
+                while s.phase == Phase::Play && !s.ready() {
+                    s.tick(1. / 60., None);
+                }
+            };
+            let mut best = (f32::MAX, 0, 0);
+            'lines: for x in [
+                0, 5, -5, 8, -8, 12, -12, 20, -20, 32, -32, 48, -48, 70, -70, 104, -104, 139,
+            ] {
+                for delta in [0., 0.05, -0.05, 0.12, -0.12, 0.25, 0.5, -0.25] {
+                    let y = (((power + delta).clamp(0.05, 1.) - g.power) * 120.).round() as i32;
+                    let mut trial = g.clone();
+                    putt(&mut trial, x, y, 0.35);
+                    let d = trial.ball.distance(g.hole.cup);
+                    if d < best.0 {
+                        best = (d, x, y);
+                    }
+                    if trial.phase == Phase::Sunk {
+                        break 'lines;
+                    }
+                }
+            }
+            let (_, x, y) = best;
+            let jitter = rng.i32(-2..=2);
+            let aim = if x == 0 { 0 } else { x + rng.i32(-2..=2) };
+            putt(&mut g, aim, y + jitter, 0.25 + 0.20 * rng.f32());
+            while g.phase == Phase::Sunk {
+                g.tick(1. / 60., None);
+            }
+        }
+        eprintln!(
+            "Course {}: hole {}, {} balls used, {}s left, failed {}",
+            course + 1,
+            g.n + 1,
+            g.total(),
+            g.seconds(),
+            g.failed
+        );
+        wins += usize::from(!g.failed);
+    }
+    assert_eq!(wins, 10);
+}
+
+#[test]
 fn every_hole_can_be_sunk_at_par() {
     let mut failed = Vec::new();
     for c in 0..10 {
@@ -233,6 +357,43 @@ fn stereo_and_walk_change_the_course_view() {
     assert_ne!(left.data(), right.data());
     g.eye = world::offset(0);
     assert_ne!(left.data(), frame(&mut g, -0.032).data());
+
+    // Compare the identical covered shot with and without the ball. Keep
+    // the shadow, roof, lighting and camera fixed for both renders.
+    let mut g = play(0, 5);
+    g.ball = g.hole.feature.bend(0.5);
+    g.motion.tunnel = Some((0.5, 3.));
+    let visible = frame(&mut g, 0.);
+    visible.save_png("target/golf-tunnel.png").unwrap();
+    let mut scene = g.render(&gpu, w, h, true);
+    scene
+        .layers
+        .golf
+        .as_mut()
+        .unwrap()
+        .vertices
+        .retain(|v| v.color[0] < 2.);
+    let roof = preview.frame(
+        &gpu,
+        scene,
+        Screen::Golf,
+        View {
+            eye: Vec3::ZERO,
+            rotation: Quat::from_rotation_x(-0.35),
+            half_height: 0.78,
+            time: 0.,
+            level: 0.,
+        },
+    );
+    assert!(
+        visible
+            .pixels()
+            .iter()
+            .zip(roof.pixels())
+            .filter(|(a, b)| a != b)
+            .count()
+            > 12
+    );
 }
 
 #[test]
@@ -777,7 +938,7 @@ fn fast_crests_launch_and_spin_is_conserved_in_flight() {
 }
 
 #[test]
-fn ball_and_shadow_disappear_inside_a_pipe_in_both_views() {
+fn ball_crosses_the_pipe_in_both_views() {
     let mut g = play(0, 5);
     let f = g.hole.feature;
     g.velocity = Vec2::Y * 3.;
@@ -787,7 +948,15 @@ fn ball_and_shadow_disappear_inside_a_pipe_in_both_views() {
         let before = vertices(&g);
         g.ball = f.bend(0.5);
         g.motion.tunnel = Some((0.5, 3.));
-        assert!(vertices(&g) < before);
+        assert_eq!(vertices(&g), before);
+        if vr {
+            assert!(
+                world::World::build(&g, true)
+                    .vertices
+                    .iter()
+                    .any(|v| v.color[0] >= 2.)
+            );
+        }
         g.motion.tunnel = None;
         g.ball = f.bend(1.) + Vec2::Y * 0.2;
         assert_eq!(vertices(&g), before);

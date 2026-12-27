@@ -325,12 +325,14 @@ impl Garden {
     }
 
     pub fn draw(&self, s: &mut Scene, t: f32, hit: Option<Impact<Vec2>>, ready: bool) {
+        s.stereo_plane(10.);
         self.walls(s);
         wildlife(s, t);
         if ready {
             mascot(s, 600., 234., t);
             return;
         }
+        s.stereo_plane(21.);
         let k = CELL / 34.;
         if self.eaten < GOAL {
             fruit(s, pos(self.fruit), self.eaten % 3, t, k);
@@ -340,6 +342,7 @@ impl Garden {
         {
             fruit(s, pos(cell), 3, t, k);
         }
+        s.stereo_plane(26.);
         let mut last = None;
         for i in (0..self.body.len()).rev() {
             let cell = self.body[i];

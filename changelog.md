@@ -2,7 +2,14 @@
 
 ## Unreleased
 
+### Seated VR
+
+- Pinball hardware now renders in 3D beyond the deck edges, keeping raised parts visible from a low seat.
+- Lean to see the skyline shift behind Volt Vixen. The other floating playfields now have subtle depth between scenery, moving pieces and effects.
+
 ### Pocket Rally
+
+- Follow raised rails around each VR circuit. The tabletop now includes solid scenery, open cups with handles, glossy spills and textured dunes.
 
 - Race on a [scale model in VR](docs/VRRally.png). Move around the table or use the right motion-controller stick to change sides and distance from your seat. The monitor still shows each driver's chase view.
 - Each driver sees a chequered **FINAL LAP** banner for 2.5 seconds at the start of lap three.
@@ -13,7 +20,7 @@
 ### Flux Fence
 
 - Claim 75% of the grid in [Flux Fence](README.md#flux-fence). Dodge sparks along the rim and keep the plasma core away from your unfinished line.
-- A larger, faster core and two sparks patrol a near-square field. The rider moves more slowly, giving the core time to intercept long cuts.
+- The first field starts with one slower spark and a slower core. Both accelerate during play, and later stages add more sparks.
 - Hold the gold **Draw** button, **Space**, **A** or **RT** while moving off the rim. Keep holding for double points or release to finish a cut faster. Enclose stars for bonus points.
 
 ### Marble Drift
@@ -34,6 +41,9 @@
 - Watch the patrol and guardian assemble line by line. A destroyed tank bursts into spinning pieces of its own wireframe. Lose a life and the gunsight breaks apart, then reforms for your next tank.
 
 ### Mini-Golf
+
+- Finish nine holes with 45 balls in 4 minutes 30 seconds. A putt in motion can still finish when the clock reaches zero.
+- Watch the striped ball roll through covered passages. In VR, a quick fade takes you to the ball once it stops.
 
 - Pick any of ten themed nine-hole courses from the new Mini-Golf cabinet. The scorecard shows par and strokes for each hole, and your best round on each course stays on your device.
 - Time a putt through spinning windmill sails, dodge penguins or slip a shot under a hopping rabbit. Take a shortcut through a cottage or a curved tunnel, jump a moat or build enough speed to complete a loop-the-loop.

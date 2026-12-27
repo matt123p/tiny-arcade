@@ -17,12 +17,13 @@ struct Varying {
 @group(0) @binding(7) var<uniform> relief: vec4f;
 @vertex fn vs(@location(0) pos:vec3f, @location(1) uv:vec2f,
               @location(2) tint:vec4f, @location(3) kind:i32,
-              @location(4) camera:vec3f) -> Varying {
+              @location(4) camera:vec3f, @location(5) plane:f32) -> Varying {
     var xy=pos.xy;
-    if kind == -35 && relief.w>0. {
+    if relief.w<0. && kind == -35 && uv.y>0. { xy=vec2f(-2.); }
+    if relief.w>0. {
         // Only local surface height contributes to stereo. The footprint
         // stays fixed at height zero regardless of the model's draw order.
-        let h=min(uv.x,select(16.,48.,relief.z==1.))*.001;
+        let h=(plane+select(0.,min(uv.x,16.),kind == -35))*.001;
         xy+=(relief.xy+pos.xy*relief.z)*h/max(.1,relief.w-h);
     }
     return Varying(vec4f(xy * camera.z + camera.xy,pos.z,1.),uv,tint,kind);
@@ -158,6 +159,11 @@ fn card_back(i:Varying,dx:vec2f,dy:vec2f) -> vec4f {
     let dy=dpdy(i.uv);
     // Most launcher fragments are solid mesh colors or cached artwork.
     if i.kind == -1 || i.kind == -35 { return i.tint; }
+    if i.kind == -38 {
+        let inset=1./vec2f(textureDimensions(circuit));
+        let uv=(i.tint.xy+clamp(i.uv,inset,1.-inset))*.5;
+        return textureSampleLevel(circuit,filtered,uv,0.);
+    }
     if i.kind == -37 {
         let sky=textureSampleLevel(circuit,filtered,i.uv,0.).rgb;
         return vec4f(marbleGlass(i.tint.rgb,sky),1.);

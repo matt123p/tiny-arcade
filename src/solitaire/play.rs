@@ -807,11 +807,13 @@ impl Play {
             } else {
                 1.
             };
+            s.stereo_plane((3. + pose.z * 0.18).clamp(3., 16.));
             s.card(pose, id, scale);
             if source == Some(Pick { pile, index }) {
                 s.glow(pose.center(), pose.z + 1., [1., 0.78, 0.26, 1.]);
             }
         }
+        s.stereo_plane(0.);
         if let Some(m) = self.modal {
             let (w, h) = super::ui::modal_size(self, m);
             s.layers.popup = Some([598. - w * 0.5, 398. - h * 0.5, w + 4., h + 4.]);

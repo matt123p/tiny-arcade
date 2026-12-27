@@ -53,7 +53,16 @@ pub(super) fn target(scene: &mut Scene, t: &Target) {
             (0.5, 8., color),
             (1., 5., if pulse > 0.22 { 0xffffff } else { 0xfff3a8 }),
         ] {
-            disc(scene, origin + Vec3::Z * z, r, c, 1.);
+            if scene.model_mesh.is_some() {
+                let mut lamp = Model {
+                    scene,
+                    origin: t.pos.extend(0.),
+                    matrix: Mat3::IDENTITY,
+                };
+                lamp.drum([0., 0., 0.5 + z * 2.], r, 1., Vec3::Z, c);
+            } else {
+                disc(scene, origin + Vec3::Z * z, r, c, 1.);
+            }
         }
         return;
     }

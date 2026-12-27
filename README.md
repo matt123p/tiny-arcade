@@ -207,7 +207,7 @@ The [soundtrack guide](docs/music.md) links to the recordings and explains the m
 
 ## Mini-Golf
 
-Choose **Mini-Golf** on the launcher, pick a course and select **Tee off**. Each round takes you through nine holes in order. Try to finish in as few strokes as possible. The scorecard shows par and strokes for each hole, and each course card shows your best completed round. Desktop records are stored in `golf-best.txt`.
+Choose **Mini-Golf** on the launcher, pick a course and select **Tee off**. You have **45 balls and 4 minutes 30 seconds** to finish nine holes. Each putt uses one ball, including a shot into water. Pause stops the clock. A putt already in motion can still count when time runs out. Finish in as few strokes as possible. The scorecard shows par and strokes for each hole, and each course card shows your best completed round. Desktop records are stored in `golf-best.txt`.
 
 To start directly from a source checkout, run `cargo run --release --locked -- --golf`. For [seated VR](#seated-vr-on-windows-and-linux), use `cargo run --release --locked -- --vr --golf`.
 
@@ -219,7 +219,7 @@ Try **Pine Hollow** for a tour of the obstacles. Time a shot through the spinnin
 
 You can aim straight from the tee at each windmill, cottage, tunnel, ramp or loop. If a stream crosses the approach to a windmill or cottage, line up the wider bridge with the doorway. Time your shot so the ball reaches the windmill between sails.
 
-The ball disappears while it travels through a tunnel, cottage or windmill. The floor slopes down toward the far opening. A weak shot into the low end can roll back out the way it came in.
+Follow the striped ball as it rolls through a tunnel, cottage or windmill. In VR you can see it through the roof. The floor slopes down toward the far opening. A weak shot into the low end can roll back out the way it came in.
 
 The arrows point uphill. Check the side view in the bottom left to see where the next crest or drop lies. A fast ball can leave the ground at a sharp crest. Watch its shadow to judge the landing. A weak putt can roll back. Deep sand on the outside of an obstacle can stop even a full-power drive and leave you a recovery shot.
 
@@ -233,7 +233,7 @@ Ease off near the flag. A fast ball can roll straight over the cup, and a putt t
 
 - **Mouse or touch** — Drag from the ball toward your target. Drag farther for more power. Release to putt, or drag back to the ball to cancel.
 - **Keyboard or gamepad** — Choose a course with left or right and press Enter or A. Aim with left and right, adjust power with up and down, then press Space or A to putt. The yellow dots and power bar grow with shot strength.
-- **VR** — Use the left stick to aim and adjust power. Squeeze the right trigger to putt. Hold the left trigger, point at the ground and release to teleport to the cyan marker. Hold X and use the stick to walk. Press Y to return to the ball. On Index, use left A and left B for walking and returning. The red flag marks your current hole.
+- **VR** — Use the left stick to aim and adjust power. Squeeze the right trigger to putt. Once the ball settles, the view briefly fades and you land beside it in a ring of sparks. Hold the left trigger, point at the ground and release to teleport to the cyan marker. Hold X and use the stick to walk. Press Y to return to the ball. On Index, use left A and left B for walking and returning. The red flag marks your current hole.
 - **Scorecard** — Press Esc, Start or right B to pause. Choose Resume, restart the round with R, or return to the course picker with C. M toggles effects.
 
 ### Course guide
@@ -310,7 +310,7 @@ Steer the gold diamond along the glowing rim. Hold **Draw** and steer into the o
 
 **Try a short cut first.** Wait for the core to move away. Hold Draw, move up from the bottom rim, turn left, then head back down. Keep holding for a gold line worth 10 points per square. Release Draw mid-cut to speed up. The line stays blue for the rest of that cut and earns 5 points per square. Each captured star adds 500 points, as does each remaining life at stage clear.
 
-Avoid the orange sparks on the rim. You lose a life if the pink core touches your unfinished line, you cross it, or a fuse catches you after you stop for a second. A lost life erases the line and preserves your territory.
+The first field starts with one orange spark. The spark and pink core speed up over the first minute. Later fields start faster and add more sparks. You lose a life if the pink core touches your unfinished line, you cross it, or a fuse catches you after you stop for a second. A lost life erases the line and preserves your territory.
 
 Launch with `--flux`. Press **P** to pause or **L** to check the local top ten. See the [field and movement measurements](docs/FluxFence.md) for the arcade comparison.
 
@@ -334,7 +334,7 @@ Launch directly with `--marble`. See the [design notes and reference links](docs
 
 Race six toys over three laps on ten tabletop circuits. Start with the Roadster on Desktop Dash, then try the Buggy on sand or the Tank on sticky roads. Two drivers can share a keyboard. Add controllers for up to four players in split screen. A chequered **FINAL LAP** banner appears in your view when you start lap three.
 
-In [VR](#seated-vr-on-windows-and-linux), the whole circuit sits on a table. The Roadster stays 30 mm long on every course. [Lean in to watch the cars](docs/VRRallyClose.png) or use the right motion-controller stick to change sides and distance. Look for the coloured marker above your car and the timing board across the track. The monitor keeps the usual chase cameras for local players.
+In [VR](#seated-vr-on-windows-and-linux), the whole circuit sits on a table. Red and cream rails mark both sides of the road. Look for the raised sand banks, tipped mugs and trails of spilled coffee. The Roadster stays 30 mm long on every course. [Lean in to watch the cars](docs/VRRallyClose.png) or use the right motion-controller stick to change sides and distance. Look for the coloured marker above your car and the timing board across the track. The monitor keeps the usual chase cameras for local players.
 
 Press **C** or click the map to [compare all ten circuits](docs/RallyCourses.png). Use **[ / ]** to cycle through them. Choose a car with **Left / Right**, press **R** to change the rivals and **Enter** to get ready. On a controller, use Select for the course picker and the shoulders to cycle.
 

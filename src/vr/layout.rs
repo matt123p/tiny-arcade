@@ -39,11 +39,17 @@ pub(super) struct Layout {
     panels: [Panel; 4], // popup, home, header or side panel, footer
 }
 impl Layout {
+    pub fn pinball(self) -> bool {
+        self.cursor[3] == 2.
+    }
     pub fn tabletop(&self) -> bool {
         self.cursor[3] == 5.
     }
     pub fn in_scope(&self) -> bool {
         self.cursor[3] == 3.
+    }
+    pub fn blink(self) -> f32 {
+        self.transition[2]
     }
     pub fn on_course(&self) -> bool {
         self.cursor[3] == 1.
@@ -75,7 +81,12 @@ impl Layout {
                     f32::from(layers.golf.is_some())
                 },
             ],
-            transition: [layers.transition[0], layers.transition[1], 0., 0.],
+            transition: [
+                layers.transition[0],
+                layers.transition[1],
+                layers.golf.as_ref().map_or(0., |w| w.blink),
+                0.,
+            ],
             body: [0., 0., 1200., 800.],
             ..Default::default()
         };
@@ -195,21 +206,17 @@ impl Layout {
         (center, n, Vec3::X.cross(n))
     }
 
-    // Project raised surfaces back onto the upright board from each eye.
+    // Project each layer back onto the board from each eye.
     pub fn relief(self, eye: Vec3) -> [f32; 4] {
-        let [_, y, z, width] = self.center;
-        if self.cursor[3] == 2. {
-            // Project raised meshes onto the inclined playfield along each eye ray.
-            let (center, n, down) = self.axes();
-            let v = eye - center;
-            return [-2. * v.x / width, 3. * v.dot(down) / width, 1., v.dot(n)];
-        }
-        let scale = eye.z / z;
+        let (center, normal, down) = self.axes();
+        let width = self.center[3];
+        let scale = eye.dot(normal) / center.dot(normal);
+        // Anchor the artwork to the centre seat, including on inclined desks.
         [
             -2. * eye.x / width,
-            3. * (scale * y - eye.y) / width,
+            3. * (eye - center * scale).dot(down) / width,
             scale,
-            eye.z - z,
+            (eye - center).dot(normal),
         ]
     }
 

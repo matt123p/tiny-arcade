@@ -17,6 +17,7 @@ pub struct World {
     #[cfg(any(target_os = "linux", target_os = "windows"))]
     pub eye: Vec2,
     pub eye_height: f32,
+    pub blink: f32,
     marker_height: f32,
     #[cfg(any(target_os = "linux", target_os = "windows"))]
     pub sky: [f32; 3],
@@ -260,6 +261,42 @@ impl World {
             }
         }
         self.retaining_walls(h, g, vr);
+        // Apply the slope once at the centre. Deforming individual vertices
+        // with the ground would squash the sphere on ramps.
+        if active && g.phase != Phase::Sunk {
+            let menu = g.phase == Phase::Choose;
+            let mut p = if menu { h.tee } else { g.ball };
+            let r = if !menu && g.delay > 0. {
+                R * g.delay / 0.78
+            } else {
+                R
+            };
+            let mut lift = if menu { 0. } else { g.motion.height };
+            if !menu && let Some((a, _)) = g.motion.rail {
+                p.y -= a.sin() * r;
+                lift += r * (a.cos() - 1.);
+            }
+            let ground = h.surface(p).0;
+            let center = if vr {
+                (p + self.origin).extend(ground + 0.035 + lift + r)
+            } else {
+                (p - Vec2::X * LIFT * ground + Self::projection(h.feature.kind) * lift)
+                    .extend(3.54 + r)
+            };
+            // Keep tracking the shot as it emerges on the far side. The
+            // roof can still hide it from the old stance until the return.
+            let f = h.feature;
+            let eye = g.eye - self.origin;
+            let behind = matches!(f.kind, Stunt::Tunnel | Stunt::Mill | Stunt::Cottage)
+                && (p.y - f.p.y) * (eye.y - f.p.y) < 0.
+                && (eye.lerp(p, (f.p.y - eye.y) / (p.y - eye.y)).x - f.p.x).abs() < stunts::SPAN;
+            self.golf_ball(
+                center,
+                r,
+                g.orientation,
+                vr && !menu && (g.in_tunnel() || behind),
+            );
+        }
         if vr {
             // Ease the virtual floor down towards the paths between holes.
             let floor = |p: Vec2| {
@@ -272,6 +309,41 @@ impl World {
             if let Some(p) = g.teleport {
                 self.marker_height = self.marker_height.max(floor(p));
             }
+        }
+    }
+    fn golf_ball(&mut self, center: Vec3, radius: f32, rotation: Quat, covered: bool) {
+        // Paint a blue alignment band and a red pip on the rotating shell.
+        // Light stays fixed in world space as the marks turn past it.
+        let sample = |i: usize, j: usize| {
+            let (s, c) = (i as f32 * TAU / 40.).sin_cos();
+            let local = (Vec2::from_angle(j as f32 * TAU / 32.) * s).extend(c);
+            let normal = rotation * local;
+            let light = normal.dot(vec3(-0.39, -0.48, 0.78)).max(0.);
+            let paint = if local.y.abs() > 0.94 {
+                0xff493c
+            } else if i == 10 {
+                0x1258c6
+            } else {
+                0xffffff
+            };
+            let mut color = rgb(paint).map(|x| x * (0.61 + 0.39 * light) + 0.06 * light.powi(12));
+            if covered {
+                color[0] += 2.;
+            }
+            Vertex {
+                p: (center + normal * radius).into(),
+                color,
+            }
+        };
+        let row = |i| std::array::from_fn::<_, 32, _>(|j| sample(i, j));
+        let mut a = row(0);
+        for i in 1..=20 {
+            let b = row(i);
+            for j in 0..32 {
+                let k = (j + 1) % 32;
+                self.vertices.extend([a[j], b[j], b[k], a[j], b[k], a[k]]);
+            }
+            a = b;
         }
     }
     fn playfield(&mut self, g: &Golf, h: &Hole, n: usize, vr: bool, active: bool) {
@@ -502,48 +574,25 @@ impl World {
                 );
             }
         }
-        if g.phase != Phase::Sunk && (g.phase == Phase::Choose || !g.in_tunnel()) {
-            let ball = if g.phase == Phase::Choose {
+        if g.phase != Phase::Sunk {
+            let p = if g.phase == Phase::Choose {
                 h.tee
             } else {
                 g.ball
             };
-            let r = if g.phase == Phase::Play && g.delay > 0. {
-                R * g.delay / 0.78
-            } else {
-                R
-            };
-            self.dot(ball + vec2(0.026, 0.025), 0.035, r * 1.13, 0x1a3543);
-            let height = if g.phase == Phase::Choose {
-                0.
-            } else {
-                g.motion.height
-            };
-            let mut ball = ball;
-            let mut height = height;
-            // Offset the centre along the inward rail normal, including
-            // on the inverted section where the ball hangs below the track.
-            if let Some((a, _)) = g.motion.rail
-                && g.phase != Phase::Choose
-            {
-                ball.y -= a.sin() * r;
-                height += r * (a.cos() - 1.);
+            self.dot(p + vec2(0.026, 0.025), 0.035, R * 1.13, 0x1a3543);
+            if vr && g.hop > 0. && g.hop < ARRIVAL {
+                let t = 1. - g.hop / ARRIVAL;
+                for i in 0..12 {
+                    let dir = Vec2::from_angle(i as f32 * TAU / 12. + t * 0.5);
+                    self.dot(
+                        p + dir * (0.19 + t * 0.5),
+                        0.08 + t * (1. - t),
+                        0.045 * (1. - t),
+                        if i % 2 == 0 { 0xffdc46 } else { 0x57ffec },
+                    );
+                }
             }
-            if !vr {
-                ball += Self::projection(h.feature.kind) * height
-            }
-            // Draw the visible ball above the terrain on the overhead map.
-            let base = 0.035 + if vr { height } else { 3.5 };
-            self.tower(ball, base, r, [0., r], 0xc2daf1, 16);
-            self.tower(ball, base + r, r * 0.74, [r, r * 0.72], 0xffffff, 16);
-            self.tower(
-                ball,
-                base + r * 1.74,
-                r * 0.26,
-                [r * 0.72, 0.],
-                0xffffff,
-                16,
-            );
         }
     }
     pub fn build(g: &Golf, vr: bool) -> Self {
@@ -554,6 +603,7 @@ impl World {
             #[cfg(any(target_os = "linux", target_os = "windows"))]
             eye: g.eye,
             eye_height: 0.,
+            blink: ((BLINK - (g.hop - ARRIVAL).abs()) / (0.85 * BLINK)).clamp(0., 1.),
             marker_height: 0.,
             #[cfg(any(target_os = "linux", target_os = "windows"))]
             sky: rgb(_sky),
@@ -663,14 +713,13 @@ impl World {
                 }
             }
             // A sign above the current green reuses the score strip on the desktop mirror.
-            let mill = g.hole.feature.kind == Stunt::Mill;
-            let p = offset(g.n) + if mill { vec2(-2.95, 3.7) } else { vec2(0., 8.) };
-            let scale = if mill { 0.43 } else { 1. };
+            let p = g.eye + vec2(0., 4.6);
+            let scale = 0.54;
             let sign = |u: f32, v: f32| Vertex {
                 p: [
                     p.x + (u - 0.4) * 11. * scale,
                     p.y,
-                    1.48 + g.hole.elevation(g.hole.tee.y).0 + (2.12 - v * 7.33) * scale,
+                    1.48 + m.eye_height + (2.12 - v * 7.33) * scale,
                 ],
                 color: [-1., u, v],
             };

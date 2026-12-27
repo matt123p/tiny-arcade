@@ -159,6 +159,7 @@ impl Field {
     }
     pub(in crate::cabinets) fn draw(&self, s: &mut Scene, t: f32, hit: Option<Impact<Vec2>>) {
         let (dark, bright, edge) = palette(self.level);
+        s.stereo_plane(8.);
         for (i, &filled) in self.claimed.iter().enumerate() {
             if filled {
                 let tile = cell(i);
@@ -190,12 +191,14 @@ impl Field {
                 );
             }
         }
+        s.stereo_plane(18.);
         for &(a, b) in &self.rail {
             s.beam(screen(a), screen(b), 2.6, 20., edge);
         }
         for &p in &self.stars {
             star(s, screen(p) + Vec2::splat(PITCH * 0.5), t + p.x as f32);
         }
+        s.stereo_plane(27.);
         let q = screen(self.previous).lerp(screen(self.player), self.move_clock.min(1.));
         let ink = if self.charged { GOLD } else { FAST };
         for (i, pair) in self.trail.windows(2).enumerate() {
@@ -225,6 +228,7 @@ impl Field {
                 );
             }
         }
+        s.stereo_plane(32.);
         let p = ORIGIN + self.core * PITCH;
         for (i, &pos) in self.wake.iter().enumerate().step_by(4).rev() {
             let u = 1. - i as f32 / 36.;
@@ -255,6 +259,7 @@ impl Field {
             }
             spark(s, center, enemy.dir.as_vec2(), t + i as f32 * 0.77);
         }
+        s.stereo_plane(38.);
         if let Some(i) = hit {
             ring(
                 s,

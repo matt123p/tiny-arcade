@@ -89,7 +89,7 @@ impl Golf {
                 c.fill(&rounded(223., 121., 754., 483., 36.), NIGHT, 222);
                 c.text(
                     &f.sans,
-                    &format!("COURSE  {:02}  /  10      •      9 HOLES", self.course + 1),
+                    &format!("COURSE  {:02}  /  10      •      9 HOLES    •    {BALLS} BALLS    •    {}:{:02}", self.course + 1, SECONDS / 60, SECONDS % 60),
                     600.,
                     163.,
                     18.,
@@ -110,20 +110,24 @@ impl Golf {
                 button(&mut c, 600., 671., 272., 58., "Tee off", Enter);
             }
             Phase::Play | Phase::Sunk => {
-                c.text(&f.serif, course.name, 275., 48., 32., PAPER, 0.);
+                c.text(&f.serif, course.name, 244., 48., 29., PAPER, 0.);
+                let t = self.seconds();
+                let left = BALLS.saturating_sub(self.total());
                 c.text(
                     &f.sans,
                     &format!(
-                        "HOLE  {} / 9      PAR  {}      SHOTS  {}      TOTAL  {}",
+                        "HOLE {} / 9    PAR {}    SHOTS {}    BALLS {}    {}:{:02}",
                         self.n + 1,
                         self.hole.par,
                         self.score[self.n],
-                        self.total()
+                        left,
+                        t / 60,
+                        t % 60
                     ),
-                    684.,
+                    652.,
                     48.,
                     18.,
-                    GOLD,
+                    if t <= 30 || left <= 5 { 0xff705d } else { GOLD },
                     0.,
                 );
                 if self.phase == Phase::Play {
@@ -137,6 +141,12 @@ impl Golf {
                     &f.serif,
                     if self.paused() {
                         "Paused"
+                    } else if self.failed {
+                        if self.ticks_left == 0 {
+                            "Time’s up"
+                        } else {
+                            "Out of balls"
+                        }
                     } else {
                         "Round complete"
                     },
@@ -187,7 +197,16 @@ impl Golf {
                 } else {
                     c.text(
                         &f.sans,
-                        &format!("Best round    {}", self.best[self.course]),
+                        &if self.failed {
+                            format!(
+                                "{} of 9 holes finished",
+                                self.n + usize::from(self.ball == self.hole.cup)
+                            )
+                        } else if self.best[self.course] == 0 {
+                            "No record yet".into()
+                        } else {
+                            format!("Best round    {}", self.best[self.course])
+                        },
                         600.,
                         543.,
                         21.,
@@ -329,9 +348,7 @@ impl Golf {
                 self.ball.y,
                 self.hole.elevation(self.ball.y).0 + self.motion.height + 4.5 / scale,
             );
-            if !self.in_tunnel() {
-                scene.beam(ball, ball, 7., 405., 0xffffff);
-            }
+            scene.beam(ball, ball, 7., 405., 0xffffff);
         }
         if self.ready() {
             // The dotted line may be clipped by a nearby rail.

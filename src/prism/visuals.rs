@@ -174,6 +174,7 @@ fn capsule(s: &mut Scene, p: Vec2, k: Power) {
     }
 }
 pub fn field(s: &mut Scene, g: &Game) {
+    s.stereo_plane(13.);
     for b in &g.bricks {
         brick(s, b, 1.);
     }
@@ -192,6 +193,7 @@ pub fn field(s: &mut Scene, g: &Game) {
             );
         }
     }
+    s.stereo_plane(25.);
     for &(p, k) in &g.drops {
         capsule(s, p, k);
     }

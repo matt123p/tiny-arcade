@@ -8,11 +8,17 @@ use terrain::Terrain;
 pub(crate) mod world;
 use crate::{audio::Audio, launcher, pause, storage};
 use course::*;
-use glam::{Vec2, Vec3, vec2};
+use glam::{Quat, Vec2, Vec3, vec2};
 use winit::keyboard::KeyCode;
 
 const SAVE: &str = "golf-best.txt";
-const STEP: f32 = 1. / 240.;
+const HZ: u32 = 240;
+const STEP: f32 = 1. / HZ as f32;
+const BALLS: u16 = 45;
+const SECONDS: u32 = 270;
+const BLINK: f32 = 0.20;
+const ARRIVAL: f32 = 0.55;
+const HOP: f32 = BLINK + ARRIVAL;
 const ROLLING_GRAVITY: f32 = 7.;
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Phase {
@@ -34,6 +40,10 @@ pub struct Golf {
     motion: Motion,
     velocity: Vec2,
     spin: Vec3,
+    orientation: Quat,
+    hop: f32,
+    ticks_left: u32,
+    failed: bool,
     start: Vec2,
     aim: f32,
     power: f32,
@@ -74,6 +84,10 @@ impl Golf {
             motion: Motion::default(),
             velocity: Vec2::ZERO,
             spin: Vec3::ZERO,
+            orientation: Quat::IDENTITY,
+            hop: 0.,
+            ticks_left: SECONDS * HZ,
+            failed: false,
             start: Vec2::ZERO,
             aim: 0.,
             power: 0.72,
@@ -130,10 +144,14 @@ impl Golf {
         self.enter(Phase::Play);
         self.n = n;
         if n == 0 {
+            self.rest = 0.;
+            self.ticks_left = SECONDS * HZ;
+            self.failed = false;
             self.score = [0; 9]
         }
         self.hole = Hole::new(self.course, n);
         self.ball = self.hole.tee;
+        self.orientation = Quat::IDENTITY;
         self.motion = Motion::default();
         self.velocity = Vec2::ZERO;
         self.spin = Vec3::ZERO;
@@ -150,7 +168,15 @@ impl Golf {
         }
         self.power = if d.length() > 4. { 0.57 } else { 0.32 };
     }
+    fn settle(&mut self) {
+        self.reset_aim();
+        self.dirty = true;
+        if !self.walk && self.teleport.is_none() {
+            self.hop = HOP;
+        }
+    }
     fn recall(&mut self) {
+        self.hop = 0.;
         let mut stance = self.ball - Vec2::Y * 1.72;
         let f = self.hole.feature;
         if matches!(f.kind, Stunt::Mill | Stunt::Cottage)
@@ -162,6 +188,13 @@ impl Golf {
             let side = if stance.x < f.p.x { -1. } else { 1. };
             stance = vec2(f.p.x + side * 1.66, f.p.y + stunts::FRONT + 0.2);
         }
+        if f.kind == Stunt::Tunnel && (stance.y - f.p.y).abs() < 2.25 {
+            // Don't look through the last arch when putting from the exit.
+            let bend = f.bend(((stance.y - f.p.y + 2.) / 4.).clamp(0., 1.));
+            if (stance.x - bend.x).abs() < 0.95 {
+                stance.x = bend.x + if stance.x < bend.x { -1.35 } else { 1.35 };
+            }
+        }
         self.eye = world::offset(self.n) + stance;
     }
     #[cfg(any(target_os = "windows", target_os = "linux"))]
@@ -170,6 +203,7 @@ impl Golf {
             return;
         }
         if held {
+            self.hop = 0.;
             self.teleport = point.map(|p| (self.eye + p).clamp(vec2(-14., -4.), vec2(14., 48.)))
         } else if let Some(destination) = self.teleport.take() {
             self.eye = destination
@@ -197,8 +231,11 @@ impl Golf {
             && self.delay <= 0.
     }
     fn shoot(&mut self) {
-        if !self.ready() || self.walk {
+        if !self.ready() || self.walk || self.ticks_left == 0 || self.total() >= BALLS {
             return;
+        }
+        if self.hop > 0. {
+            self.recall();
         }
         self.velocity = self.direction() * self.power * 7.;
         self.set_roll();
@@ -212,9 +249,22 @@ impl Golf {
     fn total(&self) -> u16 {
         self.score.iter().copied().fold(0, u16::saturating_add)
     }
+    fn seconds(&self) -> u32 {
+        self.ticks_left.div_ceil(HZ)
+    }
+    fn exhausted(&mut self) -> bool {
+        if self.total() < BALLS && self.ticks_left > 0 {
+            return false;
+        }
+        self.failed = true;
+        self.enter(Phase::Result);
+        true
+    }
     fn advance(&mut self) {
         if self.n < 8 {
-            self.begin(self.n + 1);
+            if !self.exhausted() {
+                self.begin(self.n + 1);
+            }
             return;
         }
         self.enter(Phase::Result);
@@ -259,6 +309,25 @@ impl Golf {
             }
             return;
         }
+        // Count play time only. Always let a putt already in motion resolve.
+        let seconds = self.seconds();
+        self.ticks_left = self.ticks_left.saturating_sub(1);
+        self.dirty |= seconds != self.seconds();
+        if self.ready() && self.exhausted() {
+            return;
+        }
+        if self.spin != Vec3::ZERO {
+            self.orientation =
+                (Quat::from_scaled_axis(self.spin * STEP) * self.orientation).normalize();
+        }
+        if self.hop > 0. {
+            let next = (self.hop - STEP).max(0.);
+            // Change stance under the blink, without moving the tracked head.
+            if self.hop > ARRIVAL && next <= ARRIVAL {
+                self.recall();
+            }
+            self.hop = next;
+        }
         let axis = vec2(
             f32::from(self.held[1]) - f32::from(self.held[0]),
             f32::from(self.held[2]) - f32::from(self.held[3]),
@@ -274,8 +343,7 @@ impl Golf {
             self.delay -= STEP;
             if self.delay <= 0. {
                 self.ball = self.start;
-                self.reset_aim();
-                self.dirty = true
+                self.settle();
             }
             return;
         }
@@ -459,8 +527,7 @@ impl Golf {
         if speed < 0.045 || self.rolling > 10. {
             self.velocity = Vec2::ZERO;
             self.spin = Vec3::ZERO;
-            self.reset_aim();
-            self.dirty = true;
+            self.settle();
         }
     }
     pub fn tick(&mut self, dt: f32, audio: Option<&Audio>) -> bool {
@@ -580,7 +647,10 @@ impl Golf {
                 ArrowRight | KeyD => self.held[1] = down,
                 ArrowUp | KeyW => self.held[2] = down,
                 ArrowDown | KeyS => self.held[3] = down,
-                KeyX => self.walk = down,
+                KeyX => {
+                    self.walk = down;
+                    self.hop = 0.;
+                }
                 KeyY if down => self.recall(),
                 Space | Enter if down => self.shoot(),
                 KeyP | Escape if down => self.pause(),

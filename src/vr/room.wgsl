@@ -669,7 +669,7 @@ fn pinballHead(p:vec3f,d:vec3f)->vec3f {
     }
     return color;
 }
-fn pinball(o:vec3f,d:vec3f)->vec4f {
+fn pinball(o:vec3f,d:vec3f,parts:vec4f)->vec4f {
     let body=cabinetBox(o,d,vec3f(600,400,-86),vec3f(234,394,86));
     let head=cabinetBox(upright(o),upright(d),vec3f(600,-62,196),vec3f(280,72,240));
     var front=1e6;
@@ -682,6 +682,7 @@ fn pinball(o:vec3f,d:vec3f)->vec4f {
         }
     }
     let t=min(min(front,post),min(body,head));
+    if parts.a>0. && parts.a*1200./cam.panels3d.center.w<t {return vec4f(parts.rgb,1.);}
     if t>=1e6{return vec4f(0);}
     let p=o+t*d;
     var color=vec3f(.055,.074,.136);
@@ -768,7 +769,7 @@ fn scene(d:vec3f,cleared:bool,pixel:vec2i)->vec3f {
     }
     if l.cursor.w==2. {
         let origin=vec3f(600,400,0)-vec3f(delta.x,dot(delta,down),dot(delta,normal))*pixels;
-        let table=pinball(origin,vec3f(d.x,dot(d,down),facing));
+        let table=pinball(origin,vec3f(d.x,dot(d,down),facing),textureLoad(trackEye,pixel,0));
         if table.a>0. {return table.rgb;}
         return arcade(o,d,id);
     }

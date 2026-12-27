@@ -307,11 +307,13 @@ pub fn field(s: &mut Scene, g: &Game) {
             );
         }
     }
+    s.stereo_plane(16.);
     objects::draw(s, g);
     if let Some((x, live)) = g.lightning() {
         lightning(s, x, live, g.clock);
     }
     signals(s, g);
+    s.stereo_plane(28.);
     for (i, &x) in g.weather().pads().iter().enumerate() {
         if g.homes[i] {
             Frog::resting(g.weather(), t + i as f32).draw(s, vec2(x, y(10)), 0.8, 0., 0.);

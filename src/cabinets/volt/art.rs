@@ -517,7 +517,27 @@ impl Flight {
 }
 
 impl Flight {
-    pub fn backdrop(&self, c: &mut Canvas, f: &Fonts) {
+    pub fn backdrop(&self, output: &mut Canvas, f: &Fonts, layered: bool) {
+        // Pack the sky and three skyline silhouettes into the four quadrants
+        // of the existing 2x texture. Each layer gets its own transparent edge.
+        let mut layer_canvas = layered.then(|| Canvas::new(1200, 800, 1));
+        let (c, mut atlas) = match layer_canvas.as_mut() {
+            Some(c) => (c, Some(output)),
+            None => (output, None),
+        };
+        let mut finish = |c: &mut Canvas, i: i32| {
+            if let Some(sheet) = atlas.as_mut() {
+                sheet.img.draw_pixmap(
+                    (i % 2) * 1200,
+                    (i / 2) * 800,
+                    c.img.as_ref(),
+                    &Default::default(),
+                    tiny_skia::Transform::identity(),
+                    None,
+                );
+                c.img.data_mut().fill(0);
+            }
+        };
         let (sky, mid, glow, sign, name) = [
             (0x0f0b38, 0x5d1d88, 0xfc457f, ICE, "KITSUNE"),
             (0x071636, 0x114b7b, 0x33d8c6, PINK, "TIDAL"),
@@ -538,7 +558,7 @@ impl Flight {
             c.dot(x, 331., 227. - i as f32 * 5., glow, 8);
         }
         c.dot(x, 331., 139., glow, 255);
-        for j in -13..=13 {
+        for j in -13i32..=13 {
             let y = j as f32 * 10.;
             let dx = (139. * 139. - y * y).sqrt();
             c.line(
@@ -549,6 +569,7 @@ impl Flight {
             );
         }
         for layer in 0..3 {
+            finish(c, layer as i32);
             let mut x = 0.;
             while x < 1200. {
                 let w = 36. + rng.f32() * 75.;
@@ -592,9 +613,11 @@ impl Flight {
                 );
             }
         }
+        finish(c, 3);
     }
 
     pub fn draw(&self, s: &mut Scene, t: f32, dead: bool) {
+        s.stereo_plane(-96.);
         // Three speeds keep the skyline moving behind the combat plane.
         for i in 0..58 {
             let x = (i as f32 * 197. - t * (52. + (i % 3) as f32 * 66.)).rem_euclid(1260.) - 30.;
@@ -602,6 +625,7 @@ impl Flight {
             streak(s, p, p + vec2(13., -2.), 1.5, 66., color(0xffbcff, 0.53));
         }
         for layer in 0..2 {
+            s.stereo_plane(if layer == 0 { -55. } else { -18. });
             for i in 0..16 {
                 let x = (i as f32 * 90. - t * (66. + layer as f32 * 100.)).rem_euclid(1440.) - 100.;
                 let y = 561. + layer as f32 * 96. + (i * 73 % 97) as f32;
@@ -627,6 +651,7 @@ impl Flight {
                 }
             }
         }
+        s.stereo_plane(18.);
         let bar = vec2(24., 103.);
         let progress = (self.time / ARRIVAL).min(1.);
         streak(s, bar, bar + Vec2::X * 1152., 5., 100., color(INK, 1.));
@@ -678,6 +703,7 @@ impl Flight {
         if self.guardian.is_some() || self.detached.iter().any(Option::is_some) {
             guardian(s, self);
         }
+        s.stereo_plane(32.);
         for pickup in &self.pickups {
             badge(s, pickup.p, pickup.power, 1. + 0.08 * (t * 9.).sin());
         }
@@ -717,6 +743,7 @@ impl Flight {
             }
         }
         if !dead {
+            s.stereo_plane(37.);
             let scale = self.jet_scale();
             jet(s, self.jet, self.facing, scale, t);
             for side in [-1., 1.] {

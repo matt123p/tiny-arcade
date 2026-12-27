@@ -29,15 +29,17 @@ The game runs at 120 simulation steps per second. Speeds below are in grid cells
 | --- | ---: | ---: |
 | Field | 88 × 48 cells | 64 × 56 cells |
 | Core diameter | 4.6 cells, 5.2% of width | 10 cells, 15.6% of width |
-| Core speed | 7.2 | 10–27, centred on 18.5 |
+| Core speed | 7.2 | 6.5–17.55 at the start of stage 1 |
 | Rider on rim | 24 | 20 |
 | Gold cut, double points | 18 | 11.2 |
 | Blue cut, normal points | 28 | 16 |
-| Rim sparks | 1 at 5.55 | 2 at 13 each |
+| Rim sparks | 1 at 5.55 | 1 at 8.45 at the start of stage 1 |
 | Fuse | 10 | 15 |
+
+Core and spark speeds increase over the first minute of each field. Stage 2 adds a second spark, stage 3 a third and stage 6 a fourth. Starting speeds increase through stage 11.
 
 The core’s bright outer circle marks the danger area. Its fading wake is safe. The solid circle is deliberately a little smaller than the full span of the shifting lines in the reference. The rider is about 23 px across, spark centres are 18 px across with longer electrical arcs, and bonus stars are about 21 px across. The rim is 2.6 px thick and the unfinished line is 4 px thick, before glow.
 
-In 60 simulated openings, varying the delay before Start in 0.173-second steps, a straight cut up the middle survived 23 times at double points and 30 times at normal points. A short cut up 14 cells and left to the rim survived 31 and 50 times respectively. These tests used fixed routes without evasive turns. Players can improve their odds by watching the core and changing course.
+In 60 simulated openings, varying the delay before Start in 0.173-second steps, a straight cut up the middle survived 31 times at double points and 40 times at normal points. A short cut up 14 cells and left to the rim survived 51 and 55 times respectively. For the normal-point route, Draw was released after 250 ms. These tests used fixed routes without evasive turns. Players can improve their odds by watching the core and changing course.
 
-Use `--preview field.png flux 1 5.88` to see a fast cut or `--preview field.png flux 1 10.7` for a double-point cut. The deterministic demo clears the first stage in about 15.3 seconds.
+Use `--preview field.png flux 1 2` to see a fast cut or `--preview field.png flux 1 7` for a double-point cut. The deterministic demo clears the first stage in about 9.3 seconds.

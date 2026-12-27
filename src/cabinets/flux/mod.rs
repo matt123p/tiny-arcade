@@ -110,6 +110,10 @@ impl Field {
             flash: 0.,
             latest: vec![],
         };
+        if level == 1 {
+            s.sparks.truncate(1);
+            s.velocity = Vec2::from_angle(0.64);
+        }
         if level.is_multiple_of(2) {
             s.core.x = W as f32 - s.core.x;
             s.velocity.x = -s.velocity.x;
@@ -252,12 +256,19 @@ impl Field {
         }
         false
     }
+    // Ease into the first three fields, increasing pressure during each one.
+    fn pace(&self) -> f32 {
+        let stage = (self.level - 1).min(10) as f32;
+        0.65 + 0.13 * stage.min(3.)
+            + 0.055 * (stage - 3.).max(0.)
+            + 0.10 * (self.time / 60.).min(1.)
+    }
     fn drift(&mut self) {
         // Alternate tight hooks with long, quick sweeps. The most abrupt
         // changes in heading happen during the slower part of a sweep.
         let t = self.time + self.phase;
         let pulse = (t * 3.7).sin() * 0.6 + (t * 1.39).cos() * 0.4;
-        let speed = (18.5 + 8.5 * pulse) * (1. + 0.055 * (self.level - 1).min(10) as f32);
+        let speed = (18.5 + 8.5 * pulse) * self.pace();
         let turn = ((t * 2.9).sin() * 1.9 + (t * 5.3).cos() * 1.3) * (1. - 0.55 * pulse);
         self.velocity = Vec2::from_angle(turn * STEP).rotate(self.velocity);
         for axis in 0..2 {
@@ -351,7 +362,7 @@ impl Field {
         if let Some(p) = self.trail.windows(2).find_map(|e| self.contact(e[0], e[1])) {
             return Outcome::Crash(p);
         }
-        self.spark_clock += STEP * (13. + (self.level - 1).min(10) as f32 * 0.6);
+        self.spark_clock += STEP * 13. * self.pace();
         if self.spark_clock >= 1. {
             self.spark_clock -= 1.;
             self.patrol();
@@ -397,26 +408,20 @@ impl Field {
         self.travel(dir, draw, events)
     }
     pub(super) fn demo(&self) -> Input {
-        // Take the first gap quickly, then hold a gold cut on the right
-        // while the core is sweeping the other half of the field.
-        let IVec2 { x, y } = self.player;
-        let d = match self.percent() {
-            0 => IVec2::NEG_Y,
-            50 if x > 8 || y == 14 => IVec2::NEG_X,
-            50 => IVec2::Y,
-            53 if x < 8 || y == 8 => IVec2::X,
-            53 => IVec2::NEG_Y,
-            58 if y == 28 && x > 24 => IVec2::NEG_X,
-            58 => IVec2::Y,
-            _ if y > 28 => IVec2::NEG_Y,
-            _ => IVec2::NEG_X,
+        // Bisect quickly, then hold Draw down the middle of the open half.
+        let d = if self.count == 0 {
+            IVec2::NEG_Y
+        } else if self.player.x < 48 && self.player.y == 0 {
+            IVec2::X
+        } else {
+            IVec2::Y
         };
         Input {
             up: d.y < 0,
             down: d.y > 0,
             left: d.x < 0,
             right: d.x > 0,
-            fire: self.trail.is_empty() || self.percent() == 58,
+            fire: self.trail.is_empty() || self.percent() == 50,
             ..Default::default()
         }
     }
@@ -434,6 +439,47 @@ mod tests {
         }
     }
 
+    #[test]
+    fn opening_routes_leave_time_to_turn() {
+        let mut survived = [0; 4];
+        for delay in 0..60 {
+            for (route, successes) in survived.iter_mut().enumerate() {
+                let mut f = Field::new(1);
+                f.launch(delay as f32 * 0.173);
+                let mut e = Events::default();
+                for tick in 0..660 {
+                    let left = route >= 2 && f.player.y <= H - 14;
+                    let input = Input {
+                        up: !left,
+                        left,
+                        fire: route % 2 == 0 || tick < 30,
+                        ..Default::default()
+                    };
+                    if matches!(f.step(&input, &mut e), Outcome::Crash(_)) {
+                        break;
+                    }
+                    if f.count > 0 {
+                        *successes += 1;
+                        break;
+                    }
+                }
+            }
+        }
+        eprintln!("Safe openings out of 60: {survived:?}");
+        assert!(survived[1] > 30 && survived[3] >= 50);
+    }
+
+    #[test]
+    fn pressure_rises_with_time_and_stage() {
+        let mut opening = Field::new(1);
+        assert_eq!(opening.sparks.len(), 1);
+        let start = opening.pace();
+        opening.time = 60.;
+        assert!(start < opening.pace() && opening.pace() < Field::new(2).pace());
+        for stage in 1..11 {
+            assert!(Field::new(stage).pace() < Field::new(stage + 1).pace());
+        }
+    }
     #[test]
     fn demo_uses_both_speeds_and_clears_the_opening_field() {
         let mut f = Field::new(1);

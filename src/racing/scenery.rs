@@ -785,7 +785,7 @@ fn blackboard(c: &mut Canvas, f: &Fonts) {
     );
 }
 
-const SWEETS: [(f32, f32); 5] = [
+pub(super) const SWEETS: [(f32, f32); 5] = [
     (740., 410.),
     (358., 346.),
     (870., 491.),

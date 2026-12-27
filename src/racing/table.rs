@@ -12,6 +12,8 @@ use crate::{
 };
 use glam::{Mat3, Vec2, Vec2Swizzles, Vec3, vec2, vec3};
 mod props;
+mod road;
+mod vessels;
 
 const METRES: f32 = 1. / mm(1000.);
 const NEAR: f32 = 0.43;
@@ -99,6 +101,8 @@ pub(super) fn build(r: &Rally) -> Box<Table> {
         ],
     );
     props::draw(vertices, track, extent);
+    road::rails(vertices, track);
+    vessels::draw(vertices, track);
     for ramp in &track.ramps {
         let (pos, axis) = track.sample(ramp.s);
         let point = |x: f32, y: f32, z: f32| (pos + axis * x + axis.perp() * y).extend(z);

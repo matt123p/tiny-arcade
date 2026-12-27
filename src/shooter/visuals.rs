@@ -191,6 +191,7 @@ pub fn field(s: &mut Scene, g: &Game) {
         color(PINK, 0.94),
     );
     let t = g.time;
+    s.stereo_plane(-44.);
     for i in 0..85 {
         let p = vec2(
             (i * 709 % 1192 + 4) as f32,
@@ -205,6 +206,7 @@ pub fn field(s: &mut Scene, g: &Game) {
             0.41 + 0.22 * (t * 3. + i as f32).sin(),
         );
     }
+    s.stereo_plane(16.);
     for b in &g.bots {
         let phase = t + b.kind as f32 * 0.45 + b.pos.x * 0.002;
         bot(
@@ -230,6 +232,7 @@ pub fn field(s: &mut Scene, g: &Game) {
         };
         m.body([0.; 3], [13.5, 12., 6.], 2., color);
     }
+    s.stereo_plane(34.);
     let ship_pos = vec2(g.x, SHIP_Y);
     if let Some(hit) = &g.hit {
         let u = hit.progress;
@@ -264,6 +267,7 @@ pub fn field(s: &mut Scene, g: &Game) {
     } else if g.lives > 0 && (g.invincible <= 0. || (t * 28.).sin() > -0.45) {
         ship(s, ship_pos, 1., t, g.bank);
     }
+    s.stereo_plane(26.);
     for b in &g.bolts {
         let (color, size) = if b.enemy {
             (0xff3469, vec2(6., 12.))

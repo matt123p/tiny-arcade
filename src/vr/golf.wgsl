@@ -23,9 +23,15 @@ struct Out {
     let lo=view.slopes.xw;
     let hi=view.slopes.yz;
     let xy=(2.*camera.xy-depth*(hi+lo))/(hi-lo);
+    // X-ray the ball through covered passages. Keep the true stereo rays
+    // and relative depth across the sphere, lifting only its depth range.
+    if all(view.scope == vec4f(0.)) && color.x >= 2. {
+        return Out(vec4f(xy,(depth-.035)*.5,depth),color-vec3f(2,0,0),depth,color.yz,delta);
+    }
     return Out(vec4f(xy,depth-.035,depth),color,depth,color.yz,delta);
 }
 @fragment fn fs(v:Out)->@location(0) vec4f{
+    if view.scope.w > 0. { return vec4f(v.color, length(v.ray)); }
     if view.scope.z > 0. {
         // Average across the projected pixel to soften distant lane markings.
         let dx=dpdx(v.uv)*.25;
@@ -35,6 +41,14 @@ struct Out {
                 textureSampleLevel(board,linear,v.uv+dx-dy,0.)+
                 textureSampleLevel(board,linear,v.uv-dx+dy,0.)+
                 textureSampleLevel(board,linear,v.uv+dx+dy,0.);
+        if v.color.x < -2. {
+            // Wet varnish on the pooled liquid. Keep the colour and markings
+            // underneath the moving reflection, even at grazing angles.
+            let ray=normalize(v.ray);
+            let shine=pow(max(0.,dot(reflect(ray,vec3f(0,1,0)),normalize(vec3f(-.3,.5,-.8)))),48.);
+            let fresnel=pow(1.-abs(ray.y),4.);
+            return vec4f(ink.rgb*.25+vec3f(.78,.9,1.)*(.34*shine+.23*fresnel),1.);
+        }
         return vec4f(ink.rgb*(-.25*v.color.x),1.);
     }
     var color=v.color;

@@ -12,6 +12,21 @@ fn slot(i: usize) -> f32 {
 }
 pub fn draw(scene: &mut Scene, location: Location, area: Surface, pos: Vec2, dir: Vec2) {
     let i = location.surfaces().iter().position(|&s| s == area).unwrap();
+    // The VR table supplies its own hollow vessels and streams. Crop
+    // their orthographic sprites off the end of the matching puddles.
+    if scene.model_mesh.is_some()
+        && matches!(area, Surface::Water | Surface::Coffee | Surface::Paint(_))
+    {
+        let end = if area == Surface::Water { 58. } else { 44. };
+        let offset = (end - 56.) * 0.5;
+        scene.circuit_sprite(
+            pos + dir * offset,
+            dir,
+            vec2(slot(i) - 76. + offset, Y),
+            vec2(end + 56., 148.),
+        );
+        return;
+    }
     let center = pos + dir * 76.;
     let size = vec2(264., 148.);
     if location == Location::Beach && matches!(area, Surface::Sand | Surface::Dune) {

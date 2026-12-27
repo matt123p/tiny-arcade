@@ -28,6 +28,13 @@ fn icon_x(kind: Kind) -> f32 {
 
 pub fn markings(scene: &mut Scene, track: &Track) {
     for prop in &track.props {
+        #[cfg(any(target_os = "linux", target_os = "windows"))]
+        if scene.model_mesh.is_some()
+            && track.location == super::tracks::Location::Dining
+            && prop.placement().0 >= 3
+        {
+            continue;
+        }
         prop.draw(scene, SPRITE_Y);
     }
     for item in &track.hazards {

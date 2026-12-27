@@ -41,9 +41,10 @@ struct Vertex {
     uv: [f32; 2],
     tint: [f32; 4],
     kind: i32,
+    stereo_mm: f32,
 }
 
-const VERTEX_BUFFER_BYTES: u64 = 12_000_000;
+const VERTEX_BUFFER_BYTES: u64 = 300_000 * std::mem::size_of::<Vertex>() as u64;
 
 // Metres in the ground plane, with Z up. Shared by stereo world passes.
 #[repr(C)]
@@ -64,6 +65,8 @@ pub struct Layers {
     pub marble: Option<Vec<WorldVertex>>,
     pub has_relief: bool,
     pub pinball: Option<usize>,
+    #[cfg(any(target_os = "linux", target_os = "windows"))]
+    pub hardware: Option<Vec<WorldVertex>>,
     pub transition: [f32; 2],
     // Draw ranges are contiguous in submission order.
     overlay: Option<usize>,
@@ -84,6 +87,7 @@ pub struct Scene {
     clips: Vec<[u32; 4]>,
     vertices: Vec<Vertex>,
     level_depth: bool,
+    stereo_mm: f32,
     playfield_lights: Vec<[Vertex; 4]>,
     extent: Vec2,
     theme: Theme,
@@ -104,6 +108,7 @@ impl Scene {
             vertices: Vec::with_capacity(32000),
             model_mesh: None,
             level_depth: false,
+            stereo_mm: 0.,
             playfield_lights: vec![],
             extent: extent(w, h),
             pixels: vec2(w as f32, h as f32),
@@ -134,6 +139,13 @@ impl Scene {
         s
     }
 
+    // Independent of orthographic draw order. Sprites, beams and local
+    // mesh relief move together, leaving input and the mirror unchanged.
+    pub fn stereo_plane(&mut self, mm: f32) {
+        self.stereo_mm = mm;
+        self.layers.has_relief |= mm != 0.;
+    }
+
     fn vertex(&self, pos: Vec3, uv: Vec2, tint: [f32; 4], kind: i32) -> Vertex {
         // Orthographic camera looking down and toward the far edge of the table.
         let (sin, cos) = TILT.sin_cos();
@@ -145,6 +157,7 @@ impl Scene {
             uv: uv.into(),
             tint,
             kind,
+            stereo_mm: self.stereo_mm,
         }
     }
 
@@ -191,12 +204,13 @@ impl Scene {
     pub fn level_arcade(w: u32, h: u32) -> Self {
         Self::arcade_scene(w, h, true, true)
     }
-    fn arcade_scene(w: u32, h: u32, circuit: bool, level_depth: bool) -> Self {
+    fn arcade_base(w: u32, h: u32, level_depth: bool) -> Self {
         let mut s = Self {
             layers: Default::default(),
             vertices: Vec::with_capacity(64000),
             model_mesh: None,
             level_depth,
+            stereo_mm: 0.,
             playfield_lights: vec![],
             extent: extent(w, h),
             pixels: vec2(w as f32, h as f32),
@@ -216,6 +230,10 @@ impl Scene {
             [0.046, 0.07, 0.13, 1.],
             -1,
         );
+        s
+    }
+    fn arcade_scene(w: u32, h: u32, circuit: bool, level_depth: bool) -> Self {
+        let mut s = Self::arcade_base(w, h, level_depth);
         if circuit {
             s.flat(
                 vec2(600., 400.),
@@ -239,6 +257,24 @@ impl Scene {
         scene
     }
 
+    pub fn layered_arcade(w: u32, h: u32, planes: [f32; 4]) -> Self {
+        let mut s = Self::arcade_base(w, h, false);
+        for (i, mm) in planes.into_iter().enumerate() {
+            s.stereo_plane(mm);
+            // Overscan allows the far layer to fill the frame when leaning.
+            s.flat(
+                vec2(600., 400.),
+                vec2(1440., 960.),
+                -160. + i as f32 * 18.,
+                Vec2::splat(-0.1),
+                Vec2::splat(1.1),
+                [(i % 2) as f32, (i / 2) as f32, 0., 0.],
+                -38,
+            );
+        }
+        s
+    }
+
     pub fn flat_arcade(w: u32, h: u32) -> Self {
         let mut s = Self::arcade(w, h, true);
         // Screen-space layers behind the playfield, independent of table tilt.
@@ -258,6 +294,7 @@ impl Scene {
                 uv: uv.into(),
                 tint: [time, palette as f32, 0., 0.],
                 kind: -11 - index as i32,
+                stereo_mm: 0.,
             }
         }));
         s
@@ -275,18 +312,42 @@ impl Scene {
 
     // Solid triangles use the spare UV channel for height above the board.
     pub fn relief_triangle(&mut self, points: [Vec3; 3], colors: [[f32; 4]; 3], heights: [f32; 3]) {
-        self.layers.has_relief |= heights.iter().any(|&h| h > 0.);
+        let raised = heights.iter().any(|&h| h > 0.);
+        self.layers.has_relief |= raised;
         let verts = [0, 1, 2].map(|i| {
             let v = points[i];
             let p = (v.truncate() - vec2(600., 400.)) * vec2(2., -2.) / self.extent;
             Vertex {
                 position: [p.x, p.y, 0.5 - v.z / 3000.],
-                uv: [heights[i], 0.],
+                uv: [heights[i], f32::from(raised)],
                 tint: colors[i],
                 kind: -35,
+                stereo_mm: self.stereo_mm,
             }
         });
         self.vertices.extend(verts);
+    }
+
+    // Keep complete triangles, including the feet of vertical walls. The
+    // mirror still uses the original mesh with its orthographic draw order.
+    #[cfg(any(target_os = "linux", target_os = "windows"))]
+    pub fn pinball_hardware(&self, (center, normal, down): (Vec3, Vec3, Vec3)) -> Vec<WorldVertex> {
+        self.vertices
+            .iter()
+            .filter(|v| v.kind == -35 && v.uv[1] > 0.)
+            .map(|v| {
+                let [x, y, _] = v.position;
+                let p = center
+                    + (Vec3::X * x * self.extent.x - down * y * self.extent.y)
+                        * (0.5 / crate::pinball::UNITS_PER_METRE)
+                    + normal * (v.uv[0] * 0.001);
+                let [r, g, b, _] = v.tint;
+                WorldVertex {
+                    p: [p.x, -p.z, p.y],
+                    color: [r, g, b],
+                }
+            })
+            .collect()
     }
 
     pub fn platform_face(&mut self, corners: [Vec2; 4], z: f32, rgb: u32) {
@@ -297,6 +358,7 @@ impl Scene {
                 uv: (p / vec2(1200., 800.)).to_array(),
                 tint: crate::model::color(rgb, 1.),
                 kind: -37,
+                stereo_mm: 0.,
             }
         }));
     }
@@ -316,6 +378,7 @@ impl Scene {
                 uv: ((p - contact) / vec2(radius, radius * 32. / 49.)).to_array(),
                 tint: [spin, f32::from(material), 0., 0.],
                 kind: -36,
+                stereo_mm: 0.,
             }
         }));
     }
@@ -338,6 +401,7 @@ impl Scene {
                 uv: uv.into(),
                 tint,
                 kind: -32,
+                stereo_mm: self.stereo_mm,
             }
         }));
     }
@@ -421,6 +485,7 @@ impl Scene {
                     uv: ((source + delta) / vec2(1200., 800.)).into(),
                     tint: tint(world.y),
                     kind: -7,
+                    stereo_mm: 0.,
                 }
             }),
         );
@@ -464,6 +529,7 @@ impl Scene {
                 uv: uv(f).into(),
                 tint: [alpha; 4],
                 kind: -7,
+                stereo_mm: 0.,
             }
         };
         let rows: &[(f32, f32)] = if opacity < 1. {
@@ -514,6 +580,7 @@ impl Scene {
     }
 
     pub fn controls(&mut self, front: bool) {
+        self.stereo_plane(0.);
         if front {
             self.playfield_lights
                 .sort_by(|a, b| b[0].position[2].total_cmp(&a[0].position[2]));
@@ -558,6 +625,7 @@ impl Scene {
                     uv: (p / vec2(1200., 800.)).into(),
                     tint: [alpha; 4],
                     kind: -3,
+                    stereo_mm: self.stereo_mm,
                 }
             }),
         );
@@ -875,7 +943,7 @@ impl Gpu {
             label:None, layout:None,
             vertex:VertexState {module:&shader,entry_point:Some("vs"),compilation_options:Default::default(),
                 buffers:&[VertexBufferLayout {array_stride:std::mem::size_of::<Vertex>() as u64,
-                    step_mode:VertexStepMode::Vertex,attributes:&vertex_attr_array![0=>Float32x3,1=>Float32x2,2=>Float32x4,3=>Sint32]},
+                    step_mode:VertexStepMode::Vertex,attributes:&vertex_attr_array![0=>Float32x3,1=>Float32x2,2=>Float32x4,3=>Sint32,5=>Float32]},
                     VertexBufferLayout {array_stride:12, step_mode:VertexStepMode::Instance,
                         attributes:&vertex_attr_array![4=>Float32x3]}
                 ]},
@@ -1099,6 +1167,7 @@ impl Gpu {
                 uv: [0.; 2],
                 tint: [0., 0., 0., black],
                 kind: -1,
+                stereo_mm: 0.,
             }));
         }
         self.upload_vertices(scene);

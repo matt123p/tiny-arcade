@@ -169,6 +169,7 @@ impl World {
         stage: u32,
         fonts: &crate::canvas::Fonts,
         prompts: crate::prompts::Prompts,
+        layered: bool,
     ) {
         match self {
             Self::Quarry(_) => quarry::backdrop(c, stage),
@@ -177,7 +178,7 @@ impl World {
                 &[(0., 0.), (1200., 0.), (1200., 800.), (0., 800.)],
                 siege::SKY,
             ),
-            Self::Volt(v) => v.backdrop(c, fonts),
+            Self::Volt(v) => v.backdrop(c, fonts, layered),
             Self::Flux(_) => flux::backdrop(c, stage, fonts, prompts),
             Self::Marble(_) => marble::backdrop(c, stage),
             Self::Coil(g) => g.backdrop(c, stage),
@@ -275,6 +276,7 @@ pub struct Cabinet {
     track: usize,
     track_dirty: bool,
     upload: bool,
+    layered: bool,
     display: Option<Display>,
 }
 impl Cabinet {
@@ -305,6 +307,7 @@ impl Cabinet {
             track: kind.track(None),
             track_dirty: false,
             upload: true,
+            layered: false,
             display: None,
         }
     }
@@ -725,7 +728,9 @@ impl Cabinet {
         } else {
             gpu.prompts
         };
+        let layered = vr && self.kind == Kind::Volt;
         if std::mem::take(&mut self.upload)
+            || self.layered != layered
             || (self.kind == Kind::Flux
                 && self
                     .display
@@ -733,7 +738,9 @@ impl Cabinet {
                     .is_some_and(|old| old.hud.prompts != prompts))
         {
             let mut c = Canvas::new(1200, 800, 2);
-            self.world.backdrop(&mut c, self.stage, &gpu.fonts, prompts);
+            self.layered = layered;
+            self.world
+                .backdrop(&mut c, self.stage, &gpu.fonts, prompts, layered);
             gpu.circuit(&c.img);
         }
         let (bg, desc, tip, controls, stat, count, notice) = match &self.world {
@@ -950,11 +957,16 @@ impl Cabinet {
             ));
             self.display = Some(display);
         }
-        let mut s = if self.kind == Kind::Flux {
+        let mut s = if layered {
+            Scene::layered_arcade(w, h, [-220., -176., -144., -116.])
+        } else if self.kind == Kind::Flux {
             Scene::level_arcade(w, h)
         } else {
             Scene::arcade(w, h, true)
         };
+        if layered {
+            s.stereo_plane(26.);
+        }
         // Draw behind the jet and pickups before their transparent glows write depth.
         if let World::Volt(v) = &self.world {
             if self.clear > 0. {
@@ -980,6 +992,7 @@ impl Cabinet {
                 .draw(&mut s, self.time, self.hit, self.phase == Phase::Ready);
         }
         if let World::Flux(g) = &self.world {
+            s.stereo_plane(0.);
             g.draw_controls(
                 &mut s,
                 self.input.fire || self.input.draw_button,

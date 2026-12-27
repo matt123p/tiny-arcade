@@ -97,7 +97,7 @@ impl Vr {
     pub fn draw(
         &mut self,
         gpu: &Gpu,
-        scene: &Scene,
+        scene: &mut Scene,
         mirror: &g::Texture,
         screen: Screen,
         audio: Option<&Audio>,
@@ -210,10 +210,14 @@ impl Vr {
                 });
             a.music.spatialize(orientation * Vec3::X, cabinet)
         });
+        self.renderer.prepare_cabinet(gpu, scene, layout);
         for (i, &view) in views.iter().enumerate() {
             let p = seat.inverse_yaw * (position(view.pose) - seat.center);
             let f = view.fov;
-            if scene.layers.has_relief && screen != Screen::Launcher {
+            if scene.layers.has_relief
+                && scene.layers.hardware.is_none()
+                && screen != Screen::Launcher
+            {
                 gpu.vr_relief(scene, &self.renderer.board, layout.relief(p));
             }
             let camera = Camera {
@@ -280,6 +284,7 @@ struct Camera {
 }
 struct Renderer {
     world: std::cell::OnceCell<golf::WorldRenderer>,
+    hardware: std::cell::OnceCell<(golf::WorldRenderer, g::TextureView)>,
     track: std::cell::OnceCell<(golf::WorldRenderer, g::TextureView)>,
     landscape: g::TextureView,
     eye_format: g::TextureFormat,
@@ -350,6 +355,7 @@ impl Renderer {
         ));
         Self {
             world: Default::default(),
+            hardware: Default::default(),
             track: Default::default(),
             landscape: gpu.circuit.create_view(&Default::default()),
             eye_format: format,
@@ -381,6 +387,13 @@ impl Renderer {
         gpu.upload(&glass, &print);
         *cached = Some((id, glass.create_view(&Default::default())));
     }
+    fn prepare_cabinet(&self, gpu: &Gpu, scene: &mut Scene, layout: Layout) {
+        if scene.layers.pinball.is_some() {
+            scene.layers.hardware = Some(scene.pinball_hardware(layout.axes()));
+            // Repaint the deck without hardware after the mirror has consumed it.
+            gpu.vr_relief(scene, &self.board, [0., 0., 0., -1.]);
+        }
+    }
     fn draw(&self, gpu: &Gpu, target: &g::TextureView, camera: Camera, mirror: bool) {
         let pipeline = if mirror { &self.mirror } else { &self.eyes };
         let device = &gpu.device;
@@ -390,7 +403,13 @@ impl Renderer {
             usage: g::BufferUsages::UNIFORM,
         });
         let cached = self.backbox.borrow();
-        let course = self.track.get().map_or(&self.board, |(_, view)| view);
+        let course = (if camera.layout.pinball() {
+            &self.hardware
+        } else {
+            &self.track
+        })
+        .get()
+        .map_or(&self.board, |(_, view)| view);
         let glass = cached.as_ref().map_or(&self.board, |(_, view)| view);
         let bind = device.create_bind_group(&g::BindGroupDescriptor {
             label: None,
@@ -529,10 +548,18 @@ impl Preview {
             )),
         }
     }
-    pub fn frame(&self, gpu: &Gpu, scene: Scene, screen: Screen, view: View) -> tiny_skia::Pixmap {
+    pub fn frame(
+        &self,
+        gpu: &Gpu,
+        mut scene: Scene,
+        screen: Screen,
+        view: View,
+    ) -> tiny_skia::Pixmap {
         let layout = Layout::new(screen, &scene.layers, Vec2::splat(-500.));
         self.renderer.layers(gpu, &scene);
-        if scene.layers.has_relief && screen != Screen::Launcher {
+        self.renderer.prepare_cabinet(gpu, &mut scene, layout);
+        if scene.layers.has_relief && scene.layers.hardware.is_none() && screen != Screen::Launcher
+        {
             gpu.vr_relief(&scene, &self.renderer.board, layout.relief(view.eye));
         }
         let h = view.half_height;
@@ -829,10 +856,11 @@ mod tests {
         let preview = Preview::new(&gpu, 1200, 800);
         let mut game = crate::pinball::Pinball::preview(4, 2.6);
         let mut frames = vec![];
-        for (x, yaw, name) in [
-            (-0.032, 0., "left"),
-            (0.032, 0., "right"),
-            (0.42, 0.41, "side"),
+        for (x, y, yaw, name) in [
+            (-0.032, 0., 0., "left"),
+            (0.032, 0., 0., "right"),
+            (0.42, 0., 0.41, "side"),
+            (0., -0.25, 0., "low"),
         ] {
             let scene = game.render(&gpu, 1200, 800);
             assert!(
@@ -845,8 +873,8 @@ mod tests {
                 scene,
                 Screen::Pinball,
                 View {
-                    eye: Vec3::X * x,
-                    rotation: Quat::from_rotation_y(yaw) * Quat::from_rotation_x(-0.425),
+                    eye: Vec3::new(x, y, 0.),
+                    rotation: Quat::from_rotation_y(yaw) * Quat::from_rotation_x(-0.425 - y),
                     half_height: 0.78,
                     time: 4.,
                     level: 0.4,
@@ -858,18 +886,93 @@ mod tests {
         for two in frames.windows(2) {
             assert!(two[0].data() != two[1].data());
         }
+        // A bright test target just in front of the backbox. From this low
+        // seat its rays reach deck height beyond the edge of the playfield.
+        let mut scene = Scene::level_arcade(1200, 800);
+        scene.layers.pinball = Some(3);
+        scene.relief_triangle(
+            [
+                Vec3::new(560., 65., 0.),
+                Vec3::new(640., 65., 0.),
+                Vec3::new(600., 65., 0.),
+            ],
+            [[1., 0., 1., 1.]; 3],
+            [65., 65., 115.],
+        );
+        scene.controls(true);
+        let image = preview.frame(
+            &gpu,
+            scene,
+            Screen::Pinball,
+            View {
+                eye: Vec3::new(0., -0.25, 0.),
+                rotation: Quat::from_rotation_x(-0.175),
+                half_height: 0.78,
+                time: 0.,
+                level: 0.,
+            },
+        );
+        let target_pixels = image
+            .pixels()
+            .iter()
+            .filter(|p| p.red() == 255 && p.green() == 0 && p.blue() == 255)
+            .count();
+        assert!(
+            target_pixels > 100,
+            "missing raised target: {target_pixels} pixels"
+        );
     }
     #[test]
     #[ignore = "needs a graphics adapter"]
-    fn only_local_height_changes_stereo_disparity() {
+    fn layered_games_shift_scenery_and_play_independently() {
         let gpu = futures_lite::future::block_on(Gpu::new(
             &g::Instance::default(),
             None,
             BOARD[0],
             BOARD[1],
         ));
-        let mut scene = Scene::arcade(BOARD[0], BOARD[1], false);
-        for (y, z, height) in [(200., 0., 0.), (400., 180., 0.), (600., 0., 15.)] {
+        let preview = Preview::new(&gpu, 1200, 800);
+        for (kind, name) in [(Kind::Volt, "volt"), (Kind::Flux, "flux")] {
+            let mut game = crate::cabinets::Cabinet::preview(kind, 1, Some(5.));
+            let [left, right] = [-0.032, 0.032].map(|x| {
+                let scene = game.render_view(&gpu, 1200, 800, true);
+                assert!(scene.layers.has_relief);
+                preview.frame(
+                    &gpu,
+                    scene,
+                    Screen::Cabinet(kind),
+                    View {
+                        eye: Vec3::X * x,
+                        rotation: Quat::from_rotation_x(-0.08),
+                        half_height: 0.78,
+                        time: 4.,
+                        level: 0.,
+                    },
+                )
+            });
+            left.save_png(format!("target/{name}-layered.png")).unwrap();
+            assert_ne!(left.data(), right.data());
+        }
+    }
+
+    #[test]
+    #[ignore = "needs a graphics adapter"]
+    fn planes_and_local_height_change_disparity_independently_of_draw_order() {
+        let gpu = futures_lite::future::block_on(Gpu::new(
+            &g::Instance::default(),
+            None,
+            BOARD[0],
+            BOARD[1],
+        ));
+        let mut scene = Scene::level_arcade(BOARD[0], BOARD[1]);
+        for (y, z, height, plane) in [
+            (100., 0., 0., 0.),
+            (250., 180., 0., 0.),
+            (400., 0., 15., 0.),
+            (550., 0., 0., -100.),
+            (700., 0., 0., 30.),
+        ] {
+            scene.stereo_plane(plane);
             scene.relief_triangle(
                 [
                     Vec3::new(550., y - 50., z),
@@ -893,7 +996,7 @@ mod tests {
         let [left, right] = [-0.24, 0.24].map(|x| {
             gpu.vr_relief(&scene, &view, layout.relief(Vec3::X * x));
             let img = gpu.read_pixels(&target);
-            [256, 512, 768].map(|y| {
+            [128, 320, 512, 704, 896].map(|y| {
                 (650..770)
                     .find(|&u| img.pixel(u, y).unwrap().red() > 150)
                     .unwrap()
@@ -902,6 +1005,7 @@ mod tests {
         assert_eq!(left[..2], right[..2]);
         assert_eq!(left[0], left[1]);
         assert!(left[2] > right[2]);
+        assert!(left[3] < right[3] && left[4] > right[4]);
     }
 
     #[test]

@@ -262,6 +262,7 @@ impl Ferry {
         }
     }
     pub fn draw(&self, s: &mut Scene, t: f32, dead: bool) {
+        s.stereo_plane(6.);
         let lava: [_; 61] =
             std::array::from_fn(|i| vec2(i as f32 * 20., 720. + 4. * (t * 3. + i as f32).sin()));
         trace(s, &lava, 1.8, 55., 0xff562a);
@@ -292,6 +293,7 @@ impl Ferry {
                 }
             }
         }
+        s.stereo_plane(20.);
         for &p in &self.pods {
             pod(s, p, t, 1.);
         }
@@ -351,6 +353,7 @@ impl Ferry {
                 }
             }
         }
+        s.stereo_plane(32.);
         self.pilot.draw(s, t, true, dead);
     }
 }

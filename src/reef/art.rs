@@ -323,6 +323,7 @@ impl Reef {
                         (i / self.board.cols) as f32 + 0.5,
                     ) * size
             };
+            s.stereo_plane(5.);
             for i in 0..self.board.cells.len() {
                 let p = center(i);
                 let mut draw = |n: usize, scale: f32, alpha: f32| {
@@ -353,6 +354,7 @@ impl Reef {
                     draw(FOCUS, 1., 1.);
                 }
             }
+            s.stereo_plane(13.);
             for &(i, start) in &self.bursts {
                 let t = (self.time - start) / BURST;
                 let p = center(i);

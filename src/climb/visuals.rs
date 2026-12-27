@@ -710,6 +710,7 @@ pub fn field(s: &mut Scene, g: &Game) {
             }
         }
     }
+    s.stereo_plane(12.);
     for row in level.rows {
         if let Some(x) = row.spring {
             mushroom(s, vec2(x, row.height(x)), t);
@@ -771,6 +772,7 @@ pub fn field(s: &mut Scene, g: &Game) {
             );
         }
     }
+    s.stereo_plane(23.);
     for p in &g.prizes {
         prize(
             s,
@@ -799,6 +801,7 @@ pub fn field(s: &mut Scene, g: &Game) {
             );
         }
     }
+    s.stereo_plane(30.);
     extras(s, g);
     for a in &g.nuts {
         draw_nut(s, a.pos, 1., a.angle, a.golden);
