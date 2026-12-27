@@ -1,8 +1,8 @@
 # Tiny Arcade
 
-**15 games · Windows, Linux & macOS · Web browsers · Seated VR on Windows & Linux**
+**16 games · Windows, Linux & macOS · Web browsers · Seated VR on Windows & Linux**
 
-Race up to three friends in [Pocket Rally](#pocket-rally), roll through six courses in [Marble Drift](#marble-drift), drive a wireframe tank in [Vector Siege](#vector-siege), flip through ten tables in [Pinball](#pinball), blast through asteroid belts in [Comet Quarry](#comet-quarry), dodge trains in [Puddle Dash](#puddle-dash) or settle in for a hand of [Solitaire](#tiny-arcade-solitaire). Tiny Arcade brings [90 mini-golf holes](#mini-golf), twelve arcade games, a reef full of mines and a deck of animated cards together in one free, open-source collection.
+Race up to three friends in [Pocket Rally](#pocket-rally), roll through six courses in [Marble Drift](#marble-drift), drive a wireframe tank in [Vector Siege](#vector-siege), flip through ten tables in [Pinball](#pinball), blast through asteroid belts in [Comet Quarry](#comet-quarry), dodge trains in [Puddle Dash](#puddle-dash) or settle in for a hand of [Solitaire](#tiny-arcade-solitaire). Tiny Arcade brings [90 mini-golf holes](#mini-golf), twelve arcade games, [Bloom Blocks](#bloom-blocks), a reef full of mines and a deck of animated cards together in one free, open-source collection.
 
 **[Play now in your browser](https://matt123p.github.io/tiny-arcade/)** · [Build the desktop app](#build-and-run) · [Set up VR](#seated-vr-on-windows-and-linux)
 
@@ -10,7 +10,7 @@ Race up to three friends in [Pocket Rally](#pocket-rally), roll through six cour
 
 - **Play anywhere.** Jump straight in on a phone, tablet or computer with no install. The desktop app works offline, soundtrack included.
 - **Step inside the arcade.** In VR, play Solitaire at a desk overlooking the water or climb through eight changing landscapes in Acorn Ascent. Use motion controllers or stick with your gamepad.
-- **Make the top ten.** Chase a new personal best across eleven arcade games, then put your three initials on the local high-score table.
+- **Make the top ten.** Chase a new personal best across twelve arcade games, then put your three initials on the local high-score table.
 - **Play your way.** Grab a controller, use a keyboard and mouse or tap the on-screen joystick. Switch games mid-deal and Solitaire will keep your place.
 
 ## Getting started
@@ -70,13 +70,13 @@ Sit facing forward. Press **F8** to recenter at any time. Keep the desktop mirro
 
 In Orchard Coil, the caterpillar’s rounded segments and the bevelled stones rise from the same grid, so you can judge collisions even when you lean to the side. Menus open in front of the playfield. Point at the floating controls and squeeze the right trigger to select one. Look for the four gold squares to return to the launcher. Prism Break keeps them on its separate right panel. The desktop mirror keeps the original mouse layout.
 
-Add a game flag such as `--vr --reef` to start directly. To inspect a single view without a headset, use `cargo run --locked -- --preview room.png --vr patrol`. Replace `patrol` with `solo 1 2.6`, `marble 3 0.8`, `siege 1 0`, `volt`, `prism`, `pinball 4 2.6`, `quarry`, `ferry`, `solitaire`, `reef`, `climb` or `coil`.
+Add a game flag such as `--vr --reef` to start directly. To inspect a single view without a headset, use `cargo run --locked -- --preview room.png --vr patrol`. Replace `patrol` with `solo 1 2.6`, `marble 3 0.8`, `siege 1 0`, `volt`, `prism`, `pinball 4 2.6`, `quarry`, `ferry`, `solitaire`, `bloom`, `reef`, `climb` or `coil`.
 
 To preview a specific Acorn Ascent level, run `cargo run --locked -- --preview falls.png --vr ascent 3`. Use `--vr-left` or `--vr-right` in place of `--vr` in preview commands to inspect the two eye views.
 
 ### VR high scores
 
-Turn around in the launcher to see thirteen local score tables in two rows, in launcher order. Mini-Golf keeps a separate record on each course card. Point either controller at a table and squeeze and release its trigger. The table moves closer and the others dim. Click it again to put it back, or select another visible table. Solitaire shows the current draw mode once opened, and Reef Sweep shows the selected difficulty. Pinball shows the selected table. Looking at scores does not pause play.
+Turn around in the launcher to see fourteen local score tables in two rows, in launcher order. Mini-Golf keeps a separate record on each course card. Point either controller at a table and squeeze and release its trigger. The table moves closer and the others dim. Click it again to put it back, or select another visible table. Solitaire shows the current draw mode once opened, and Reef Sweep shows the selected difficulty. Pinball shows the selected table. Looking at scores does not pause play.
 
 ### VR motion controllers
 
@@ -101,7 +101,7 @@ Other devices exposing the OpenXR Simple Controller profile have basic right-han
 
 Use a keyboard on any device, including phones and iPads. In the browser, click or tap the game if it needs keyboard focus.
 
-The browser shows the on-screen joystick only on phones and tablets. Touch laptops keep the full playfield. The main menu, Solitaire and Reef Sweep use direct touch and leave the joystick hidden. In other games, the joystick appears automatically if enabled. Hold a direction with one thumb and use the action buttons with the other. The labels change for each game. Tap the board directly to play cards, reveal tiles or use menus.
+The browser shows the on-screen joystick only on phones and tablets. Touch laptops keep the full playfield. The main menu, Solitaire, Bloom Blocks and Reef Sweep use direct touch and leave the joystick hidden. In other games, the joystick appears automatically if enabled. Hold a direction with one thumb and use the action buttons with the other. The labels change for each game. Tap the board directly to play cards, reveal tiles or use menus.
 
 Tap the **sliders** button to open **Controller settings**. Turn off **On-screen joystick** to use the full screen. The sliders stay at the lower left so you can switch it back on. The browser remembers your choice.
 
@@ -247,6 +247,22 @@ Ease off near the flag. A fast ball can roll straight over the cup, and a putt t
 | Cyclone Bay | Bend the ball through a whirlpool. |
 | Cinder Keep | Jump the lava with a firm putt up the ramp. |
 | Star Carnival | Clear the loop and dodge the rabbits on the final green. |
+
+## Bloom Blocks
+
+Take as long as you like to fit pieces into a 9 × 9 garden. Fill a row, column or outlined 3 × 3 square to clear it. Try the three-block bar in the gap near the bottom of the starting board. Gold outlines show what will clear, and the preview gives the points for that move.
+
+![Bloom Blocks showing a line clear and its score before placement](docs/BloomBlocks.png)
+
+- **Free Play** has no levels or time limit. Use all three pieces in any order to get another tray. The round ends when none of the remaining pieces fit.
+- **Daily** gives everyone the same six trays each UTC day. Aim for the highest score in 18 placements. You can retry as often as you like. Open Daily again after midnight UTC for the new challenge.
+- **Save and resume** is automatic after each placement or undo. Free Play and Daily have independent saves and local top tens. Switch modes or go home at any time. Use **Best** or **L** to check the current mode’s scores.
+
+Drag a piece to the board or select it and tap a cell. On a keyboard, choose **1**, **2** or **3**, move with the **arrow keys** and press **Space** to place. Use **Z** to undo during play, **D** to switch modes and **N** to start over. On a controller use the stick or D-pad, **X** to cycle pieces, **A** to place, **Y** to undo and the left shoulder button to switch modes.
+
+Each block placed earns 5 points. A single clear adds 40 points, two simultaneous clears add 160 and three add 360. The bonus is 40 times the square of the number of completed groups. A tile shared by multiple groups earns 20 extra points. Each cleared flower earns another 75, counted once even at an intersection.
+
+Launch with `--bloom`. The preview command accepts `bloom`, `bloom hint`, `bloom clear` and `bloom daily`.
 
 ## Reef Sweep
 
@@ -467,7 +483,7 @@ Nova Patrol, Acorn Ascent, Puddle Dash, Volt Vixen, Prism Break, Comet Quarry, E
 
 At game over, a qualifying score brings up the last initials you saved in any arcade game. Press **Return** to reuse them or type three letters to replace them. To edit one letter, use **← / →** to select it and **↑ / ↓** to cycle through A–Z. You can also click the arrows. Press **Return** to save or **Esc** to skip without changing the default. The table highlights your entry and shows your wave or stage. Earlier scores win ties.
 
-Every high-score table shows game time in minutes and seconds. Action games count active play across all stages and lives, excluding pauses, countdowns and life-loss animations. Older scores without a recorded time show a dash and keep their rank.
+Bloom Blocks records moves and points. The other tables show game time in minutes and seconds. Action games count active play across all stages and lives, excluding pauses, countdowns and life-loss animations. Older scores without a recorded time show a dash and keep their rank.
 
 The browser stores scores, settings and initials in `localStorage` under keys starting with `tinyarcade:`. Desktop builds keep `initials.txt` alongside the score files. The arcade also remembers each game's sound effects setting and Reef Sweep difficulty.
 
@@ -481,7 +497,7 @@ Desktop saves are in the following folders.
 
 ![Three-letter arcade initials entry](docs/Initials.png)
 
-The tables start empty. Tiny Arcade stores confirmed entries in `nova-scores.txt`, `acorn-scores.txt`, `puddle-scores.txt`, `volt-scores.txt`, `siege-scores.txt`, `marble-scores.txt`, `prism-scores.txt`, `quarry-scores.txt`, `ferry-scores.txt` and `coil-scores.txt` in the same folder as the Solitaire saves. Nova Patrol keeps its existing personal best separately.
+The tables start empty. Tiny Arcade stores confirmed entries in `nova-scores.txt`, `acorn-scores.txt`, `puddle-scores.txt`, `volt-scores.txt`, `siege-scores.txt`, `marble-scores.txt`, `bloom-scores.txt`, `bloom-daily-scores.txt`, `prism-scores.txt`, `quarry-scores.txt`, `ferry-scores.txt` and `coil-scores.txt` in the same folder as the Solitaire saves. Nova Patrol keeps its existing personal best separately.
 
 ## Nova Patrol
 
@@ -589,6 +605,7 @@ cargo run --release --locked -- --siege
 cargo run --release --locked -- --volt
 cargo run --release --locked -- --golf
 cargo run --release --locked -- --vr --golf
+cargo run --release --locked -- --bloom
 cargo run --release --locked -- --reef
 cargo run --release --locked -- --rally
 cargo run --release --locked -- --preview target/courses.png courses 10

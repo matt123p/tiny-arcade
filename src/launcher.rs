@@ -87,21 +87,11 @@ const TILE_W: f32 = 136.;
 const TILE_H: f32 = 220.;
 const SCALE: f32 = TILE_W / 484.;
 pub(crate) fn tile(i: usize) -> Vec2 {
-    if i < 7 {
-        vec2(102. + 166. * i as f32, 154.)
-    } else {
-        vec2(82. + 148. * (i - 7) as f32, 402.)
-    }
+    vec2(82. + 148. * (i % 8) as f32, 154. + 248. * (i / 8) as f32)
 }
 
 pub fn other_row(i: usize) -> usize {
-    let row = if i < 7 {
-        7..crate::Arcade::GAMES.len()
-    } else {
-        0..7
-    };
-    let x = tile(i).x;
-    row.min_by_key(|&j| (tile(j).x - x).abs() as u32).unwrap()
+    i ^ 8
 }
 
 pub fn choice(pos: Vec2) -> Option<usize> {
@@ -262,7 +252,7 @@ pub fn draw(gpu: &crate::Gpu, music: Settings, fullscreen: Option<bool>, vr: Opt
         let Vec2 { x, y } = tile(i);
         let edge = [
             MINT, 0xff96dd, 0xb8ef85, 0x79ccff, 0xff887e, 0x68eaff, 0xc5a1ff, 0xffad64, 0xbfef67,
-            0x65ffe6, GOLD, 0xffcc56, 0xff9971, 0x62ffab, 0x81ebff,
+            0x65ffe6, GOLD, 0xffcc56, 0xff9971, 0x62ffab, 0x81ebff, 0xffb580,
         ][i];
         let frame = rounded(x - TILE_W / 2., y, TILE_W, TILE_H, 18.);
         c.fill(
@@ -286,6 +276,7 @@ pub fn draw(gpu: &crate::Gpu, music: Settings, fullscreen: Option<bool>, vr: Opt
             [0xaa3c73, 0xff7551, 0xffc36e],
             [0x010b11, 0x042022, 0x064241],
             [0x101839, 0x553d91, 0xfd8981],
+            [0x13303f, 0x215956, 0x328275],
         ][i];
         c.gradient(
             &frame,
@@ -461,6 +452,8 @@ pub fn draw(gpu: &crate::Gpu, music: Settings, fullscreen: Option<bool>, vr: Opt
             );
             c.dot(x - 96., 441., 47., 0xc3d3e7, 255);
             c.dot(x - 101., 434., 41., PAPER, 255);
+        } else if i == 15 {
+            crate::bloom::marquee(&mut c, x);
         } else if i == 14 {
             c.dot(x + 111., 260., 78., 0xffcf88, 255);
         } else if i == 13 {
@@ -486,7 +479,9 @@ pub fn draw(gpu: &crate::Gpu, music: Settings, fullscreen: Option<bool>, vr: Opt
             0x1b1839,
             255,
         );
-        let title = if i == 14 {
+        let title = if i == 15 {
+            "Bloom Blocks"
+        } else if i == 14 {
             crate::cabinets::Kind::Marble.title()
         } else if i == 13 {
             crate::cabinets::Kind::Siege.title()
@@ -527,6 +522,7 @@ pub fn draw(gpu: &crate::Gpu, music: Settings, fullscreen: Option<bool>, vr: Opt
             "1–4 DRIVERS",
             "3D TANKS",
             "MARBLE RACE",
+            "BLOCK PUZZLE",
         ][i];
         c.text(&f.sans, genre, x, y + 202., 12., edge, 1.4);
         c.stroke(&frame, 1.8, 0x716794, 255);
@@ -743,6 +739,7 @@ pub fn scene(w: u32, h: u32, t: f32, selected: usize) -> Scene {
                 2.65,
                 t,
             ),
+            15 => sparkle(s, vec2(x + 57., 324.), 9., GOLD, t * 2.),
             14 => crate::cabinets::attract(s, crate::cabinets::Kind::Marble, x, t),
             13 => crate::cabinets::attract(s, crate::cabinets::Kind::Siege, x, t),
             11 => sparkle(s, vec2(x + 28., 343.), 15., PAPER, t * 4.),

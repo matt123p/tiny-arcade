@@ -68,6 +68,7 @@ pub const PANEL: [f32; 4] = [292., 74., 616., 652.];
 pub struct Board {
     rows: Vec<Row>,
     fastest: bool,
+    pub untimed: bool,
     view: View,
     pending_save: Option<[u8; 3]>,
     pub dirty: bool,
@@ -77,6 +78,12 @@ impl Board {
     pub fn load(file: &str) -> Self {
         let data = storage::load(file).unwrap_or_default();
         Self::decode(&data)
+    }
+    pub fn untimed(file: &str) -> Self {
+        Self {
+            untimed: true,
+            ..Self::load(file)
+        }
     }
     fn decode(data: &str) -> Self {
         Self::parse(data, false)
@@ -317,7 +324,7 @@ impl Board {
                         1.,
                     );
                 }
-                for i in 0..3 {
+                for (i, &initial) in row.initials.iter().enumerate() {
                     let x = 494. + i as f32 * 106.;
                     let hot = i == *cursor;
                     let col = if hot { MINT } else { MUTED };
@@ -325,7 +332,7 @@ impl Board {
                     c.fill(&rect, if hot { MINT } else { 0x213359 }, 255);
                     c.text(
                         text,
-                        &(row.initials[i] as char).to_string(),
+                        &(initial as char).to_string(),
                         x,
                         389.,
                         50.,
@@ -399,6 +406,8 @@ impl Board {
                 );
                 let (rank, name, level) = if self.fastest {
                     (400., 600., 0.)
+                } else if self.untimed {
+                    (380., 514., 645.)
                 } else {
                     (372., 468., 564.)
                 };
@@ -414,7 +423,7 @@ impl Board {
                     }
                     c.text(text, s, x, 211., 13., MINT, 2.);
                 }
-                if !self.fastest {
+                if !self.fastest && !self.untimed {
                     c.text(text, "TIME", time, 211., 13., MINT, 2.);
                 }
                 for i in 0..LIMIT {
@@ -429,7 +438,7 @@ impl Board {
                     }
                     let col = if i < 3 { GOLD } else { PAPER };
                     c.text(text, &format!("{:02}", i + 1), rank, y, 17., col, 1.);
-                    if !self.fastest {
+                    if !self.fastest && !self.untimed {
                         let duration = self
                             .rows
                             .get(i)

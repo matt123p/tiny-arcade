@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Bloom Blocks
+
+- Fit 20 different shapes into a garden and clear rows, columns and 3 × 3 squares. Preview points before placing a piece and collect bonuses for flowers and intersecting clears.
+- Choose untimed Free Play or a daily set of 18 pieces. [Bloom Blocks](README.md#bloom-blocks) saves both boards separately and supports undo, touch, keyboard and controller play.
+
 ### Marble Drift
 
 - Race a marble across six floating courses. Brake on the approach to ice, dodge moving sentries and collect clocks to carry extra time into the next race.

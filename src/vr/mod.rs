@@ -38,7 +38,7 @@ fn room(screen: Screen) -> Room {
         Screen::Prism => Room::Prism,
         Screen::Cabinet(Kind::Quarry) => Room::Quarry,
         Screen::Cabinet(Kind::Ferry) => Room::Ember,
-        Screen::Solitaire => Room::Desk,
+        Screen::Bloom | Screen::Solitaire => Room::Desk,
         Screen::Racing | Screen::Golf => Room::Garden,
         Screen::Reef => Room::Reef,
         Screen::Climb | Screen::Cabinet(Kind::Coil) | Screen::Crossing => Room::Garden,
@@ -174,9 +174,11 @@ impl Vr {
         {
             match actions.sample(
                 &self.session,
-                &self.space,
-                time,
-                seat,
+                input::TrackingFrame {
+                    base: &self.space,
+                    time,
+                    seat,
+                },
                 layout,
                 screen == Screen::Launcher,
                 &mut self.wall,
@@ -432,6 +434,7 @@ pub fn preview(gpu: &Gpu, scene: Scene, game: &str, eye: f32) -> tiny_skia::Pixm
             Screen::Racing
         }
         "golf" => Screen::Golf,
+        "bloom" => Screen::Bloom,
         "reef" => Screen::Reef,
         "climb" | "ascent" => Screen::Climb,
         "coil" | "cargo" => Screen::Cabinet(Kind::Coil),
@@ -446,7 +449,7 @@ pub fn preview(gpu: &Gpu, scene: Scene, game: &str, eye: f32) -> tiny_skia::Pixm
         -0.425
     } else if scene.layers.golf.is_some() {
         -0.35
-    } else if matches!(screen, Screen::Solitaire | Screen::Reef) {
+    } else if matches!(screen, Screen::Bloom | Screen::Solitaire | Screen::Reef) {
         -0.56
     } else {
         -0.08

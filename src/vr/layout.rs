@@ -46,7 +46,7 @@ impl Layout {
         self.cursor[3] == 1.
     }
     pub fn new(screen: Screen, layers: &Layers, mouse: Vec2) -> Self {
-        let desk = matches!(screen, Screen::Solitaire | Screen::Reef);
+        let desk = matches!(screen, Screen::Bloom | Screen::Solitaire | Screen::Reef);
         let mut l = Self {
             center: if desk {
                 [0., -0.317, -0.77, 0.96]
@@ -63,7 +63,7 @@ impl Layout {
                 mouse.y,
                 match screen {
                     Screen::Solitaire => 1.,
-                    Screen::Reef => 2.,
+                    Screen::Bloom | Screen::Reef => 2.,
                     _ => 0.,
                 },
                 if layers.scope.is_some() {
@@ -98,7 +98,7 @@ impl Layout {
             return l;
         }
         // Keep the garage, split screens and timing strip on one surface.
-        if screen == Screen::Racing {
+        if matches!(screen, Screen::Racing | Screen::Bloom) {
             return l;
         }
         if screen == Screen::Launcher {

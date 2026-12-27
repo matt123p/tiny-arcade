@@ -1034,8 +1034,8 @@ mod tests {
             r.devices(d);
             assert_eq!(r.capacity(), n);
             r.act(Action::Count(n));
-            for i in 0..n {
-                assert_eq!(r.seats[i], Device::Pad(i));
+            for (i, &seat) in r.seats[..n].iter().enumerate() {
+                assert_eq!(seat, Device::Pad(i));
             }
             r.key(KeyD, true);
             d.pads[n - 1].as_mut().unwrap().buttons = 1 << 15;
@@ -1054,9 +1054,9 @@ mod tests {
                 };
             }
             r.devices(d);
-            for i in 0..n {
-                assert_eq!(r.inputs[i].gas && r.inputs[i].left, i % 2 == 0);
-                assert_eq!(r.inputs[i].brake && r.inputs[i].right, i % 2 == 1);
+            for (i, input) in r.inputs[..n].iter().enumerate() {
+                assert_eq!(input.gas && input.left, i % 2 == 0);
+                assert_eq!(input.brake && input.right, i % 2 == 1);
             }
         }
         let mut r = Rally::new();

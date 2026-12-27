@@ -22,6 +22,12 @@ pub(crate) struct Hands {
     pub recenter: bool,
 }
 
+pub(super) struct TrackingFrame<'a> {
+    pub base: &'a xr::Space,
+    pub time: xr::Time,
+    pub seat: &'a Seat,
+}
+
 impl Hands {
     pub fn active(self) -> bool {
         self.stick.length() > crate::controller::STICK_DEAD_ZONE
@@ -188,13 +194,12 @@ impl Actions {
     pub fn sample(
         &mut self,
         session: &xr::Session<xr::Vulkan>,
-        base: &xr::Space,
-        time: xr::Time,
-        seat: &Seat,
+        frame: TrackingFrame<'_>,
         layout: Layout,
         launcher: bool,
         wall: &mut super::scores::Wall,
     ) -> xr::Result<Hands> {
+        let TrackingFrame { base, time, seat } = frame;
         session.sync_actions(&[(&self.set).into()])?;
         let null = xr::Path::NULL;
         let pressed = |action: &xr::Action<bool>| -> xr::Result<bool> {

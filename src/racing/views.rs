@@ -64,10 +64,10 @@ pub fn draw(scene: &mut Scene, r: &Rally, ending: bool) {
         2 => 1.04,
         _ => 0.89,
     };
-    for i in 0..players {
+    for (i, camera) in r.cameras[..players].iter().enumerate() {
         let (center, size) = panel(players, i);
         let half = size / (2. * zoom);
-        let focus = r.cameras[i].focus.clamp(half, world - half);
+        let focus = camera.focus.clamp(half, world - half);
         scene.camera(center, size, focus, zoom);
     }
     if players == 3 {

@@ -26,6 +26,7 @@ const layouts = {
   coil: [['Boost', 'Space']],
   golf: [['Putt', 'Space']],
   'golf-menu': [['Select', 'Space']],
+  bloom: [['Place', 'Space'], ['Next piece', 'KeyX'], ['Undo', 'KeyZ']],
   reef: [['Reveal', 'Space'], ['Flag', 'KeyF']],
 };
 const preference = 'tinyarcade:joystick';
@@ -74,7 +75,7 @@ export function installControls(canvas, setInputDevices, rallyDevices) {
     controls.hidden = !mobile && !connected;
     pad.hidden = !mobile || !toggle.checked ||
       (['garage','driving','resume','race'].includes(mode) && canvas.dataset.rallyTouch === 'off') ||
-      ['demo', 'launcher', 'about', 'cards', 'reef', 'board-paused', 'paused', 'scores'].includes(mode);
+      ['demo', 'launcher', 'about', 'cards', 'bloom', 'reef', 'board-paused', 'paused', 'scores'].includes(mode);
     controls.classList.toggle('compact', pad.hidden);
     document.body.classList.toggle('pad-on', !pad.hidden);
     document.querySelector('#bindings').hidden = !connected;
@@ -148,13 +149,14 @@ export function installControls(canvas, setInputDevices, rallyDevices) {
     const start = ['paused','board-paused'].includes(mode) ? 'KeyP' :
       ['launcher','resume','race'].includes(mode) ? 'Enter' : 'Escape';
     // Standard gamepad order: A/B/X/Y, shoulders, triggers, Select, Start.
-    const hasScores = ['shooter', 'climb', 'crossing', 'prism', 'pinball', 'tables', 'siege', 'siege-steer', 'volt', 'flight', 'marble', 'coil', 'cards'].includes(mode);
+    const hasScores = ['shooter', 'climb', 'crossing', 'prism', 'pinball', 'tables', 'siege', 'siege-steer', 'volt', 'flight', 'marble', 'bloom', 'coil', 'cards'].includes(mode);
     const select = hasScores ? 'KeyL' : undefined;
     mapping = [codes[0], 'Escape', codes[1], codes[2], codes[1], codes[0],
       codes[1], codes[0], select, start];
     if (mode === 'siege' || mode === 'siege-steer') mapping[3] = 'KeyC';
     stick.classList.toggle('twin', mode === 'siege');
     stick.setAttribute('aria-label', mode === 'siege' ? 'Independent tank treads' : 'Joystick');
+    if (mode === 'bloom') mapping[4] = 'KeyD';
     if (mode === 'pinball') mapping[5] = mapping[7] = codes[2];
     buttons.forEach((button, i) => {
       // Puddle Dash uses the on-canvas Start button and only needs movement during play.
@@ -218,7 +220,7 @@ export function installControls(canvas, setInputDevices, rallyDevices) {
   function directions(x, y, deadZone = stickThreshold) {
     if (mode === 'cards' || Math.hypot(x,y) < deadZone) return [];
     const keys = [];
-    const cardinal = ['launcher','about','scores','reef','coil','crossing','paused','board-paused'].includes(mode);
+    const cardinal = ['launcher','about','scores','reef','bloom','coil','crossing','paused','board-paused'].includes(mode);
     const threshold = cardinal ? 1 : .45;
     if (Math.abs(x) >= Math.abs(y) * threshold) keys.push(x < 0 ? 'ArrowLeft' : 'ArrowRight');
     if (Math.abs(y) > Math.abs(x) * threshold) keys.push(y < 0 ? 'ArrowUp' : 'ArrowDown');

@@ -70,8 +70,8 @@ fn buttons(r: &Rally) -> Vec<Button> {
             }
             add(Track(TRACKS.len() - 1), 120., 602., 52., "‹");
             add(Track(1), 414., 602., 52., "›");
-            for i in 0..r.players {
-                if !r.ready[i] {
+            for (i, &ready) in r.ready[..r.players].iter().enumerate() {
+                if !ready {
                     add(Vehicle(i, NAMES.len() - 1), car_x(i) - 65., 425., 37., "‹");
                     add(Vehicle(i, 1), car_x(i) + 65., 425., 37., "›");
                 }

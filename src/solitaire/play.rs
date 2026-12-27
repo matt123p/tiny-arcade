@@ -198,9 +198,9 @@ impl Play {
             lift: 0.,
         });
         let mut count = 0;
-        for row in 0..7 {
-            for i in row..7 {
-                let id = board.columns[i][row].0 as usize;
+        for row in 0..board.columns.len() {
+            for column in &board.columns[row..] {
+                let id = column[row].0 as usize;
                 let from = Pose {
                     xy: slot(Stock),
                     z: 50. - count as f32,
