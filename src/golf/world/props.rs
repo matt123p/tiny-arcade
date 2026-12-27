@@ -125,7 +125,7 @@ impl World {
             );
         }
     }
-    fn house(&mut self, f: Feature, t: f32, trim: u32) {
+    fn house(&mut self, f: Feature, t: f32, trim: u32, occupied: bool) {
         let mill = f.kind == Mill;
         let p = f.p;
         let at = |x: f32, y: f32, z: f32| p.extend(0.) + vec3(x, y, z);
@@ -196,7 +196,7 @@ impl World {
                         arch(k + 1, 0.56),
                         arch(k, 0.56),
                     ],
-                    TIMBER,
+                    if occupied { GOLD } else { TIMBER },
                     1.,
                 );
             }
@@ -275,8 +275,8 @@ impl World {
     fn ramp(&mut self, f: Feature) {
         let at = |x: f32, u: f32| (f.p + vec2(x, (u - 1.) * RUN)).extend(0.02 + u * LIP);
         for s in [-1., 1.] {
-            let a = at(s * 0.68, 0.);
-            let b = at(s * 0.68, 1.);
+            let a = at(s * RAMP_HALF_WIDTH, 0.);
+            let b = at(s * RAMP_HALF_WIDTH, 1.);
             self.tri([a, b, b - Vec3::Z * LIP], RED, 0.84);
             self.quad([a, b, at(s * 0.59, 1.), at(s * 0.59, 0.)], GOLD, 1.);
         }
@@ -389,18 +389,23 @@ impl World {
             }
         }
     }
-    fn tunnel(&mut self, f: Feature, g: &Golf) {
+    fn tunnel(&mut self, f: Feature, g: &Golf, occupied: bool) {
         let trim = COURSES[g.course].colors[2];
+        // Chase the shot along the outside of the pipe, including rollbacks.
+        let lit = g.motion.tunnel.map(|(u, _)| (u * 5.).round() as usize * 3);
         for i in 0..16 {
             let at = |k: usize, j: usize, r: f32| {
                 let a = j as f32 * TAU / 20.;
                 let p = f.bend(k as f32 / 16.);
                 (p + Vec2::X * (r * a.cos())).extend(0.025 + r * a.sin() * 1.32)
             };
+            let passing = occupied && lit == Some(i);
             let rib = i % 3 == 0;
             let r = if rib { 0.63 } else { 0.55 };
             for j in 0..10 {
-                let color = if rib {
+                let color = if passing {
+                    GOLD
+                } else if rib {
                     trim
                 } else if j % 2 == 0 {
                     0x254787
@@ -426,7 +431,7 @@ impl World {
                                 at(k, j + 1, r),
                                 at(k, j + 1, 0.51),
                             ],
-                            0x71ffff,
+                            if passing { GOLD } else { 0x71ffff },
                             1.,
                         );
                     }
@@ -441,10 +446,10 @@ impl World {
             );
         }
     }
-    pub(super) fn prop(&mut self, f: Feature, g: &Golf) {
+    pub(super) fn prop(&mut self, f: Feature, g: &Golf, occupied: bool) {
         match f.kind {
-            Tunnel => self.tunnel(f, g),
-            Mill | Cottage => self.house(f, g.time, COURSES[g.course].colors[2]),
+            Tunnel => self.tunnel(f, g, occupied),
+            Mill | Cottage => self.house(f, g.time, COURSES[g.course].colors[2], occupied),
             Jump => self.ramp(f),
             Loop => self.loop_track(f),
             _ => self.crossing(f, g.time),

@@ -301,7 +301,8 @@ impl World {
         let active = g.n == n;
         let start = self.vertices.len();
         self.garden(h, g, n);
-        self.playfield(g, h, n, vr, active);
+        let covered = active && g.phase != Phase::Choose && g.in_tunnel();
+        self.playfield(g, h, n, vr, active, covered);
         for v in &mut self.vertices[start..] {
             let point = vec2(v.p[0], v.p[1]) - self.origin;
             v.p[2] += h.surface(point).0;
@@ -328,7 +329,7 @@ impl World {
                 1.
             };
             let start = self.vertices.len();
-            if menu || !g.portal.is_some_and(portal::Transit::underground) {
+            if menu || (!covered && !g.portal.is_some_and(portal::Transit::underground)) {
                 self.golf_ball(center, r, g.orientation, shade);
             }
             self.ball = start..self.vertices.len();
@@ -380,7 +381,7 @@ impl World {
             a = b;
         }
     }
-    fn playfield(&mut self, g: &Golf, h: &Hole, n: usize, vr: bool, active: bool) {
+    fn playfield(&mut self, g: &Golf, h: &Hole, n: usize, vr: bool, active: bool, covered: bool) {
         let trim = COURSES[g.course].colors[2];
         self.dot(h.tee, 0.013, 0.25, 0x94e89f);
         for o in &h.objects {
@@ -455,7 +456,7 @@ impl World {
         }
         for f in [Some(h.feature), h.second].into_iter().flatten() {
             let start = self.vertices.len();
-            self.prop(f, g);
+            self.prop(f, g, covered);
             if active && f.animal() {
                 self.animals = start..self.vertices.len();
             }
@@ -562,16 +563,24 @@ impl World {
                 if p.x < left || p.x > right {
                     break;
                 }
-                self.dot(
-                    p,
-                    0.06,
-                    0.035,
-                    if i as f32 <= g.power * 24. {
-                        0xffff80
-                    } else {
-                        0x316453
-                    },
-                )
+                let lit = i as f32 <= g.power * 24.;
+                if let Some(height) = h.feature.ramp_height(p) {
+                    // Outline the dots against the cream chevrons.
+                    let start = self.vertices.len();
+                    self.dot(p, height + 0.056, 0.046, 0x192641);
+                    self.dot(
+                        p,
+                        height + 0.06,
+                        0.035,
+                        if lit { 0xffff80 } else { 0x607588 },
+                    );
+                    // Both desktop cameras and the headset use the same ramp.
+                    for v in &mut self.vertices[start..] {
+                        v.p[2] += (v.p[1] - self.origin.y - p.y) * stunts::LIP / stunts::RUN;
+                    }
+                } else {
+                    self.dot(p, 0.06, 0.035, if lit { 0xffff80 } else { 0x316453 });
+                }
             }
         }
         if g.delay > 0. && matches!(g.phase, Phase::Sunk | Phase::Play) {
@@ -598,7 +607,7 @@ impl World {
                 self.tower(p, z + 0.06, r * 1.6, [r, 0.], color, 4);
             }
         }
-        if g.phase != Phase::Sunk && !g.in_portal() {
+        if g.phase != Phase::Sunk && !g.in_portal() && !covered {
             let p = if g.phase == Phase::Choose {
                 h.tee
             } else {
@@ -617,6 +626,33 @@ impl World {
                     );
                 }
             }
+        }
+    }
+    // A short gauge beside the putter stays readable when the guide runs
+    // over a crest or ends early at a wall. Keep it fixed as the aim turns.
+    fn power_bar(&mut self, g: &Golf) {
+        self.origin = g.eye;
+        let center = vec3(0.70, 1.45, self.eye_height + 0.52);
+        let up = vec3(0., 0.55, 0.835);
+        let front = Vec3::X.cross(up);
+        let mut rect = |left, right, h: f32, lift, color| {
+            let point = |x: f32, y: f32| center + Vec3::X * x + up * y + front * lift;
+            self.quad(
+                [
+                    point(left, -h),
+                    point(right, -h),
+                    point(right, h),
+                    point(left, h),
+                ],
+                color,
+                1.,
+            );
+        };
+        rect(-0.27, 0.27, 0.04, 0., 0x192641);
+        rect(-0.25, 0.25, 0.022, 0.002, 0x506480);
+        rect(-0.25, 0.5 * g.power - 0.25, 0.022, 0.004, 0xffff80);
+        for x in [-0.125, 0., 0.125] {
+            rect(x - 0.004, x + 0.004, 0.022, 0.006, 0x192641);
         }
     }
     pub fn build(g: &Golf, vr: bool) -> Self {
@@ -793,6 +829,9 @@ impl World {
             let c = sign(0.74, 0.10);
             let d = sign(0.063, 0.10);
             m.vertices.extend([a, b, c, a, c, d]);
+            if g.ready() {
+                m.power_bar(g);
+            }
         }
         m
     }

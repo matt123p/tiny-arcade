@@ -46,6 +46,7 @@ pub const GUIDE_RADIUS: f32 = 0.035;
 pub const GUIDE_HEIGHT: f32 = 0.19;
 pub const LIP: f32 = 0.52;
 pub const RUN: f32 = 1.28;
+pub const RAMP_HALF_WIDTH: f32 = 0.68;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Feature {
@@ -80,6 +81,11 @@ impl Feature {
     }
     pub fn bend(self, u: f32) -> Vec2 {
         self.p + vec2(0.82 * (u * TAU * 0.5).cos(), 4. * u - 2.)
+    }
+    pub fn ramp_height(self, p: Vec2) -> Option<f32> {
+        let d = p - self.p;
+        (self.kind == Jump && d.x.abs() < RAMP_HALF_WIDTH && (-RUN..0.).contains(&d.y))
+            .then_some(LIP * (1. + d.y / RUN))
     }
     pub fn entry(self) -> Vec2 {
         match self.kind {
@@ -340,11 +346,10 @@ impl Golf {
                 if self.motion.vertical.is_some() {
                     return;
                 }
-                if d.x.abs() < 0.68
-                    && (-RUN..0.).contains(&d.y)
+                if let Some(height) = f.ramp_height(self.ball)
                     && (self.motion.height > 0. || self.velocity.y > 0.)
                 {
-                    self.motion.height = LIP * (1. + d.y / RUN);
+                    self.motion.height = height;
                     self.velocity.y -= ROLLING_GRAVITY * (LIP / RUN) * STEP;
                     self.set_roll();
                 } else if d.y < -RUN {

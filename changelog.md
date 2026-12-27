@@ -45,6 +45,7 @@
 - Finish nine holes with 45 balls in 4 minutes 30 seconds. A putt in motion can still finish when the clock reaches zero.
 - Scenery now hides the ball in both desktop and VR views. The side camera flies around obstacles and heads for the exit halfway through a covered passage. Watch the ball drop into a recessed cup. In VR, a quick fade takes you to the ball once it stops.
 - The side camera ignores passing animals. Warp rings pull the ball below a sliding door, then the camera flies to the exit to catch the launch.
+- A gold band follows the ball along the curved tunnel. Aim dots climb the jump ramp and a separate VR power bar shows shot strength beside the putter.
 - Pick any of ten themed nine-hole courses from the new Mini-Golf cabinet. The scorecard shows par and strokes for each hole, and your best round on each course stays on your device.
 - Time a putt through spinning windmill sails, dodge penguins or slip a shot under a hopping rabbit. Take a shortcut through a cottage or a curved tunnel, jump a moat or build enough speed to complete a loop-the-loop. Tapered barriers guide off-centre shots onto the track. Lose too much speed near the top and the ball falls off.
 - Play uphill and downhill on all 90 holes. Arrows point uphill and the overhead view shows the elevation profile. Deep sand slows shots that skirt the main obstacle. The ball now leaves a narrow groove in the rippled sand as it rolls.

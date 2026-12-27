@@ -221,7 +221,7 @@ Try **Pine Hollow** for a tour of the obstacles. Time a shot through the spinnin
 
 You can aim straight from the tee at each windmill, cottage, tunnel, ramp or loop. If a stream crosses the approach to a windmill or cottage, line up the wider bridge with the doorway. Time your shot so the ball reaches the windmill between sails.
 
-In side view, the camera flies around obstacles that block your view of the ball. While the ball is under a tunnel, cottage or windmill roof, follow the white dot on the elevation profile. The camera heads for the exit once the ball passes the halfway point. The floor slopes down toward the far opening. A weak shot into the low end can roll back out the way it came in.
+In side view, the camera flies around obstacles that block your view of the ball. While the ball is under a tunnel, cottage or windmill roof, follow the white dot on the elevation profile. The camera heads for the exit once the ball passes the halfway point. A gold band tracks the ball along the curved tunnel. The cottage and windmill arches light up while the ball is inside. The floor slopes down toward the far opening. A weak shot into the low end can roll back out the way it came in.
 
 The side camera stays steady when an animal walks in front of the ball. On Moonlit Ruins and Star Carnival, the pink warp ring pulls the ball into a shaft. Once the trap door closes, the camera flies to the [star hatch](docs/GolfPortal.png). The hatch slides open and launches the ball along its incoming line.
 
@@ -237,7 +237,7 @@ Ease off near the flag to let the ball roll over the rim and drop into the cup. 
 
 - **Mouse or touch** — Drag from the ball toward your target. Drag farther for more power. Release to putt, or drag back to the ball to cancel.
 - **Keyboard or gamepad** — Choose a course with left or right and press Enter or A. Aim with left and right, adjust power with up and down, then press Space or A to putt. The yellow dots and power bar grow with shot strength.
-- **VR** — Use the left stick to aim and adjust power. Squeeze the right trigger to putt. Once the ball settles, the view briefly fades and you land beside it in a ring of sparks. Hold the left trigger, point at the ground and release to teleport to the cyan marker. Hold X and use the stick to walk. Press Y to return to the ball. On Index, use left A and left B for walking and returning. The red flag marks your current hole.
+- **VR** — Use the left stick to aim and adjust power. The dotted guide follows the ramp and the bar beside the putter shows shot strength. Squeeze the right trigger to putt. Once the ball settles, the view briefly fades and you land beside it in a ring of sparks. Hold the left trigger, point at the ground and release to teleport to the cyan marker. Hold X and use the stick to walk. Press Y to return to the ball. On Index, use left A and left B for walking and returning. The red flag marks your current hole.
 - **Scorecard** — Press Esc, Start or right B to pause. Choose Resume, restart the round with R, or return to the course picker with C. M toggles effects.
 
 ### Course guide

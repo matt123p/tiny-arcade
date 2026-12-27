@@ -359,29 +359,43 @@ fn stereo_and_walk_change_the_course_view() {
     g.eye = world::offset(0);
     assert_ne!(left.data(), frame(&mut g, -0.032).data());
 
-    // Compare the identical covered shot with and without the ball. Keep
-    // the shadow, roof, lighting and camera fixed for both renders.
+    // Turning the stripe must change the open shot, but no pixels through
+    // the roof. Keep the tunnel lights and the camera fixed.
     let mut g = play(0, 5);
+    let open = frame(&mut g, 0.);
+    g.orientation = Quat::from_rotation_x(1.5);
+    assert!(open != frame(&mut g, 0.));
     g.ball = g.hole.feature.bend(0.5);
+    g.velocity = Vec2::Y * 3.;
     g.motion.tunnel = Some((0.5, 3.));
     let covered = frame(&mut g, 0.);
     covered.save_png("target/golf-tunnel.png").unwrap();
-    let mut scene = g.render(&gpu, w, h, true);
-    let world = scene.layers.golf.as_mut().unwrap();
-    world.vertices.drain(world.ball.clone());
-    let roof = preview.frame(
-        &gpu,
-        scene,
-        Screen::Golf,
-        View {
-            eye: Vec3::ZERO,
-            rotation: Quat::from_rotation_x(-0.35),
-            half_height: 0.78,
-            time: 0.,
-            level: 0.,
-        },
-    );
-    assert_eq!(covered.data(), roof.data());
+    g.orientation = Quat::IDENTITY;
+    assert!(covered == frame(&mut g, 0.));
+    g.ball = g.hole.feature.bend(0.2);
+    g.motion.tunnel = Some((0.2, 3.));
+    assert!(covered != frame(&mut g, 0.), "tunnel light did not move");
+
+    // The last quarter of the guide runs up the ramp on Pine Hollow 4.
+    // Check for visible changes on both the ramp and the separate gauge.
+    let mut g = play(0, 3);
+    g.power = 0.75;
+    let partial = frame(&mut g, 0.);
+    g.power = 1.;
+    let full = frame(&mut g, 0.);
+    full.save_png("target/golf-ramp.png").unwrap();
+    for (x, y, w, h) in [(306, 175, 28, 74), (383, 261, 141, 106)] {
+        let rect = tiny_skia::IntRect::from_xywh(x, y, w, h).unwrap();
+        let before = partial.clone_rect(rect).unwrap();
+        let after = full.clone_rect(rect).unwrap();
+        let changed = before
+            .pixels()
+            .iter()
+            .zip(after.pixels())
+            .filter(|(a, b)| a != b)
+            .count();
+        assert!(changed > 12, "power obscured at {rect:?}: {changed} pixels");
+    }
 }
 
 #[test]
@@ -1009,28 +1023,48 @@ fn fast_crests_launch_and_spin_is_conserved_in_flight() {
 }
 
 #[test]
-fn ball_crosses_the_pipe_in_both_views() {
-    let mut g = play(0, 5);
-    let f = g.hole.feature;
-    g.velocity = Vec2::Y * 3.;
-    for vr in [false, true] {
-        let vertices = |g: &Golf| world::World::build(g, vr).vertices.len();
-        g.ball = f.bend(0.) - Vec2::Y * 0.2;
-        let before = vertices(&g);
-        g.ball = f.bend(0.5);
-        g.motion.tunnel = Some((0.5, 3.));
-        assert_eq!(vertices(&g), before);
-        let mesh = world::World::build(&g, vr);
-        let origin = if vr { world::offset(g.n) } else { Vec2::ZERO };
-        let center = g.ball_center() + origin.extend(0.);
-        assert!(!mesh.ball.is_empty());
-        for v in &mesh.vertices[mesh.ball] {
-            assert!((Vec3::from(v.p).distance(center) - R).abs() < 0.0001);
-            assert!(v.color[0] < 2.);
+fn ball_and_shadow_hide_only_during_passage_in_both_views() {
+    for hole in [0, 2, 5] {
+        let mut g = play(0, hole);
+        let f = g.hole.feature;
+        let pipe = f.kind == Stunt::Tunnel;
+        let point = |u| {
+            if pipe {
+                f.bend(u)
+            } else {
+                f.p + Vec2::Y * ((2. * u - 1.) * stunts::FRONT)
+            }
+        };
+        g.velocity = Vec2::Y * 3.;
+        for vr in [false, true] {
+            let open = |g: &Golf| {
+                let mesh = world::World::build(g, vr);
+                let origin = if vr { world::offset(g.n) } else { Vec2::ZERO };
+                let center = g.ball_center() + origin.extend(0.);
+                assert!(!mesh.ball.is_empty());
+                for v in &mesh.vertices[mesh.ball.clone()] {
+                    assert!((Vec3::from(v.p).distance(center) - R).abs() < 0.0001);
+                    assert!(v.color[0] < 2.);
+                }
+                mesh.vertices.len() - mesh.ball.len()
+            };
+            g.ball = point(0.) - Vec2::Y * 0.2;
+            let before = open(&g);
+            g.ball = point(0.5);
+            g.motion.tunnel = pipe.then_some((0.5, 3.));
+            let covered = world::World::build(&g, vr);
+            assert!(covered.ball.is_empty());
+            assert!(covered.vertices.len() < before, "shadow still present");
+            assert!(
+                covered
+                    .vertices
+                    .iter()
+                    .any(|v| v.color == [1., 196. / 255., 72. / 255.])
+            );
+            g.motion.tunnel = None;
+            g.ball = point(1.) + Vec2::Y * 0.2;
+            assert_eq!(open(&g), before);
         }
-        g.motion.tunnel = None;
-        g.ball = f.bend(1.) + Vec2::Y * 0.2;
-        assert_eq!(vertices(&g), before);
     }
 }
 
