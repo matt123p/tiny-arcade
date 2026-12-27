@@ -4,6 +4,7 @@ mod orchard;
 pub use orchard::marquee as orchard_marquee;
 mod ferry;
 mod flight;
+mod flux;
 mod marble;
 mod quarry;
 mod siege;
@@ -55,6 +56,7 @@ pub enum Kind {
     Volt,
     Siege,
     Marble,
+    Flux,
 }
 
 impl Kind {
@@ -62,13 +64,14 @@ impl Kind {
         if self == Self::Volt { 0.62 } else { 0.36 }
     }
 
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::Quarry,
         Self::Ferry,
         Self::Coil,
         Self::Volt,
         Self::Siege,
         Self::Marble,
+        Self::Flux,
     ];
     pub fn title(self) -> &'static str {
         match self {
@@ -78,6 +81,7 @@ impl Kind {
             Self::Volt => "Volt Vixen",
             Self::Siege => "Vector Siege",
             Self::Marble => "Marble Drift",
+            Self::Flux => "Flux Fence",
         }
     }
     // Orchard Coil keeps the original coil storage keys for existing saves.
@@ -89,6 +93,7 @@ impl Kind {
             Self::Volt => "volt-scores.txt",
             Self::Siege => "siege-scores.txt",
             Self::Marble => "marble-scores.txt",
+            Self::Flux => "flux-scores.txt",
         }
     }
     fn mute_file(self) -> &'static str {
@@ -99,6 +104,7 @@ impl Kind {
             Self::Volt => "volt-mute.txt",
             Self::Siege => "siege-mute.txt",
             Self::Marble => "marble-mute.txt",
+            Self::Flux => "flux-mute.txt",
         }
     }
     fn playlist(self) -> &'static str {
@@ -109,6 +115,7 @@ impl Kind {
             Self::Volt => "volt-music.txt",
             Self::Siege => "siege-music.txt",
             Self::Marble => "marble-music.txt",
+            Self::Flux => "flux-music.txt",
         }
     }
     fn default_track(self) -> Theme {
@@ -119,6 +126,7 @@ impl Kind {
             Self::Volt => Theme::NeonUnderworld,
             Self::Siege => Theme::Lasers,
             Self::Marble => Theme::Techno,
+            Self::Flux => Theme::Stars,
         }
     }
     fn track(self, saved: Option<&str>) -> usize {
@@ -141,12 +149,14 @@ enum World {
     Volt(volt::Flight),
     Siege(siege::Arena),
     Marble(marble::Race),
+    Flux(flux::Field),
 }
 impl World {
     fn new(k: Kind, stage: u32) -> Self {
         match k {
             Kind::Quarry => Self::Quarry(quarry::Quarry::new(stage)),
             Kind::Ferry => Self::Ferry(ferry::Ferry::new(stage)),
+            Kind::Flux => Self::Flux(flux::Field::new(stage)),
             Kind::Marble => Self::Marble(marble::Race::new(stage)),
             Kind::Siege => Self::Siege(siege::Arena::new(stage)),
             Kind::Volt => Self::Volt(volt::Flight::new(stage)),
@@ -162,6 +172,7 @@ impl World {
                 siege::SKY,
             ),
             Self::Volt(v) => v.backdrop(c, fonts),
+            Self::Flux(_) => flux::backdrop(c, stage),
             Self::Marble(_) => marble::backdrop(c, stage),
             Self::Coil(g) => g.backdrop(c, stage),
         }
@@ -172,6 +183,7 @@ impl World {
             Self::Ferry(f) => f.draw(s, t, hit.is_some()),
             Self::Siege(_) => return,
             Self::Volt(v) => v.draw(s, t, hit.is_some()),
+            Self::Flux(g) => g.draw(s, t, hit),
             Self::Marble(r) => r.draw(s, t, hit),
             Self::Coil(g) => g.draw(s, t, hit, ready),
         }
@@ -185,6 +197,7 @@ impl World {
             Self::Ferry(f) => f.respawn(),
             Self::Siege(a) => a.respawn(),
             Self::Volt(v) => v.respawn(),
+            Self::Flux(g) => g.respawn(),
             Self::Marble(r) => r.respawn(),
             Self::Coil(g) => g.respawn(),
         }
@@ -581,6 +594,7 @@ impl Cabinet {
             World::Ferry(f) => f.step(&self.input, &mut self.events),
             World::Siege(a) => a.step(&self.input, &mut self.events),
             World::Volt(v) => v.step(&self.input, &mut self.events),
+            World::Flux(g) => g.step(&self.input, &mut self.events),
             World::Marble(r) => r.step(&self.input, &mut self.events),
             World::Coil(g) => g.step(&self.input, &mut self.events),
         };
@@ -711,6 +725,19 @@ impl Cabinet {
                     None,
                 )
             }
+            World::Flux(g) => (
+                0x111935,
+                "Claim 75% by cutting off areas away from the pink core.",
+                "Dodge the sparks. Release Draw to speed up. Stopping lights a fuse.",
+                gpu.prompts.choose(
+                    "Arrows / WASD Move    Space Cut    Hold for 2×",
+                    "Stick Move    ·    A Cut    ·    Hold for 2×",
+                    "Joystick Move    ·    Draw to cut    ·    Hold for 2×",
+                ),
+                "AREA %",
+                g.percent(),
+                Some("Field secured!"),
+            ),
             World::Marble(r) => (
                 0x171938,
                 "Reach six checkered finishes. Spare time carries over.",
@@ -818,7 +845,11 @@ impl Cabinet {
             ));
             self.display = Some(display);
         }
-        let mut s = Scene::arcade(w, h, true);
+        let mut s = if self.kind == Kind::Flux {
+            Scene::level_arcade(w, h)
+        } else {
+            Scene::arcade(w, h, true)
+        };
         // Draw behind the jet and pickups before their transparent glows write depth.
         if let World::Volt(v) = &self.world {
             if self.clear > 0. {
@@ -890,6 +921,7 @@ impl Cabinet {
             World::Ferry(f) => self.input = f.demo(),
             World::Siege(a) => self.input = a.demo(),
             World::Volt(v) => self.input = v.demo(),
+            World::Flux(g) => self.input = g.demo(),
             World::Marble(r) => self.input = r.demo(),
             World::Coil(g) => g.chase_fruit(),
         }
@@ -920,6 +952,7 @@ impl Cabinet {
                     World::Ferry(f) => c.input = f.demo(),
                     World::Siege(a) => c.input = a.demo(),
                     World::Volt(v) => c.input = v.demo(),
+                    World::Flux(g) => c.input = g.demo(),
                     World::Marble(r) => c.input = r.demo(),
                     World::Coil(g) => g.demo(i),
                 }
@@ -935,6 +968,7 @@ pub fn attract(s: &mut Scene, k: Kind, x: f32, t: f32) {
         Kind::Ferry => ferry::attract(s, x, t),
         Kind::Siege => siege::attract(s, x, t),
         Kind::Volt => volt::attract(s, x, t),
+        Kind::Flux => flux::attract(s, x, t),
         Kind::Marble => marble::attract(s, x, t),
         Kind::Coil => orchard::attract(s, x, t),
     }

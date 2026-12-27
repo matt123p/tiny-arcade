@@ -1,8 +1,8 @@
 # Tiny Arcade
 
-**16 games · Windows, Linux & macOS · Web browsers · Seated VR on Windows & Linux**
+**17 games · Windows, Linux & macOS · Web browsers · Seated VR on Windows & Linux**
 
-Race up to three friends in [Pocket Rally](#pocket-rally), roll through six courses in [Marble Drift](#marble-drift), drive a wireframe tank in [Vector Siege](#vector-siege), flip through ten tables in [Pinball](#pinball), blast through asteroid belts in [Comet Quarry](#comet-quarry), dodge trains in [Puddle Dash](#puddle-dash) or settle in for a hand of [Solitaire](#tiny-arcade-solitaire). Tiny Arcade brings [90 mini-golf holes](#mini-golf), twelve arcade games, [Bloom Blocks](#bloom-blocks), a reef full of mines and a deck of animated cards together in one free, open-source collection.
+Race up to three friends in [Pocket Rally](#pocket-rally), roll through six courses in [Marble Drift](#marble-drift), drive a wireframe tank in [Vector Siege](#vector-siege), flip through ten tables in [Pinball](#pinball), blast through asteroid belts in [Comet Quarry](#comet-quarry), dodge trains in [Puddle Dash](#puddle-dash) or settle in for a hand of [Solitaire](#tiny-arcade-solitaire). Tiny Arcade brings [90 mini-golf holes](#mini-golf), thirteen arcade games, [Bloom Blocks](#bloom-blocks), a reef full of mines and a deck of animated cards together in one free, open-source collection.
 
 **[Play now in your browser](https://matt123p.github.io/tiny-arcade/)** · [Build the desktop app](#build-and-run) · [Set up VR](#seated-vr-on-windows-and-linux)
 
@@ -10,7 +10,7 @@ Race up to three friends in [Pocket Rally](#pocket-rally), roll through six cour
 
 - **Play anywhere.** Jump straight in on a phone, tablet or computer with no install. The desktop app works offline, soundtrack included.
 - **Step inside the arcade.** In VR, play Solitaire at a desk overlooking the water or climb through eight changing landscapes in Acorn Ascent. Use motion controllers or stick with your gamepad.
-- **Make the top ten.** Chase a new personal best across twelve arcade games, then put your three initials on the local high-score table.
+- **Make the top ten.** Chase a new personal best across thirteen arcade games, then put your three initials on the local high-score table.
 - **Play your way.** Grab a controller, use a keyboard and mouse or tap the on-screen joystick. Switch games mid-deal and Solitaire will keep your place.
 
 ## Getting started
@@ -70,13 +70,13 @@ Sit facing forward. Press **F8** to recenter at any time. Keep the desktop mirro
 
 In Orchard Coil, the caterpillar’s rounded segments and the bevelled stones rise from the same grid, so you can judge collisions even when you lean to the side. Menus open in front of the playfield. Point at the floating controls and squeeze the right trigger to select one. Look for the four gold squares to return to the launcher. Prism Break keeps them on its separate right panel. The desktop mirror keeps the original mouse layout.
 
-Add a game flag such as `--vr --reef` to start directly. To inspect a single view without a headset, use `cargo run --locked -- --preview room.png --vr patrol`. Replace `patrol` with `solo 1 2.6`, `marble 3 0.8`, `siege 1 0.85`, `volt`, `prism`, `pinball 4 2.6`, `quarry`, `ferry`, `solitaire`, `bloom`, `reef`, `climb` or `coil`.
+Add a game flag such as `--vr --reef` to start directly. To inspect a single view without a headset, use `cargo run --locked -- --preview room.png --vr patrol`. Replace `patrol` with `solo 1 2.6`, `marble 3 0.8`, `flux 1 5.32`, `siege 1 0.85`, `volt`, `prism`, `pinball 4 2.6`, `quarry`, `ferry`, `solitaire`, `bloom`, `reef`, `climb` or `coil`.
 
 To preview a specific Acorn Ascent level, run `cargo run --locked -- --preview falls.png --vr ascent 3`. Use `--vr-left` or `--vr-right` in place of `--vr` in preview commands to inspect the two eye views.
 
 ### VR high scores
 
-Turn around in the launcher to see fourteen local score tables in two rows, in launcher order. Mini-Golf keeps a separate record on each course card. Point either controller at a table and squeeze and release its trigger. The table moves closer and the others dim. Click it again to put it back, or select another visible table. Solitaire shows the current draw mode once opened, and Reef Sweep shows the selected difficulty. Pinball shows the selected table. Looking at scores does not pause play.
+Turn around in the launcher to see fifteen local score tables in two rows, in launcher order. Mini-Golf keeps a separate record on each course card. Point either controller at a table and squeeze and release its trigger. The table moves closer and the others dim. Click it again to put it back, or select another visible table. Solitaire shows the current draw mode once opened, and Reef Sweep shows the selected difficulty. Pinball shows the selected table. Looking at scores does not pause play.
 
 ### VR motion controllers
 
@@ -309,6 +309,19 @@ Eat eight fruits to clear the garden. Each fruit earns 100 points and grows the 
 
 All three games start with three lives and pay 500 points per remaining life for clearing a stage. **P** pauses or resumes, **R** restarts while paused, **L** opens the scores, and **Esc** pauses during play. Press it again to return to the launcher.
 
+## Flux Fence
+
+![A gold rider turning across the open grid after claiming 52% of the field](docs/FluxFence.png)
+
+Steer the gold diamond around the glowing rim. Cut across the grid and reconnect to the rim to claim the side without the pink core. Reach **75%** to clear the stage. The gold tick below the field marks the target.
+
+- **Keyboard** — Move with the arrow keys or WASD. Hold **Space** while steering into open space to begin a cut. Try going straight up from the starting position.
+- **Controller or touch** — Steer with the stick, D-pad or on-screen joystick. Use **A** or **Draw** to cut.
+- **Scoring** — Keep holding Draw until you reconnect to earn 10 points per square. Release it for a faster blue line worth 5 points per square. Each enclosed star adds 500 points, and each remaining life adds 500 at stage clear.
+- **Hazards** — Avoid orange sparks on the rim. The pink core can break your unfinished line anywhere along its length. Crossing your own line costs a life. Stop mid-cut for a second and a fuse starts chasing you. A lost life erases the unfinished cut and preserves claimed territory.
+
+Launch with `--flux`. Press **P** to pause or **L** to check the local top ten.
+
 ## Marble Drift
 
 ![A blue marble crossing the ice above a narrow bridge on Glacier](docs/MarbleDrift.png)
@@ -485,7 +498,7 @@ Rescue the chick at the red flag across eight woodland stages. The route changes
 
 ## Arcade high scores
 
-Nova Patrol, Acorn Ascent, Puddle Dash, Volt Vixen, Prism Break, Comet Quarry, Ember Ferry, Marble Drift and Orchard Coil each keep a local top ten. Press **L** to open the table, or click **Best** where available. Opening it during play pauses the run. Press **Esc** to close the table, then **P** to resume.
+Nova Patrol, Acorn Ascent, Puddle Dash, Volt Vixen, Prism Break, Comet Quarry, Ember Ferry, Marble Drift, Flux Fence and Orchard Coil each keep a local top ten. Press **L** to open the table, or click **Best** where available. Opening it during play pauses the run. Press **Esc** to close the table, then **P** to resume.
 
 At game over, a qualifying score brings up the last initials you saved in any arcade game. Press **Return** to reuse them or type three letters to replace them. To edit one letter, use **← / →** to select it and **↑ / ↓** to cycle through A–Z. You can also click the arrows. Press **Return** to save or **Esc** to skip without changing the default. The table highlights your entry and shows your wave or stage. Earlier scores win ties.
 
@@ -503,7 +516,7 @@ Desktop saves are in the following folders.
 
 ![Three-letter arcade initials entry](docs/Initials.png)
 
-The tables start empty. Tiny Arcade stores confirmed entries in `nova-scores.txt`, `acorn-scores.txt`, `puddle-scores.txt`, `volt-scores.txt`, `siege-scores.txt`, `marble-scores.txt`, `bloom-scores.txt`, `bloom-daily-scores.txt`, `prism-scores.txt`, `quarry-scores.txt`, `ferry-scores.txt` and `coil-scores.txt` in the same folder as the Solitaire saves. Nova Patrol keeps its existing personal best separately.
+The tables start empty. Tiny Arcade stores confirmed entries in `nova-scores.txt`, `acorn-scores.txt`, `puddle-scores.txt`, `volt-scores.txt`, `siege-scores.txt`, `marble-scores.txt`, `flux-scores.txt`, `bloom-scores.txt`, `bloom-daily-scores.txt`, `prism-scores.txt`, `quarry-scores.txt`, `ferry-scores.txt` and `coil-scores.txt` in the same folder as the Solitaire saves. Nova Patrol keeps its existing personal best separately.
 
 ## Nova Patrol
 
@@ -611,6 +624,7 @@ cargo run --release --locked -- --siege
 cargo run --release --locked -- --volt
 cargo run --release --locked -- --golf
 cargo run --release --locked -- --vr --golf
+cargo run --release --locked -- --flux
 cargo run --release --locked -- --bloom
 cargo run --release --locked -- --reef
 cargo run --release --locked -- --rally
@@ -654,6 +668,6 @@ The [Tiny Arcade skill](skills/tinyarcade/SKILL.md) covers controls, menus, anim
 - `src/solitaire/` contains the Klondike rules, save replay, high scores, card art, animated themes and interface.
 - `src/render.rs`, `src/model.rs`, `src/canvas.rs`, `src/audio.rs` and `src/storage.rs` provide shared rendering, geometry, typography, sound and local saves. Font licences are in `assets/`.
 
-The preview command renders an isolated scene without updating saved games. For `marble`, `siege`, `volt`, `quarry`, `ferry` and `coil`, pass a stage number and optionally elapsed seconds. Omit seconds to see the start panel. For `battle`, `patrol`, `prism` and `breakout`, add a wave or court number and elapsed seconds (up to 30) to preview the animated scenery. Previews keep a fixed order so you can reproduce a screenshot. Levels 1–10 use the original colours, followed by ten each in Sunset, Lagoon, Electric Violet and Citrus. Try `battle 5 3.35` for the black hole or `breakout 8 3.5` for the mirrorball.
+The preview command renders an isolated scene without updating saved games. For `flux`, `marble`, `siege`, `volt`, `quarry`, `ferry` and `coil`, pass a stage number and optionally elapsed seconds. Omit seconds to see the start panel. For `battle`, `patrol`, `prism` and `breakout`, add a wave or court number and elapsed seconds (up to 30) to preview the animated scenery. Previews keep a fixed order so you can reproduce a screenshot. Levels 1–10 use the original colours, followed by ten each in Sunset, Lagoon, Electric Violet and Citrus. Try `battle 5 3.35` for the black hole or `breakout 8 3.5` for the mirrorball.
 
 Use `launcher` for the arcade, `patrol` for the Nova Patrol title screen or `battle` for a wave in progress. Use `initials` or `patrol-scores` for a sample score entry and table, and `climb` or `ascent` with an optional stage number from 1 to 8 for Acorn Ascent. Add elapsed seconds after the stage to capture a throw, as in `ascent 1 1.12`. Use `puddle` for the Puddle Dash start screen or `crossing` with an optional stage and elapsed seconds. Try `crossing 5 4.5` for snow or `crossing 7 4.75` for lightning. Try `volt 2 29.25` for the Tidal guardian. Use `prism` for a ready serve or `breakout` for a rally in progress. Try `shield 1 0.50` to see the wide paddle and a threatened force field, then `shield 1 0.86` to see it break. With no scene name it shows the opening Solitaire deal. Solitaire previews also accept a card design and actions such as `boats draw draw hint`, `modes`, `settings`, `scores` or `help`.

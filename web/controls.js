@@ -21,6 +21,7 @@ const layouts = {
   tables: [['Choose', 'Space']],
   pinball: [['Launch', 'Space'], ['Left', 'ShiftLeft'], ['Right', 'ShiftRight']],
   prism: [['Serve', 'Space']],
+  flux: [['Draw', 'Space']],
   marble: [['Brake', 'Space']],
   flight: [['Fire', 'Space']],
   coil: [['Boost', 'Space']],
@@ -149,7 +150,7 @@ export function installControls(canvas, setInputDevices, rallyDevices) {
     const start = ['paused','board-paused'].includes(mode) ? 'KeyP' :
       ['launcher','resume','race'].includes(mode) ? 'Enter' : 'Escape';
     // Standard gamepad order: A/B/X/Y, shoulders, triggers, Select, Start.
-    const hasScores = ['shooter', 'climb', 'crossing', 'prism', 'pinball', 'tables', 'siege', 'siege-steer', 'volt', 'flight', 'marble', 'bloom', 'coil', 'cards'].includes(mode);
+    const hasScores = ['shooter', 'climb', 'crossing', 'prism', 'pinball', 'tables', 'siege', 'siege-steer', 'volt', 'flight', 'flux', 'marble', 'bloom', 'coil', 'cards'].includes(mode);
     const select = hasScores ? 'KeyL' : undefined;
     mapping = [codes[0], 'Escape', codes[1], codes[2], codes[1], codes[0],
       codes[1], codes[0], select, start];
@@ -220,7 +221,7 @@ export function installControls(canvas, setInputDevices, rallyDevices) {
   function directions(x, y, deadZone = stickThreshold) {
     if (mode === 'cards' || Math.hypot(x,y) < deadZone) return [];
     const keys = [];
-    const cardinal = ['launcher','about','scores','reef','bloom','coil','crossing','paused','board-paused'].includes(mode);
+    const cardinal = ['launcher','about','scores','reef','flux','bloom','coil','crossing','paused','board-paused'].includes(mode);
     const threshold = cardinal ? 1 : .45;
     if (Math.abs(x) >= Math.abs(y) * threshold) keys.push(x < 0 ? 'ArrowLeft' : 'ArrowRight');
     if (Math.abs(y) > Math.abs(x) * threshold) keys.push(y < 0 ? 'ArrowUp' : 'ArrowDown');

@@ -583,7 +583,7 @@ impl Pinball {
             gpu.overlay(&art::overlay(&gpu.fonts, self, &hud));
             self.hud = Some(hud);
         }
-        let mut s = Scene::pinball(w, h);
+        let mut s = Scene::level_arcade(w, h);
         if self.menu {
             let p = tile(g.id);
             s.light(

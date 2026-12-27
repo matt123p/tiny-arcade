@@ -88,6 +88,9 @@ const ROTATION: &[DemoEntry] = &[
     ("Orchard Coil", 4, || {
         Game::Cabinet(Cabinet::demo(Kind::Coil, 1))
     }),
+    ("Flux Fence", 1, || {
+        Game::Cabinet(Cabinet::demo(Kind::Flux, 1))
+    }),
     ("Marble Drift", 1, || {
         Game::Cabinet(Cabinet::demo(Kind::Marble, 1))
     }),

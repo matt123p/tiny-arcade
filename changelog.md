@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Flux Fence
+
+- Claim 75% of the grid in [Flux Fence](README.md#flux-fence). Dodge sparks along the rim and keep the plasma core away from your unfinished line.
+- Hold Draw to double your territory points or release it to finish a cut faster. Enclose stars for bonus points.
+
 ### Bloom Blocks
 
 - Fit 20 different shapes into a garden and clear rows, columns and 3 × 3 squares. Preview points before placing a piece and collect bonuses for flowers and intersecting clears.

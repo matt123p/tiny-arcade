@@ -428,7 +428,7 @@ impl Arcade {
         self.sync_music();
         self.window.request_redraw();
     }
-    const GAMES: [Screen; 16] = [
+    const GAMES: [Screen; 17] = [
         Screen::Solitaire,
         Screen::Shooter,
         Screen::Climb,
@@ -445,6 +445,7 @@ impl Arcade {
         Screen::Cabinet(cabinets::Kind::Siege),
         Screen::Cabinet(cabinets::Kind::Marble),
         Screen::Bloom,
+        Screen::Cabinet(cabinets::Kind::Flux),
     ];
     // Consume the waking input so a tap on the demo cannot launch a game.
     fn wake_launcher(&mut self) -> bool {
@@ -793,6 +794,7 @@ impl Arcade {
             Screen::Cabinet(Kind::Quarry | Kind::Ferry) => "flight",
             Screen::Cabinet(Kind::Coil) => "coil",
             Screen::Cabinet(Kind::Marble) => "marble",
+            Screen::Cabinet(Kind::Flux) => "flux",
         }
     }
 
@@ -1449,8 +1451,11 @@ fn preview(file: &str, args: &[String]) {
             launcher::draw(&gpu, music::Settings::default(), Some(false), vr);
             launcher::scene(1200, 800, 1., 0)
         }
-        Some(mode @ ("marble" | "siege" | "volt" | "quarry" | "ferry" | "cargo" | "coil")) => {
+        Some(
+            mode @ ("flux" | "marble" | "siege" | "volt" | "quarry" | "ferry" | "cargo" | "coil"),
+        ) => {
             let kind = match mode {
+                "flux" => cabinets::Kind::Flux,
                 "marble" => cabinets::Kind::Marble,
                 "siege" => cabinets::Kind::Siege,
                 "volt" => cabinets::Kind::Volt,
@@ -1555,6 +1560,7 @@ fn main() {
             "--solitaire" => app.screen = Screen::Solitaire,
             "--pinball" => app.screen = Screen::Pinball,
             "--prism" | "--breakout" => app.screen = Screen::Prism,
+            "--flux" => app.screen = Screen::Cabinet(cabinets::Kind::Flux),
             "--marble" => app.screen = Screen::Cabinet(cabinets::Kind::Marble),
             "--siege" => app.screen = Screen::Cabinet(cabinets::Kind::Siege),
             "--volt" => app.screen = Screen::Cabinet(cabinets::Kind::Volt),

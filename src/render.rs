@@ -180,7 +180,8 @@ impl Scene {
     pub fn arcade(w: u32, h: u32, circuit: bool) -> Self {
         Self::arcade_scene(w, h, circuit, false)
     }
-    pub fn pinball(w: u32, h: u32) -> Self {
+    // Keep all layers at a consistent depth and draw lights after solid objects.
+    pub fn level_arcade(w: u32, h: u32) -> Self {
         Self::arcade_scene(w, h, true, true)
     }
     fn arcade_scene(w: u32, h: u32, circuit: bool, level_depth: bool) -> Self {

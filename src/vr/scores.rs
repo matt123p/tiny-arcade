@@ -9,10 +9,12 @@ use crate::{
 use glam::{vec2, vec3};
 use std::time::{Duration, Instant};
 
-pub(super) const SIZE: [u32; 3] = [3360, 1200, 1];
-const COLORS: [u32; 14] = [
+pub(super) const SIZE: [u32; 3] = [3840, 1200, 1];
+// Fit eight cards, including the outside edges, in the rear camera's view.
+const WALL_Z: f32 = 3.65;
+const COLORS: [u32; 15] = [
     MINT, 0xff96dd, 0xb8ef85, 0x79ccff, 0xff887e, 0x68eaff, 0xc5a1ff, 0xffad64, 0xbfef67, 0x65ffe6,
-    0xffcc56, 0x62ffab, 0x81ebff, 0xffb580,
+    0xffcc56, 0x62ffab, 0x81ebff, 0xffb580, 0x70ffdf,
 ];
 
 #[derive(PartialEq)]
@@ -74,7 +76,7 @@ impl Table {
 
     fn paint(&self, c: &mut Canvas, f: &Fonts, i: usize) {
         let accent = COLORS[i];
-        c.t = tiny_skia::Transform::from_translate((i % 7 * 480) as f32, (i / 7 * 600) as f32);
+        c.t = tiny_skia::Transform::from_translate((i % 8 * 480) as f32, (i / 8 * 600) as f32);
         c.gradient(
             &rounded(0., 0., 480., 600., 0.),
             0.,
@@ -138,7 +140,7 @@ impl Table {
     }
 }
 
-fn upload(gpu: &Gpu, renderer: &Renderer, tables: &[Table; 14]) {
+fn upload(gpu: &Gpu, renderer: &Renderer, tables: &[Table; 15]) {
     let mut c = Canvas::new(SIZE[0], SIZE[1], 1);
     for (i, t) in tables.iter().enumerate() {
         t.paint(&mut c, &gpu.fonts, i);
@@ -212,7 +214,7 @@ impl Arcade {
 #[derive(Clone, Copy, Default, bytemuck::Pod, bytemuck::Zeroable)]
 #[repr(C)]
 pub(super) struct Display {
-    poses: [[f32; 4]; 14],
+    poses: [[f32; 4]; 15],
     cursor: [f32; 4], // uv, hovered index + 1, focus amount
 }
 
@@ -220,9 +222,9 @@ pub(super) struct Display {
 pub(super) struct Wall {
     checked: Option<Instant>,
     saved: Option<solitaire::scores::HighScores>,
-    tables: Option<[Table; 14]>,
+    tables: Option<[Table; 15]>,
     focus: Option<usize>,
-    progress: [f32; 14],
+    progress: [f32; 15],
     last: f32,
     hover: Option<(usize, Vec2)>,
     pressed: [bool; 2],
@@ -248,9 +250,9 @@ impl Wall {
         let u = t * t * (3. - 2. * t);
         // Looking back, viewer right is seat-local negative X.
         let center = vec3(
-            (3. - (i % 7) as f32) * 0.91,
-            if i < 7 { 0.55 } else { -0.57 },
-            2.65,
+            ((if i < 8 { 3.5 } else { 3. }) - (i % 8) as f32) * 0.91,
+            if i < 8 { 0.55 } else { -0.57 },
+            WALL_Z,
         )
         .lerp(vec3(0., -0.03, 1.12), u);
         center.extend(0.84 + u * 0.1).to_array()
@@ -271,7 +273,7 @@ impl Wall {
         }
         let mut best = None;
         let mut depth = f32::INFINITY;
-        for i in 0..14 {
+        for i in 0..15 {
             let [x, y, z, w] = self.pose(i);
             let t = (z - origin.z) / dir.z;
             if t <= 0. || t >= depth {
@@ -322,7 +324,7 @@ mod tests {
     #[test]
     fn both_hands_can_pull_and_return_all_tables() {
         for hand in 0..2 {
-            for i in 0..14 {
+            for i in 0..15 {
                 let mut wall = Wall::default();
                 let far = ray(&wall, i, hand);
                 assert_eq!(wall.hit(far.0, far.1).unwrap().0, i);
@@ -330,7 +332,7 @@ mod tests {
                 assert!(!wall.input(hand, Some(far), false));
                 assert_eq!(wall.focus, Some(i));
                 wall.advance(0.19);
-                assert!((1.12..2.65).contains(&wall.pose(i)[2]));
+                assert!((1.12..WALL_Z).contains(&wall.pose(i)[2]));
                 wall.advance(0.4);
                 let close = ray(&wall, i, hand);
                 assert_eq!(wall.hit(close.0, close.1).unwrap().0, i);
