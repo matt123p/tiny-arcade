@@ -1,4 +1,5 @@
 mod art;
+mod camera;
 mod course;
 mod physics;
 mod stunts;
@@ -7,11 +8,16 @@ use stunts::{Feature, Motion, Stunt};
 use terrain::Terrain;
 pub(crate) mod world;
 use crate::{audio::Audio, launcher, pause, storage};
+use camera::{Camera, Follow};
 use course::*;
 use glam::{Quat, Vec2, Vec3, vec2};
 use winit::keyboard::KeyCode;
 
 const SAVE: &str = "golf-best.txt";
+const RIM: f32 = 0.195;
+const CUP_DEPTH: f32 = 0.34;
+const SPLASH_TIME: f32 = 0.78;
+const SUNK_TIME: f32 = 1.15;
 const HZ: u32 = 240;
 const STEP: f32 = 1. / HZ as f32;
 const BALLS: u16 = 45;
@@ -41,6 +47,10 @@ pub struct Golf {
     velocity: Vec2,
     spin: Vec3,
     orientation: Quat,
+    follow: Follow,
+    top: bool,
+    vr: bool,
+    lip: Vec2,
     hop: f32,
     ticks_left: u32,
     failed: bool,
@@ -85,6 +95,10 @@ impl Golf {
             velocity: Vec2::ZERO,
             spin: Vec3::ZERO,
             orientation: Quat::IDENTITY,
+            follow: Follow::default(),
+            top: false,
+            vr: false,
+            lip: Vec2::ZERO,
             hop: 0.,
             ticks_left: SECONDS * HZ,
             failed: false,
@@ -156,6 +170,7 @@ impl Golf {
         self.velocity = Vec2::ZERO;
         self.spin = Vec3::ZERO;
         self.delay = 0.;
+        self.follow = Follow::new(self);
         self.reset_aim();
         self.recall();
     }
@@ -237,6 +252,7 @@ impl Golf {
         if self.hop > 0. {
             self.recall();
         }
+        self.motion.exit_angle = 0.;
         self.velocity = self.direction() * self.power * 7.;
         self.set_roll();
         self.start = self.ball;
@@ -282,16 +298,29 @@ impl Golf {
         }
     }
     fn splash(&mut self) {
-        self.delay = 0.78;
+        self.delay = SPLASH_TIME;
         self.velocity = Vec2::ZERO;
         self.spin = Vec3::ZERO;
         self.motion = Motion::default();
         self.dirty = true;
         self.sound = Some((420., 75., 0.32));
     }
+    fn ball_center(&self) -> Vec3 {
+        let mut p = self.ball;
+        let mut height = self.motion.height + 0.035 + R;
+        if self.phase == Phase::Sunk {
+            // Roll over the lip before accelerating down to the bottom.
+            let t = SUNK_TIME - self.delay;
+            p = self.lip.lerp(self.hole.cup, (t / 0.16).clamp(0., 1.));
+            let fall = (t - 0.08).max(0.);
+            height -= (0.5 * physics::GRAVITY * fall * fall).min(CUP_DEPTH + 0.035);
+        } else if self.delay > 0. {
+            height -= R * (1. - self.delay / SPLASH_TIME);
+        }
+        p.extend(self.hole.surface(p).0 + height)
+    }
     fn can_drop(&self) -> bool {
         let to_cup = self.hole.cup - self.ball;
-        const RIM: f32 = 0.195;
         if self.motion.height > 0. || to_cup.length_squared() >= RIM * RIM {
             return false;
         }
@@ -362,6 +391,7 @@ impl Golf {
         }
         let old = self.ball;
         let airborne = self.motion.vertical.is_some();
+        let old_height = self.motion.height;
         self.travel();
         self.feature_hit(feature, old);
         if self.motion.rail.is_some() || self.motion.tunnel.is_some() {
@@ -419,6 +449,18 @@ impl Golf {
             let d = delta.length();
             if o.kind.solid() {
                 if d < o.r + R {
+                    // A ball falling out of the loop can land on top of a
+                    // spring. Rebound upwards instead of ejecting it sideways.
+                    if o.kind == Kind::Spring
+                        && old_height > 0.34
+                        && let Some(vz) = self.motion.vertical
+                        && vz < -0.5
+                    {
+                        self.motion.height = 0.34;
+                        self.motion.vertical = Some(-vz * 0.5);
+                        self.sound = Some((320., 660., 0.06));
+                        continue;
+                    }
                     let normal = delta.try_normalize().unwrap_or(Vec2::Y);
                     self.ball += normal * (o.r + R - d);
                     let surface = if o.kind == Kind::Slider {
@@ -496,7 +538,8 @@ impl Golf {
         }
         if self.can_drop() {
             self.enter(Phase::Sunk);
-            self.delay = 1.15;
+            self.delay = SUNK_TIME;
+            self.lip = self.ball;
             self.ball = self.hole.cup;
             self.velocity = Vec2::ZERO;
             self.spin = Vec3::ZERO;
@@ -539,6 +582,7 @@ impl Golf {
             while self.rest >= STEP {
                 self.rest -= STEP;
                 self.step();
+                Follow::advance(self);
                 if self.phase == Phase::Result {
                     break;
                 }
@@ -559,14 +603,7 @@ impl Golf {
             self.dirty = true
         }
         if self.drag && self.ready() {
-            let d = p - self.ball_screen();
-            // Undo the map projection at the target, including lateral break.
-            let target = self.ball + vec2(d.y, d.x) / 80.;
-            let mut flat = target;
-            for _ in 0..3 {
-                flat.x = target.x
-                    + world::LIFT * (self.hole.surface(flat).0 - self.hole.surface(self.ball).0);
-            }
+            let flat = Camera::new(self).aim_point(p, &self.hole);
             self.aim = (flat.x - self.ball.x).atan2(flat.y - self.ball.y);
             self.power = (flat.distance(self.ball) / 4.).clamp(0.05, 1.)
         }
@@ -601,6 +638,9 @@ impl Golf {
             if launcher::hit(p, 1041., 398., 72., 72.) {
                 return Some(ArrowRight);
             }
+        }
+        if self.phase == Phase::Play && !self.vr && launcher::hit(p, 1082., 670., 168., 44.) {
+            return Some(KeyV);
         }
         if self.phase == Phase::Play && launcher::hit(p, 963., 48., 130., 44.) {
             return Some(KeyP);
@@ -647,7 +687,12 @@ impl Golf {
                 ArrowRight | KeyD => self.held[1] = down,
                 ArrowUp | KeyW => self.held[2] = down,
                 ArrowDown | KeyS => self.held[3] = down,
-                KeyX => {
+                KeyV | KeyX if down && !self.vr => {
+                    self.top = !self.top;
+                    self.drag = false;
+                    self.dirty = true;
+                }
+                KeyX if self.vr => {
                     self.walk = down;
                     self.hop = 0.;
                 }
@@ -693,12 +738,21 @@ impl Golf {
         g.course = number(1).min(9);
         if args.get(1).is_some() {
             g.begin(number(2).min(8));
+            g.top = args.iter().any(|a| a == "top");
             if let Some(t) = args.get(3).and_then(|s| s.parse::<f32>().ok()) {
                 if matches!(g.hole.feature.kind, Stunt::Jump | Stunt::Loop) {
                     g.power = 1.;
                 }
                 g.shoot();
-                g.tick(t.clamp(0., 8.), None);
+                // Replay the same visibility checks a live shot receives.
+                let mut remaining = t.clamp(0., 8.);
+                while remaining > 0. {
+                    let mesh = world::World::build(&g, false);
+                    Follow::check_view(&mut g, &mesh);
+                    let dt = remaining.min(1. / 60.);
+                    g.tick(dt, None);
+                    remaining -= dt;
+                }
             }
         }
         g

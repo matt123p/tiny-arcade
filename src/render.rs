@@ -305,6 +305,23 @@ impl Scene {
         std::mem::size_of_val(self.vertices.as_slice()) as u64 <= VERTEX_BUFFER_BYTES
     }
 
+    // XY is relative to the canvas centre. Pass clip W in the unused UV
+    // channel for perspective clipping and perspective-correct shading.
+    pub fn projected_mesh(&mut self, mesh: &[WorldVertex], project: impl Fn(Vec3) -> glam::Vec4) {
+        let scale = vec2(2., -2.) / self.extent;
+        self.vertices.extend(mesh.iter().map(|v| {
+            let clip = project(Vec3::from(v.p));
+            let [r, g, b] = v.color;
+            Vertex {
+                position: [clip.x * scale.x, clip.y * scale.y, clip.z],
+                uv: [clip.w, 0.],
+                tint: [r, g, b, 1.],
+                kind: -39,
+                stereo_mm: 0.,
+            }
+        }));
+    }
+
     // Orthographic mesh vertices. XY is in screen units, Z is distance toward the camera.
     pub fn triangle(&mut self, points: [Vec3; 3], rgba: [f32; 4]) {
         self.relief_triangle(points, [rgba; 3], [0.; 3]);

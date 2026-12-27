@@ -18,6 +18,7 @@ struct Varying {
 @vertex fn vs(@location(0) pos:vec3f, @location(1) uv:vec2f,
               @location(2) tint:vec4f, @location(3) kind:i32,
               @location(4) camera:vec3f, @location(5) plane:f32) -> Varying {
+    if kind == -39 { return Varying(vec4f(pos,uv.x),vec2f(0.),tint,-1); }
     var xy=pos.xy;
     if relief.w<0. && kind == -35 && uv.y>0. { xy=vec2f(-2.); }
     if relief.w>0. {

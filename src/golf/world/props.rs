@@ -303,15 +303,41 @@ impl World {
         }
     }
     fn loop_track(&mut self, f: Feature) {
-        let entry = f.track(0.).0;
-        self.strip(entry - Vec2::Y * 0.79, entry, 0.72, 0.028, GOLD);
-        for i in 0..3 {
-            let p = entry - Vec2::Y * (0.18 + i as f32 * 0.215);
-            for s in [-1., 1.] {
+        let entry = f.entry();
+        for side in [-1., 1.] {
+            let guide = f.guide(side);
+            for &[a, b] in guide.array_windows() {
+                let center = |p: Vec2| vec2(entry.x, p.y);
+                self.quad(
+                    [center(a), a, b, center(b)].map(|v| v.extend(0.028)),
+                    GOLD,
+                    1.,
+                );
+                let edge = (b - a).normalize().perp() * GUIDE_RADIUS;
+                for s in [-1., 1.] {
+                    let [u, v] = [a, b].map(|p| p + edge * s);
+                    self.quad(
+                        [
+                            u.extend(0.02),
+                            v.extend(0.02),
+                            v.extend(GUIDE_HEIGHT),
+                            u.extend(GUIDE_HEIGHT),
+                        ],
+                        RED,
+                        0.80,
+                    );
+                }
+                self.strip(a, b, 2. * GUIDE_RADIUS, GUIDE_HEIGHT, CREAM);
+            }
+            for p in guide {
+                self.tower(p, 0., GUIDE_HEIGHT, [GUIDE_RADIUS; 2], RED, 10);
+            }
+            for i in 0..3 {
+                let p = entry - Vec2::Y * (0.49 + i as f32 * 0.36);
                 self.strip(
-                    p + vec2(0., 0.08),
-                    p + vec2(s * 0.24, -0.04),
-                    0.055,
+                    p + vec2(0., 0.07),
+                    p + vec2(side * (0.11 + 0.064 * i as f32), -0.04),
+                    0.052,
                     0.035,
                     INK,
                 )

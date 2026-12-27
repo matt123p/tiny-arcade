@@ -1,4 +1,3 @@
-pub const LIFT: f32 = 0.34;
 // Shared low-poly geometry. Z is height here. The headset camera converts
 // (across, along, height) to OpenXR's (right, up, back).
 mod garden;
@@ -6,6 +5,10 @@ mod props;
 use super::*;
 use glam::{Vec3, vec3};
 use std::f32::consts::TAU;
+// The turf, surrounding ground and cup share one rectangular cutout.
+const CUP_ROWS: std::ops::Range<f32> = 10.75..11.5;
+const CUT: f32 = 0.32;
+
 pub fn offset(n: usize) -> Vec2 {
     let row = n / 3;
     let col = if row == 1 { 2 - n % 3 } else { n % 3 };
@@ -14,9 +17,11 @@ pub fn offset(n: usize) -> Vec2 {
 use crate::render::WorldVertex as Vertex;
 pub struct World {
     pub vertices: Vec<Vertex>,
+    pub(super) ball: std::ops::Range<usize>,
     #[cfg(any(target_os = "linux", target_os = "windows"))]
     pub eye: Vec2,
     pub eye_height: f32,
+    #[cfg(any(target_os = "linux", target_os = "windows"))]
     pub blink: f32,
     marker_height: f32,
     #[cfg(any(target_os = "linux", target_os = "windows"))]
@@ -98,7 +103,7 @@ impl World {
     fn landmark(&mut self, p: Vec2, g: &Golf) {
         let [ground, turf, trim, _] = COURSES[g.course].colors;
         let s = 0.84 + 0.18 * (p.y * 3.).cos();
-        self.dot(p, 0.005, 0.68, ground);
+        self.dot(p + vec2(0.15, 0.10), 0.005, 0.74, (ground >> 1) & 0x7f7f7f);
         match g.course {
             0 | 3 => {
                 let start = self.vertices.len();
@@ -236,66 +241,77 @@ impl World {
             }
         }
     }
-    // Oblique desktop view of tall obstacles, with the base kept on
-    // the exact overhead aiming plane. Show the loop from the side.
-    fn projection(kind: Stunt) -> Vec2 {
-        match kind {
-            Stunt::Loop => vec2(-0.96, 0.04),
-            Stunt::Mill | Stunt::Cottage => vec2(-0.37, 0.61),
-            _ => vec2(-0.65, 0.39),
+    // Keep the ground plane out of the wells, including on level greens.
+    fn ground(&mut self, min: Vec2, max: Vec2, color: u32) {
+        let a = vec2(min.x, max.y);
+        let b = vec2(max.x, min.y);
+        self.quad([min, b, max, a].map(|p| p.extend(0.)), color, 1.);
+    }
+
+    fn cup(&mut self, p: Vec2, turf: u32) {
+        // Match the gap left by the three rows of turf around the pin.
+        let corner = |i: usize| {
+            let a = [
+                vec2(-CUT, CUP_ROWS.start - p.y),
+                vec2(CUT, CUP_ROWS.start - p.y),
+                vec2(CUT, CUP_ROWS.end - p.y),
+                vec2(-CUT, CUP_ROWS.end - p.y),
+            ];
+            let side = (i / 8) % 4;
+            a[side].lerp(a[(side + 1) % 4], (i % 8) as f32 / 8.)
+        };
+        for i in 0..32 {
+            let [a, b] = [corner(i), corner(i + 1)];
+            let [u, v] = [a.normalize(), b.normalize()];
+            let band = |r: f32, z: f32| [(p + u * r).extend(z), (p + v * r).extend(z)];
+            let [c, d] = band(0.24, 0.012);
+            let [e, f] = band(RIM, 0.022);
+            let [j, k] = band(RIM, -0.05);
+            let [l, m] = band(RIM, -CUP_DEPTH);
+            self.quad(
+                [(p + a).extend(0.01), (p + b).extend(0.01), d, c],
+                turf,
+                0.95,
+            );
+            self.quad([c, d, f, e], 0xfff9df, 1.);
+            self.quad([e, f, k, j], 0x8ba3aa, 0.71 + u.x * 0.22);
+            self.quad([j, k, m, l], 0x284055, 0.67 + u.x * 0.26);
+            self.tri([p.extend(-CUP_DEPTH), l, m], 0x091321, 1.);
         }
     }
     fn green(&mut self, g: &Golf, h: &Hole, n: usize, vr: bool) {
         let active = g.n == n;
         let start = self.vertices.len();
-        self.garden(h, g, vr, n);
+        self.garden(h, g, n);
         self.playfield(g, h, n, vr, active);
-        // Project the same surface vertically in VR and obliquely on the map.
         for v in &mut self.vertices[start..] {
             let point = vec2(v.p[0], v.p[1]) - self.origin;
-            let z = h.surface(point).0;
-            if vr {
-                v.p[2] += z;
-            } else {
-                v.p[0] -= LIFT * z;
-            }
+            v.p[2] += h.surface(point).0;
         }
-        self.retaining_walls(h, g, vr);
-        // Apply the slope once at the centre. Deforming individual vertices
-        // with the ground would squash the sphere on ramps.
-        if active && g.phase != Phase::Sunk {
+        self.retaining_walls(h, g);
+        if active {
+            // Apply the slope at the centre only so the ball stays round.
             let menu = g.phase == Phase::Choose;
-            let mut p = if menu { h.tee } else { g.ball };
-            let r = if !menu && g.delay > 0. {
-                R * g.delay / 0.78
+            let mut center = if menu {
+                h.tee.extend(h.surface(h.tee).0 + 0.035 + R)
+            } else {
+                g.ball_center()
+            };
+            center += self.origin.extend(0.);
+            let r = if g.phase == Phase::Play && g.delay > 0. {
+                R * g.delay / SPLASH_TIME
             } else {
                 R
             };
-            let mut lift = if menu { 0. } else { g.motion.height };
-            if !menu && let Some((a, _)) = g.motion.rail {
-                p.y -= a.sin() * r;
-                lift += r * (a.cos() - 1.);
-            }
-            let ground = h.surface(p).0;
-            let center = if vr {
-                (p + self.origin).extend(ground + 0.035 + lift + r)
+            let below = (h.surface(h.cup).0 - center.z).max(0.);
+            let shade = if g.phase == Phase::Sunk {
+                1. - 0.55 * below / (CUP_DEPTH - R)
             } else {
-                (p - Vec2::X * LIFT * ground + Self::projection(h.feature.kind) * lift)
-                    .extend(3.54 + r)
+                1.
             };
-            // Keep tracking the shot as it emerges on the far side. The
-            // roof can still hide it from the old stance until the return.
-            let f = h.feature;
-            let eye = g.eye - self.origin;
-            let behind = matches!(f.kind, Stunt::Tunnel | Stunt::Mill | Stunt::Cottage)
-                && (p.y - f.p.y) * (eye.y - f.p.y) < 0.
-                && (eye.lerp(p, (f.p.y - eye.y) / (p.y - eye.y)).x - f.p.x).abs() < stunts::SPAN;
-            self.golf_ball(
-                center,
-                r,
-                g.orientation,
-                vr && !menu && (g.in_tunnel() || behind),
-            );
+            let start = self.vertices.len();
+            self.golf_ball(center, r, g.orientation, shade);
+            self.ball = start..self.vertices.len();
         }
         if vr {
             // Ease the virtual floor down towards the paths between holes.
@@ -311,7 +327,7 @@ impl World {
             }
         }
     }
-    fn golf_ball(&mut self, center: Vec3, radius: f32, rotation: Quat, covered: bool) {
+    fn golf_ball(&mut self, center: Vec3, radius: f32, rotation: Quat, shade: f32) {
         // Paint a blue alignment band and a red pip on the rotating shell.
         // Light stays fixed in world space as the marks turn past it.
         let sample = |i: usize, j: usize| {
@@ -326,10 +342,8 @@ impl World {
             } else {
                 0xffffff
             };
-            let mut color = rgb(paint).map(|x| x * (0.61 + 0.39 * light) + 0.06 * light.powi(12));
-            if covered {
-                color[0] += 2.;
-            }
+            let color =
+                rgb(paint).map(|x| shade * (x * (0.61 + 0.39 * light) + 0.06 * light.powi(12)));
             Vertex {
                 p: (center + normal * radius).into(),
                 color,
@@ -414,23 +428,10 @@ impl World {
             }
         }
         for f in [Some(h.feature), h.second].into_iter().flatten() {
-            let start = self.vertices.len();
             self.prop(f, g);
-            if !vr {
-                for v in &mut self.vertices[start..] {
-                    let z = v.p[2];
-                    let offset = Self::projection(f.kind) * z;
-                    // A facade projects beyond its foundations on the map.
-                    // Sample the slope at its foot so the roof stays straight.
-                    let base = vec2(v.p[0], v.p[1]);
-                    v.p[0] += offset.x + LIFT * (h.surface(base + offset).0 - h.surface(base).0);
-                    v.p[1] += offset.y;
-                }
-            }
         }
-        self.dot(h.cup, 0.025, 0.24, 0xffffff);
-        self.dot(h.cup, 0.026, 0.202, 0x0a1826);
-        let pole = h.cup + Vec2::Y * 0.19;
+        self.cup(h.cup, COURSES[g.course].colors[1]);
+        let pole = h.cup + Vec2::Y * 0.22;
         let flag = if active { 0xff3858 } else { 0xffcb62 };
         if vr {
             // Numbered tee markers help visitors navigate the whole course.
@@ -480,25 +481,25 @@ impl World {
                     1.,
                 );
             }
-            self.tower(pole, 0., 1.68, [0.023; 2], 0xffffff, 6);
+        }
+        let overhead = !vr && (g.top || g.vr) && g.phase != Phase::Choose;
+        if overhead {
+            self.strip(pole, pole - Vec2::X * 0.935, 0.035, 1.48, 0xffffff);
         } else {
-            let tip = pole - Vec2::X * 0.91;
-            self.strip(pole, tip, 0.04, 0.22, 0xffffff);
+            self.tower(pole, 0., 1.68, [0.023; 2], 0xffffff, 6);
         }
         let time = g.time + n as f32 * 0.43;
         let cloth = |u: f32| {
             let wave = pennant(u, time);
             let half = 0.185 * (1. - u);
-            if vr {
-                let p = pole.extend(1.495) + wave;
-                [p + Vec3::Z * half, p - Vec3::Z * half]
-            } else {
-                let p = pole + vec2(-0.725 - wave.z, wave.x * 0.82);
-                [
-                    (p - Vec2::X * half).extend(0.24),
-                    (p + Vec2::X * half).extend(0.24),
-                ]
+            if overhead {
+                // A vertical flag is edge-on in the overhead view. Lay the
+                // pennant out beside the pin, keeping the cup unobstructed.
+                let p = (pole + vec2(-0.75 - wave.z, wave.x * 0.8)).extend(1.49);
+                return [p + Vec3::X * half, p - Vec3::X * half];
             }
+            let p = pole.extend(1.495) + wave;
+            [p + Vec3::Z * half, p - Vec3::Z * half]
         };
         let mut edge = cloth(0.);
         for i in 1..=10 {
@@ -519,11 +520,9 @@ impl World {
             self.strip(p - side * 0.24, p + side * 0.24, 0.11, 0.12, 0x192d48);
             self.strip(p - side * 0.22, p + side * 0.22, 0.074, 0.13, 0xdde8fa);
             self.strip(p - dir * 0.046, p + dir * 0.046, 0.028, 0.14, 0x172337);
-            if vr {
-                let heel = p - side * 0.18;
-                self.tower(heel, 0.13, 0.73, [0.014; 2], 0xdde8fa, 7);
-                self.tower(heel, 0.86, 0.28, [0.024; 2], 0x173648, 7);
-            }
+            let heel = p - side * 0.18;
+            self.tower(heel, 0.13, 0.73, [0.014; 2], 0xdde8fa, 7);
+            self.tower(heel, 0.86, 0.28, [0.024; 2], 0x173648, 7);
             for i in 1..=24 {
                 let p = g.ball + g.direction() * (0.16 + i as f32 * 0.125);
                 if !(0.0..12.0).contains(&p.y) {
@@ -547,7 +546,10 @@ impl World {
         }
         if g.delay > 0. && matches!(g.phase, Phase::Sunk | Phase::Play) {
             let sunk = g.phase == Phase::Sunk;
-            let t = 1. - g.delay / if sunk { 1.15 } else { 0.78 };
+            let t = 1. - g.delay / if sunk { SUNK_TIME - 0.3 } else { SPLASH_TIME };
+            if t < 0. {
+                return;
+            }
             let count = if sunk && g.score[g.n] == 1 { 60 } else { 26 };
             for i in 0..count {
                 let a = i as f32 * 2.4;
@@ -562,16 +564,8 @@ impl World {
                 } else {
                     0x91ffff
                 };
-                let p = if vr { p } else { p - Vec2::X * z * 0.44 };
                 let r = 0.047 * (1. - t * t);
-                self.tower(
-                    p,
-                    if vr { z + 0.06 } else { 3.6 },
-                    r * 1.6,
-                    [r, 0.],
-                    color,
-                    4,
-                );
+                self.tower(p, z + 0.06, r * 1.6, [r, 0.], color, 4);
             }
         }
         if g.phase != Phase::Sunk {
@@ -598,27 +592,27 @@ impl World {
     pub fn build(g: &Golf, vr: bool) -> Self {
         let [ground, _, _, _sky] = COURSES[g.course].colors;
         let mut m = Self {
-            vertices: Vec::with_capacity(if vr { 80000 } else { 6000 }),
+            vertices: Vec::with_capacity(if vr { 180000 } else { 40000 }),
+            ball: 0..0,
             origin: Vec2::ZERO,
             #[cfg(any(target_os = "linux", target_os = "windows"))]
             eye: g.eye,
             eye_height: 0.,
+            #[cfg(any(target_os = "linux", target_os = "windows"))]
             blink: ((BLINK - (g.hop - ARRIVAL).abs()) / (0.85 * BLINK)).clamp(0., 1.),
             marker_height: 0.,
             #[cfg(any(target_os = "linux", target_os = "windows"))]
             sky: rgb(_sky),
         };
         if vr {
-            m.quad(
-                [
-                    vec3(-120., -100., 0.),
-                    vec3(120., -100., 0.),
-                    vec3(120., 120., 0.),
-                    vec3(-120., 120., 0.),
-                ],
-                ground,
-                1.,
-            );
+            for (min, max) in [
+                (vec2(-120., -100.), vec2(-13.5, 120.)),
+                (vec2(13.5, -100.), vec2(120., 120.)),
+                (vec2(-13.5, -100.), vec2(13.5, -2.)),
+                (vec2(-13.5, 46.), vec2(13.5, 120.)),
+            ] {
+                m.ground(min, max, ground);
+            }
             for i in 0..40 {
                 let angle = i as f32 * TAU / 40.;
                 let p = vec2(0., 21.) + Vec2::from_angle(angle) * 40.;
@@ -638,13 +632,30 @@ impl World {
             if vr {
                 m.origin = offset(n)
             }
-            if g.phase == Phase::Choose {
-                m.green(g, &Hole::new(g.course, 0), n, false)
-            } else if n == g.n {
-                m.green(g, &g.hole, n, vr)
+            let other;
+            let h = if g.phase == Phase::Choose || n != g.n {
+                other = Hole::new(g.course, if g.phase == Phase::Choose { 0 } else { n });
+                &other
             } else {
-                m.green(g, &Hole::new(g.course, n), n, vr)
+                &g.hole
+            };
+            if g.phase != Phase::Choose {
+                let (x, y0, y1) = if vr {
+                    (4.5, -2., 14.)
+                } else {
+                    (60., -60., 60.)
+                };
+                let u = h.cup.x;
+                m.ground(vec2(-x, y0), vec2(x, CUP_ROWS.start), ground);
+                m.ground(vec2(-x, CUP_ROWS.end), vec2(x, y1), ground);
+                m.ground(
+                    vec2(-x, CUP_ROWS.start),
+                    vec2(u - CUT, CUP_ROWS.end),
+                    ground,
+                );
+                m.ground(vec2(u + CUT, CUP_ROWS.start), vec2(x, CUP_ROWS.end), ground);
             }
+            m.green(g, h, n, vr);
             if !vr {
                 // Group the trees and props into groves around the apron.
                 let mut rng = fastrand::Rng::with_seed((g.course * 113 + n * 73 + 7) as u64);
@@ -670,7 +681,31 @@ impl World {
                         }
                     }
                 }
-                continue;
+                if g.phase == Phase::Choose {
+                    continue;
+                }
+                // Break up the open ground with low patches of rough and
+                // clusters of the same landmarks as the far side of the green.
+                for _ in 0..500 {
+                    let p = vec2(rng.f32() * 16. - 11., rng.f32() * 24. - 6.);
+                    if p.x.abs() < 3.6 && (-0.2..12.2).contains(&p.y) {
+                        continue;
+                    }
+                    let size = 0.03 + 0.40 * rng.f32().powi(4);
+                    let light = 0.89 + 0.22 * rng.f32();
+                    let mut a = Vec2::X * size;
+                    for i in 1..=6 {
+                        let b = Vec2::from_angle(i as f32 * TAU / 6.) * size;
+                        m.tri([p, p + a, p + b].map(|q| q.extend(0.002)), ground, light);
+                        a = b;
+                    }
+                }
+                for i in 0..6 {
+                    let p = vec2(-6.1 - rng.f32() * 2.6, -1. + 3. * i as f32 + rng.f32());
+                    m.landmark(p, g);
+                    m.rock(p + vec2(0.72, 0.38), 0.34, 0.42, 0x918975);
+                    m.plant(p + vec2(0.85, -0.18), 0.34, 0xffcf46, g.time);
+                }
             }
             for x in [-3.8, 3.8] {
                 for y in [0.4, 4.1, 8.2, 11.7] {
@@ -679,7 +714,7 @@ impl World {
                         continue;
                     }
                     let p = vec2(x, y + jitter * 0.85);
-                    if jitter > -0.2 {
+                    if jitter > -0.2 && (vr || x < 0.) {
                         let start = m.vertices.len();
                         m.landmark(p, g);
                         let base = (p + m.origin).extend(0.);

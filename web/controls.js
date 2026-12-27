@@ -25,7 +25,7 @@ const layouts = {
   marble: [['Brake', 'Space']],
   flight: [['Fire', 'Space']],
   coil: [['Boost', 'Space']],
-  golf: [['Putt', 'Space']],
+  golf: [['Putt', 'Space'], ['View', 'KeyV']],
   'golf-menu': [['Select', 'Space']],
   reef: [['Reveal', 'Space'], ['Flag', 'KeyF']],
 };

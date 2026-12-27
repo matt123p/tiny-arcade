@@ -40,6 +40,10 @@ pub const FRONT: f32 = 0.82;
 pub const SPAN: f32 = 1.18;
 pub const HUB: f32 = 1.59;
 pub const RADIUS: f32 = 0.78;
+const PITCH: f32 = 0.78 / TAU;
+const BALL_PATH: f32 = RADIUS - R;
+pub const GUIDE_RADIUS: f32 = 0.035;
+pub const GUIDE_HEIGHT: f32 = 0.19;
 pub const LIP: f32 = 0.52;
 pub const RUN: f32 = 1.28;
 
@@ -71,7 +75,7 @@ impl Feature {
             Penguin => "Penguin patrol   •   Wait for a gap between the sand traps.",
             Rabbit => "Bunny hop   •   Sneak a putt under a jumping rabbit.",
             Jump => "Jump the moat   •   Carry the water. A shorter landing stops in the sand.",
-            Loop => "Loop the loop   •   Hit hard. Aim left or right of centre to steer the exit.",
+            Loop => "Loop the loop   •   Aim between the guides. Hit hard to stay on the track.",
         }
     }
     pub fn bend(self, u: f32) -> Vec2 {
@@ -109,10 +113,19 @@ impl Feature {
             vec2((SPAN - HALF) * 0.5, FRONT),
         )
     }
+    // Centres of the rounded barriers. The parallel last section leaves
+    // exactly one ball width between the inside faces.
+    pub fn guide(self, side: f32) -> [Vec2; 3] {
+        let entry = self.entry();
+        let throat = R + GUIDE_RADIUS;
+        [(0.46, 1.78), (throat, 0.25), (throat, 0.)]
+            .map(|(width, back)| entry + vec2(side * width, -back))
+    }
+
     // The small lateral offset keeps the outgoing rail separate from the inlet.
     pub fn track(self, a: f32) -> (Vec2, f32) {
         (
-            self.p + vec2(-0.4 * (a * 0.5).cos(), RADIUS * a.sin() + 0.78 * a / TAU),
+            self.p + vec2(-0.4 * (a * 0.5).cos(), RADIUS * a.sin() + PITCH * a),
             RADIUS * (1. - a.cos()),
         )
     }
@@ -143,25 +156,91 @@ impl Golf {
             self.bounce(d / r, R - r, Vec2::ZERO)
         }
     }
-    pub(super) fn ride(&mut self, f: Feature, mut a: f32, mut speed: f32) {
-        let tangent = vec2(RADIUS * a.cos() + 0.78 / TAU, RADIUS * a.sin());
-        let length = (tangent.length_squared() + (0.2 * (a * 0.5).sin()).powi(2)).sqrt();
-        speed -= STEP * (ROLLING_GRAVITY * tangent.y / length + 0.42 * speed.signum());
-        // A shot balanced at the crown must eventually leave the rail.
-        if speed.abs() < 0.04 && tangent.y.abs() < 0.06 {
-            speed = if a > TAU * 0.5 { 0.12 } else { -0.12 };
+    fn loop_entry(&mut self, f: Feature, old: Vec2) {
+        let entry = f.entry();
+        let clearance = R + GUIDE_RADIUS;
+        if self.motion.vertical.is_some() || self.ball.y > entry.y + clearance {
+            return;
         }
+        for side in [-1., 1.] {
+            for &[a, b] in f.guide(side).array_windows() {
+                let edge = b - a;
+                let relative = self.ball - a;
+                let nearest = a + edge * (relative.dot(edge) / edge.length_squared()).clamp(0., 1.);
+                let delta = self.ball - nearest;
+                let distance = delta.length();
+                if distance >= clearance {
+                    continue;
+                }
+                let normal = delta.normalize_or_zero();
+                if normal.x * side < 0. && self.velocity.y > 0. {
+                    // Preserve the player's steering from the incoming line,
+                    // before the first guide deflects the ball.
+                    if self.motion.exit_angle == 0. {
+                        let line = self.ball - entry;
+                        let offset = line.x - line.y * self.velocity.x / self.velocity.y;
+                        self.motion.exit_angle = offset.clamp(-0.33, 0.33) * 0.56;
+                    }
+                    // Smooth inner faces absorb the normal component. A
+                    // glancing shot continues along the barrier.
+                    self.ball += normal * (clearance - distance);
+                    self.velocity -= normal * self.velocity.dot(normal).min(0.);
+                    self.set_roll();
+                } else {
+                    self.bounce(normal, clearance - distance, Vec2::ZERO);
+                }
+            }
+        }
+        if old.y < entry.y
+            && self.ball.y >= entry.y
+            && (self.ball.x - entry.x).abs() < 0.001
+            && self.velocity.y > 0.
+        {
+            // Keep the fraction of this step already spent on the track.
+            let angle = (self.ball.y - entry.y) / (BALL_PATH + PITCH);
+            self.motion.rail = Some((angle, self.velocity.y));
+            self.sound = Some((220., 760., 0.31));
+        }
+    }
+
+    pub(super) fn ride(&mut self, f: Feature, mut a: f32, mut speed: f32) {
+        // The ball centre follows a smaller arc inside the rails. The loop
+        // also advances along Y and bends sideways to separate the exits.
+        let tangent = Vec3::new(
+            0.2 * (a * 0.5).sin(),
+            BALL_PATH * a.cos() + PITCH,
+            BALL_PATH * a.sin(),
+        );
+        let length = tangent.length();
+        let direction = tangent / length;
+        // Project gravity and the required centripetal acceleration onto
+        // the inward normal (0, -dz/da, dy/da). The track cannot pull.
+        let inward = BALL_PATH * (BALL_PATH + PITCH * a.cos()) / length.powi(2);
+        if speed.powi(2) * inward + physics::GRAVITY * tangent.y <= 0. {
+            let launch = direction * speed;
+            self.motion.rail = None;
+            self.motion.vertical = Some(launch.z);
+            self.velocity = launch.truncate();
+            self.sound = Some((415., 95., 0.21));
+            self.travel();
+            return;
+        }
+        // Taper drag at low speed so a stalled climb reverses under
+        // gravity without a kick or a change of sign from friction.
+        let drag = (speed * 2.).clamp(-0.42, 0.42);
+        speed -= STEP * (ROLLING_GRAVITY * direction.z + drag);
         a += STEP * speed / length;
-        let (p, h) = f.track(a.clamp(0., TAU));
-        self.ball = p;
-        self.motion.height = h;
+        let angle = a.clamp(0., TAU);
+        let (p, h) = f.track(angle);
+        self.ball = p - Vec2::Y * (R * angle.sin());
+        self.motion.height = h - R * (1. - angle.cos());
         self.velocity = Vec2::Y * speed;
         if a <= 0. || a >= TAU {
             self.velocity = if a <= 0. {
-                -Vec2::Y * speed.abs().max(0.65)
+                Vec2::Y * speed
             } else {
                 let angle = self.motion.exit_angle;
-                vec2(angle.sin(), angle.cos()) * speed.abs().max(3.)
+                vec2(angle.sin(), angle.cos()) * speed
             };
             self.motion = Motion::default();
             self.sound = Some(if a <= 0. {
@@ -256,21 +335,7 @@ impl Golf {
                     }
                 }
             }
-            Loop => {
-                let entry = f.entry();
-                if old.y < entry.y
-                    && self.ball.y >= entry.y
-                    && (self.ball.x - entry.x).abs() < 0.33
-                    && self.velocity.y > 0.
-                {
-                    self.motion = Motion::default();
-                    self.motion.rail = Some((0., self.velocity.y));
-                    // Carry the entry lane through the guided part of the loop.
-                    self.motion.exit_angle = (self.ball.x - entry.x) * 0.56;
-                    self.ball = entry;
-                    self.sound = Some((220., 760., 0.31));
-                }
-            }
+            Loop => self.loop_entry(f, old),
             Jump => {
                 if self.motion.vertical.is_some() {
                     return;

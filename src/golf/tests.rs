@@ -60,7 +60,7 @@ fn roll_and_return_follow_the_settled_ball() {
 #[test]
 fn pause_freezes_the_shot_and_cancels_pointer_capture() {
     let mut g = play(0, 0);
-    g.pointer(art::screen(g.ball) + vec2(240., 0.));
+    g.pointer(g.ball_screen() + vec2(240., 0.));
     g.click(true);
     g.pause();
     g.click(false);
@@ -117,6 +117,7 @@ fn round_persists_only_lower_scores() {
 fn walk_and_return_do_not_move_the_ball() {
     let mut g = play(1, 4);
     let eye = g.eye;
+    g.vr = true;
     g.key(KeyX, true);
     g.key(ArrowUp, true);
     g.tick(1., None);
@@ -306,12 +307,12 @@ fn menu_wraps_and_pointer_plays_one_stroke() {
     g.click(true);
     g.click(false);
     assert!(g.ready());
-    let p = art::screen(g.ball);
+    let p = g.ball_screen();
     g.pointer(p);
     g.click(true);
     // Aim up the centre of the projected hillside, through the open sails.
     let target = g.ball + Vec2::Y * 3.2;
-    g.pointer(art::screen(target) - Vec2::Y * 80. * world::LIFT * g.hole.surface(target).0);
+    g.pointer(Camera::new(&g).screen(target.extend(g.hole.surface(target).0 + R + 0.035)));
     assert!(g.aim.abs() < 0.001);
     assert!((g.power - 0.8).abs() < 0.001);
     g.click(false);
@@ -363,16 +364,11 @@ fn stereo_and_walk_change_the_course_view() {
     let mut g = play(0, 5);
     g.ball = g.hole.feature.bend(0.5);
     g.motion.tunnel = Some((0.5, 3.));
-    let visible = frame(&mut g, 0.);
-    visible.save_png("target/golf-tunnel.png").unwrap();
+    let covered = frame(&mut g, 0.);
+    covered.save_png("target/golf-tunnel.png").unwrap();
     let mut scene = g.render(&gpu, w, h, true);
-    scene
-        .layers
-        .golf
-        .as_mut()
-        .unwrap()
-        .vertices
-        .retain(|v| v.color[0] < 2.);
+    let world = scene.layers.golf.as_mut().unwrap();
+    world.vertices.drain(world.ball.clone());
     let roof = preview.frame(
         &gpu,
         scene,
@@ -385,15 +381,7 @@ fn stereo_and_walk_change_the_course_view() {
             level: 0.,
         },
     );
-    assert!(
-        visible
-            .pixels()
-            .iter()
-            .zip(roof.pixels())
-            .filter(|(a, b)| a != b)
-            .count()
-            > 12
-    );
+    assert_eq!(covered.data(), roof.data());
 }
 
 #[test]
@@ -426,6 +414,66 @@ fn cottage_tunnel_carries_the_ball_but_brickwork_bounces_it() {
 }
 
 #[test]
+fn loop_guides_steer_from_both_sides_before_the_track() {
+    for side in [-1., 1.] {
+        let mut g = play(5, 0);
+        let entry = g.hole.feature.entry();
+        g.aim = side * 0.12;
+        g.power = 1.;
+        g.shoot();
+        let mut widest = 0_f32;
+        for _ in 0..240 {
+            let old = g.ball;
+            g.step();
+            // No sideways jump when the ball reaches the track.
+            assert!(g.ball.distance(old) <= 7. * STEP + 0.0001);
+            widest = widest.max((g.ball.x - entry.x) * side);
+            if g.motion.rail.is_some() {
+                break;
+            }
+            if g.ball.y > entry.y - 0.2 {
+                assert!((g.ball.x - entry.x).abs() < 0.001);
+            }
+        }
+        assert!(widest > 0.2 && g.motion.rail.is_some());
+        // A shot outside the guide cannot be caught by the old wide trigger.
+        g.begin(0);
+        g.ball = entry + vec2(0.31 * side, -0.01);
+        g.aim = 0.;
+        g.shoot();
+        g.tick(0.02, None);
+        assert!(g.motion.rail.is_none() && g.ball.y > entry.y);
+    }
+}
+
+#[test]
+fn slow_climbs_roll_back_and_falls_land_without_sideways_jumps() {
+    for power in [0.5, 0.7, 0.8, 0.81, 0.82, 0.83] {
+        let mut g = play(5, 0);
+        g.power = power;
+        g.shoot();
+        let mut rode = false;
+        let mut fell = false;
+        for _ in 0..1200 {
+            let old = g.ball_center();
+            g.step();
+            rode |= g.motion.rail.is_some();
+            fell |= g.motion.vertical.is_some();
+            // Includes landings on top of the red spring bumper.
+            assert!(old.distance(g.ball_center()) < 0.035);
+            if g.ready() {
+                break;
+            }
+        }
+        assert!(rode && g.ready());
+        assert_eq!(fell, power > 0.5);
+        if !fell {
+            assert!(g.ball.y < g.hole.feature.entry().y);
+        }
+    }
+}
+
+#[test]
 fn loop_needs_momentum_and_freezes_mid_ride() {
     for (power, success) in [(0.67, false), (1., true)] {
         let mut g = play(5, 0);
@@ -450,9 +498,20 @@ fn loop_needs_momentum_and_freezes_mid_ride() {
             }
         }
         assert!(riding && g.motion.rail.is_none());
-        assert_eq!(peak > 1.5, success);
-        assert_eq!(g.velocity.y > 0., success);
-        assert_eq!(g.motion.height, 0.);
+        if success {
+            assert!((peak - 2. * (stunts::RADIUS - R)).abs() < 0.001);
+            assert!(g.velocity.y > 0. && g.motion.vertical.is_none());
+            assert_eq!(g.motion.height, 0.);
+        } else {
+            assert!(g.motion.height > 0.8 && g.velocity.y < 0.);
+            assert!(g.motion.vertical.unwrap() > 0.);
+            let release = g.ball_center();
+            g.tick(0.1, None);
+            assert!(g.ball_center().y < release.y);
+            assert!(g.motion.vertical.unwrap() < 0.);
+            g.tick(1., None);
+            assert!(g.motion.vertical.is_none() && g.ready());
+        }
     }
 }
 
@@ -651,8 +710,14 @@ fn clear_approach(mut g: Golf, angle: f32, power: f32, wait: f32) -> bool {
             Stunt::Jump if g.motion.vertical.is_some() => return g.ball.y >= f.p.y,
             _ => {}
         }
-        // An impact or a trip through a surface hazard isn't a clean approach.
-        if g.velocity.distance(velocity) > 0.2 || g.inside != 0 {
+        // The loop guides redirect a clean shot. Check for a loss of
+        // speed there, and for any abrupt deflection on other approaches.
+        let change = if f.kind == Stunt::Loop {
+            (g.velocity.length() - velocity.length()).abs()
+        } else {
+            g.velocity.distance(velocity)
+        };
+        if change > 0.2 || g.inside != 0 {
             return false;
         }
     }
@@ -949,13 +1014,13 @@ fn ball_crosses_the_pipe_in_both_views() {
         g.ball = f.bend(0.5);
         g.motion.tunnel = Some((0.5, 3.));
         assert_eq!(vertices(&g), before);
-        if vr {
-            assert!(
-                world::World::build(&g, true)
-                    .vertices
-                    .iter()
-                    .any(|v| v.color[0] >= 2.)
-            );
+        let mesh = world::World::build(&g, vr);
+        let origin = if vr { world::offset(g.n) } else { Vec2::ZERO };
+        let center = g.ball_center() + origin.extend(0.);
+        assert!(!mesh.ball.is_empty());
+        for v in &mesh.vertices[mesh.ball] {
+            assert!((Vec3::from(v.p).distance(center) - R).abs() < 0.0001);
+            assert!(v.color[0] < 2.);
         }
         g.motion.tunnel = None;
         g.ball = f.bend(1.) + Vec2::Y * 0.2;
@@ -975,7 +1040,7 @@ fn breeze_moves_water_and_cloth_without_moving_the_pole() {
             if v.p[0].abs() < 0.9 && (4.35..5.95).contains(&v.p[1]) {
                 water.push(v.p);
             }
-            if (g.hole.cup.y..12.).contains(&v.p[1]) && v.p[2] == 0.24 {
+            if (g.hole.cup.y..12.).contains(&v.p[1]) && v.color[0] > 0.8 && v.color[1] < 0.3 {
                 flag.push(v.p);
             }
         }
@@ -1006,7 +1071,7 @@ fn apron_foliage_moves_a_few_pixels_and_freezes_on_pause() {
             .iter()
             .rev()
             .zip(after.vertices.iter().rev())
-            .filter(|(a, _)| a.p[1] < -0.1)
+            .filter(|(a, _)| a.p[1] < -0.1 && a.p[0].abs() < 3.5)
             .map(|(a, b)| Vec3::from(a.p).distance(Vec3::from(b.p)))
             .fold(0., f32::max);
         assert!(
@@ -1017,5 +1082,377 @@ fn apron_foliage_moves_a_few_pixels_and_freezes_on_pause() {
         let time = g.time;
         g.tick(1., None);
         assert_eq!(g.time, time);
+    }
+}
+
+#[test]
+fn desktop_flights_keep_the_ball_clear_of_hud_and_scenery() {
+    for course in 0..10 {
+        for hole in 0..9 {
+            let tee = play(course, hole);
+            let mesh = world::World::build(&tee, false);
+            let roof = mesh.vertices.iter().map(|v| v.p[2]).fold(0., f32::max);
+            let entry = tee.hole.feature.entry() - tee.ball;
+            let aim = entry.x.atan2(entry.y);
+            // Include direct approaches, rollbacks, side banks and recoveries.
+            for (angle, power) in [
+                (aim, 1.),
+                (aim, 0.67),
+                (-0.56, 1.),
+                (0.47, 0.92),
+                (tee.aim, 0.8),
+            ]
+            .into_iter()
+            .chain((-14..=14).map(|a| (a as f32 * 0.07, 1.)))
+            {
+                let mut g = tee.clone();
+                g.save_records = false;
+                g.aim = angle;
+                g.power = power;
+                let mut last = Camera::new(&g);
+                for _ in 0..2 {
+                    g.key(Space, true);
+                    for _ in 0..720 {
+                        g.tick(1. / 60., None);
+                        let ball = g.ball_center();
+                        let camera = Camera::new(&g);
+                        assert!(camera.eye.z > roof + 0.35 && camera.eye.z > ball.z + 1.);
+                        assert!(
+                            camera.eye.distance(last.eye) < 0.48,
+                            "flight {course}/{hole} from {} to {}",
+                            last.eye,
+                            camera.eye
+                        );
+                        let anchor = g.hole.feature.p.extend(1.);
+                        let pan = camera.screen(anchor).distance(last.screen(anchor));
+                        assert!(pan < 80., "pan {course}/{hole} {pan} at {ball}");
+                        assert!(camera.project(ball).w > 2.);
+                        last = camera;
+                        for top in [true, false] {
+                            g.top = top;
+                            let p = g.ball_screen();
+                            assert!(
+                                (30.0..1170.).contains(&p.x) && (118.0..673.).contains(&p.y),
+                                "{course}/{hole} ball {ball} at {p}"
+                            );
+                            assert!(
+                                p.y < 630. || (375.0..980.).contains(&p.x),
+                                "{course}/{hole} under controls at {p}"
+                            );
+                        }
+                        if g.ready() || g.phase == Phase::Sunk {
+                            break;
+                        }
+                    }
+                    if g.phase == Phase::Sunk {
+                        break;
+                    }
+                    g.power = 0.85;
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn camera_waits_for_halfway_then_flies_to_either_exit() {
+    for (u, direction) in [(0., 1.), (1., -1.)] {
+        let mut g = play(0, 5);
+        let f = g.hole.feature;
+        g.ball = f.bend(u);
+        g.motion.tunnel = Some((u, direction * 5.6));
+        g.follow = Follow::new(&g);
+        let start = Camera::new(&g).eye;
+        let mut moving = false;
+        while let Some((progress, _)) = g.motion.tunnel {
+            let eye = Camera::new(&g).eye;
+            let travel = (eye.y - start.y) * direction;
+            if (progress - u).abs() < 0.5 {
+                assert!(travel.abs() < 0.001);
+            } else if travel > 0.05 && travel < 3. {
+                moving = true;
+            }
+            g.tick(1. / 60., None);
+        }
+        assert!(moving);
+        let end = Camera::new(&g).eye;
+        assert!((end.y - f.p.y) * direction > 1.5);
+        g.pause();
+        g.tick(1., None);
+        assert_eq!(Camera::new(&g).eye, end);
+    }
+}
+
+#[test]
+fn switch_view_and_drag_in_both_projections() {
+    let mut g = play(0, 0);
+    for top in [true, false] {
+        if top {
+            g.pointer(vec2(1082., 670.));
+            g.click(true);
+            g.click(false);
+        } else {
+            g.key(KeyV, true);
+        }
+        assert_eq!(g.top, top);
+        g.pointer(g.ball_screen());
+        g.click(true);
+        let target = g.ball + vec2(0.68, 2.9);
+        g.pointer(Camera::new(&g).screen(target.extend(g.hole.surface(target).0 + R + 0.035)));
+        assert!((g.direction() * g.power * 4. + g.ball).distance(target) < 0.001);
+        g.pointer(g.ball_screen());
+        g.click(false);
+        assert_eq!(g.total(), 0);
+    }
+    g.key(KeyX, true);
+    assert!(g.top && !g.walk);
+    g.key(Space, true);
+    g.tick(0.2, None);
+    g.key(KeyV, true);
+    assert!(!g.top);
+    assert_eq!(g.total(), 1);
+}
+
+#[test]
+fn a_captured_ball_rolls_over_the_rim_and_falls_to_the_floor() {
+    let mut g = play(0, 0);
+    g.ball = g.hole.cup - Vec2::Y * 0.26;
+    g.velocity = Vec2::Y;
+    g.tick(0.1, None);
+    assert_eq!(g.phase, Phase::Sunk);
+    let z = g.hole.surface(g.hole.cup).0;
+    let lip = g.ball_center();
+    assert!(lip.y < g.ball.y && lip.z > z);
+    g.tick(0.2, None);
+    let mid = g.ball_center();
+    assert_eq!(mid.truncate(), g.hole.cup);
+    assert!(mid.z < lip.z);
+    g.tick(0.28, None);
+    assert!(mid.z > g.ball_center().z);
+    assert!((g.ball_center().z - R - (z - CUP_DEPTH)).abs() < 0.0001);
+}
+
+#[test]
+#[ignore = "needs a graphics adapter"]
+fn desktop_depth_hides_the_ball_under_roofs_and_reveals_it_in_the_open() {
+    use crate::Gpu;
+    let gpu = futures_lite::future::block_on(Gpu::new(&wgpu::Instance::default(), None, 1200, 800));
+    let capture = |g: &mut Golf, name: &str| {
+        let scene = g.render(&gpu, 1200, 800, false);
+        assert!(scene.fits_vertex_buffer());
+        let image = gpu.screenshot(scene, 1200, 800);
+        image.save_png(format!("target/golf-{name}.png")).unwrap();
+        // Render the same view without the sphere. Changes around the
+        // projected ball measure actual visibility, even against white trim.
+        let camera = Camera::new(g);
+        let mut mesh = world::World::build(g, false);
+        mesh.vertices.drain(mesh.ball.clone());
+        let mut background = crate::render::Scene::flat_arcade(1200, 800);
+        background.projected_mesh(&mesh.vertices, |p| camera.project(p));
+        let empty = gpu.screenshot(background, 1200, 800);
+        let p = g.ball_screen().round().as_ivec2();
+        let mut changed = 0;
+        for y in p.y - 18..=p.y + 18 {
+            for x in p.x - 18..=p.x + 18 {
+                if image.pixel(x as u32, y as u32) != empty.pixel(x as u32, y as u32) {
+                    changed += 1;
+                }
+            }
+        }
+        changed
+    };
+    let advance = |g: &mut Golf| {
+        Follow::check_view(g, &world::World::build(g, false));
+        g.tick(1. / 60., None);
+    };
+    let mut g = play(0, 2);
+    g.ball = g.hole.feature.p - Vec2::X * 1.5;
+    g.follow = Follow::new(&g);
+    assert_eq!(capture(&mut g, "behind-cottage"), 0);
+    for _ in 0..65 {
+        advance(&mut g);
+    }
+    assert!(capture(&mut g, "beside-cottage") > 100);
+    for n in [0, 2, 5] {
+        let mut g = play(0, n);
+        let entry = g.hole.feature.entry() - g.ball;
+        g.aim = entry.x.atan2(entry.y);
+        g.power = 0.9;
+        g.shoot();
+        for _ in 0..180 {
+            advance(&mut g);
+            if g.in_tunnel() && g.ball.y > 5.85 {
+                break;
+            }
+        }
+        assert!(g.in_tunnel(), "missed passage {n}");
+        for top in [false, true] {
+            if g.top != top {
+                g.key(KeyV, true);
+            }
+            assert_eq!(capture(&mut g, &format!("covered-{n}-{top}")), 0);
+        }
+        g.key(KeyV, true);
+        for _ in 0..120 {
+            advance(&mut g);
+            if !g.in_tunnel() {
+                break;
+            }
+        }
+        assert!(!g.in_tunnel());
+        for _ in 0..12 {
+            advance(&mut g);
+        }
+        assert!(capture(&mut g, &format!("exit-{n}")) > 20);
+    }
+    let mut g = play(5, 0);
+    g.aim = 0.09;
+    g.power = 0.82;
+    g.shoot();
+    for _ in 0..25 {
+        advance(&mut g);
+    }
+    assert!(capture(&mut g, "guide") > 20);
+    for _ in 0..120 {
+        if g.motion.vertical.is_some() {
+            break;
+        }
+        advance(&mut g);
+    }
+    assert!(g.motion.vertical.is_some());
+    assert!(capture(&mut g, "release") > 20);
+    for _ in 0..25 {
+        advance(&mut g);
+    }
+    assert!(capture(&mut g, "fall") > 20);
+
+    let mut g = play(0, 0);
+    g.ball = g.hole.cup - Vec2::Y * 0.26;
+    g.follow = Follow::new(&g);
+    g.score[0] = 2;
+    g.velocity = Vec2::Y;
+    g.tick(0.1, None);
+    let rim = capture(&mut g, "rim");
+    assert!(rim > 100);
+    g.tick(0.25, None);
+    capture(&mut g, "drop");
+    g.tick(0.18, None);
+    // The near wall hides part of the ball at the bottom.
+    let bottom = capture(&mut g, "bottom");
+    assert!(
+        bottom > 0 && bottom < rim * 3 / 4,
+        "rim {rim} bottom {bottom}"
+    );
+}
+
+#[test]
+fn side_camera_recovers_from_obstructions() {
+    for course in 0..10 {
+        for n in 0..9 {
+            let mut g = play(course, n);
+            let f = g.hole.feature;
+            let tee = world::World::build(&g, false);
+            assert!(
+                !tee.obscures(g.ball_center(), Camera::new(&g).eye),
+                "tee {course}/{n}"
+            );
+            let x = match f.kind {
+                Stunt::Mill | Stunt::Cottage => -1.32,
+                Stunt::Tunnel => -0.82,
+                _ => continue,
+            };
+            for y in [-0.55, 0., 0.55] {
+                g.ball = f.p + vec2(x, y);
+                if f.kind == Stunt::Tunnel {
+                    g.ball.x = x + f.bend(0.5 + y / 4.).x;
+                }
+                g.follow = Follow::new(&g);
+                let mesh = world::World::build(&g, false);
+                let mut last = Camera::new(&g);
+                if !mesh.obscures(g.ball_center(), last.eye) {
+                    continue;
+                }
+                for i in 0..72 {
+                    if i % 12 == 0 {
+                        Follow::check_view(&mut g, &mesh);
+                    }
+                    g.tick(1. / 60., None);
+                    let view = Camera::new(&g);
+                    assert!(last.eye.distance(view.eye) < 0.3);
+                    assert!(
+                        last.screen(g.ball_center())
+                            .distance(view.screen(g.ball_center()))
+                            < 20.
+                    );
+                    last = view;
+                }
+                assert!(
+                    !mesh.obscures(g.ball_center(), last.eye),
+                    "blocked {course}/{n} {} {}",
+                    g.ball,
+                    last.eye
+                );
+            }
+        }
+    }
+}
+
+#[test]
+#[ignore = "rebuilds animated scenery for 360 complete shots"]
+fn side_flights_keep_up_with_banks_crossings_and_recoveries() {
+    for (course, n) in (0..90).map(|i| (i / 9, i % 9)) {
+        for dx in [-1.8, -1.5, 0., 1.65] {
+            let mut g = play(course, n);
+            let aim = if dx == 0. {
+                g.hole.feature.entry()
+            } else {
+                g.hole.feature.p + Vec2::X * dx
+            } - g.ball;
+            g.aim = aim.x.atan2(aim.y);
+            g.power = 0.99;
+            g.shoot();
+            let mut last = Camera::new(&g);
+            let mut blocked = 0;
+            let mut settled = 0;
+            for _ in 0..720 {
+                let mesh = world::World::build(&g, false);
+                Follow::check_view(&mut g, &mesh);
+                let view = Camera::new(&g);
+                let ball = g.ball_center();
+                let hidden = !g.in_tunnel() && g.delay <= 0. && mesh.obscures(ball, view.eye);
+                blocked = if hidden { blocked + 1 } else { 0 };
+                // A crossing can pass directly over a resting ball. Allow
+                // one second for it to clear, less while the shot is moving.
+                let limit = if g.ready() && g.hole.feature.animal() {
+                    60
+                } else {
+                    24
+                };
+                assert!(
+                    blocked < limit,
+                    "obstructed {course}/{n} offset {dx} at {ball}"
+                );
+                assert!(
+                    last.eye.distance(view.eye) < 0.48,
+                    "flight {course}/{n} offset {dx}"
+                );
+                assert!(view.eye.z > ball.z + 1.);
+                let p = view.screen(ball);
+                assert!((149.9..=1050.1).contains(&p.x) && (169.9..=590.1).contains(&p.y));
+                last = view;
+                if g.ready() {
+                    settled += 1;
+                    // Continue through any crossing still in progress.
+                    if settled >= 70 && !hidden {
+                        break;
+                    }
+                }
+                g.tick(1. / 60., None);
+                if g.phase != Phase::Play {
+                    break;
+                }
+            }
+            assert!(g.phase != Phase::Play || (settled >= 70 && blocked == 0));
+        }
     }
 }

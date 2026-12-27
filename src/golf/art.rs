@@ -5,14 +5,9 @@ use crate::{
     launcher::*,
     render::Scene,
 };
-use glam::Vec2Swizzles;
-
-pub fn screen(p: Vec2) -> Vec2 {
-    vec2(120., 400.) + p.yx() * 80.
-}
 impl Golf {
     pub(super) fn ball_screen(&self) -> Vec2 {
-        screen(self.ball) - Vec2::Y * 80. * world::LIFT * self.hole.surface(self.ball).0
+        Camera::new(self).screen(self.ball_center())
     }
     fn paint(&self, gpu: &Gpu, vr: bool) {
         let mut c = Canvas::new(1200, 800, 2);
@@ -45,27 +40,13 @@ impl Golf {
                 0.,
             );
         };
-        c.gradient(
-            &rounded(0., 0., 1200., 800., 0.),
-            0.,
-            800.,
-            &[(0., sky), (0.37, ground), (1., NIGHT)],
-        );
-        if matches!(self.phase, Phase::Play | Phase::Sunk) {
-            let mut rng = fastrand::Rng::with_seed((self.course * 91 + self.n) as u64);
-            c.fill(&rounded(0., 90., 1200., 620., 0.), ground, 255);
-            for _ in 0..2400 {
-                let x = rng.f32() * 1200.;
-                let y = 90. + rng.f32() * 620.;
-                let size = 1. + rng.f32().powi(4) * 32.;
-                c.dot(
-                    x,
-                    y,
-                    size,
-                    if rng.bool() { trim } else { 0x071d28 },
-                    if size > 4. { 13 } else { 69 },
-                );
-            }
+        if !matches!(self.phase, Phase::Play | Phase::Sunk) {
+            c.gradient(
+                &rounded(0., 0., 1200., 800., 0.),
+                0.,
+                800.,
+                &[(0., sky), (0.37, ground), (1., NIGHT)],
+            );
         }
         for (y, h) in [(0., 93.), (707., 93.)] {
             c.fill(&rounded(0., y, 1200., h, 0.), NIGHT, 239)
@@ -131,6 +112,17 @@ impl Golf {
                     0.,
                 );
                 if self.phase == Phase::Play {
+                    if !vr {
+                        button(
+                            &mut c,
+                            1082.,
+                            670.,
+                            168.,
+                            44.,
+                            if self.top { "Side view" } else { "Top view" },
+                            KeyV,
+                        );
+                    }
                     button(&mut c, 963., 48., 130., 44., "Pause", KeyP);
                 }
             }
@@ -252,13 +244,14 @@ impl Golf {
                 "Tap the arrows to choose a course    •    Finish in the fewest strokes",
             )
         } else {
-            gpu.prompts.choose("Drag toward target and release    •    Left / right aim    •    Up / down power    •    Space putt    •    Esc pause","Stick left / right to aim    •    Up / down for power    •    A to putt    •    Start to pause","Drag toward the target and release    •    Drag farther for a stronger putt")
+            gpu.prompts.choose("Drag toward target    •    Left / right aim    •    Up / down power    •    Space putt    •    V view    •    Esc pause","Stick left / right to aim    •    Up / down for power    •    A to putt    •    X to switch views    •    Start to pause","Drag toward the target and release    •    Drag farther for a stronger putt")
         };
         c.text(&f.sans, controls, 600., 772., 17., PAPER, 0.);
         gpu.circuit(&c.img);
     }
     pub fn render(&mut self, gpu: &Gpu, w: u32, h: u32, vr: bool) -> Scene {
-        if self.dirty || self.prompts != gpu.prompts {
+        if self.dirty || self.prompts != gpu.prompts || self.vr != vr {
+            self.vr = vr;
             self.prompts = gpu.prompts;
             self.paint(gpu, vr);
             self.dirty = false
@@ -268,19 +261,31 @@ impl Golf {
 
         if menu || matches!(self.phase, Phase::Play | Phase::Sunk) {
             let mesh = world::World::build(self, false);
-            for tri in mesh.vertices.as_chunks::<3>().0 {
-                let points = [0, 1, 2].map(|i| {
-                    let [x, y, z] = tri[i].p;
-                    let p = screen(vec2(x, y));
-                    let p = if menu {
-                        (p - vec2(600., 400.)) * 0.42 + vec2(600., 388.)
-                    } else {
-                        p
-                    };
-                    (p + vec2(-3., -5.) * if z >= 3.5 { z - 3.5 } else { z }).extend(z * 100.)
+            if menu {
+                scene.projected_mesh(&mesh.vertices, |p| {
+                    let d = p - Vec3::new(0., 6., 0.);
+                    glam::vec4(
+                        d.y * 33.,
+                        (d.x * 0.87 - d.z * 0.5) * 33. - 2.,
+                        0.66 - 0.01 * (d.z + 0.57 * d.x),
+                        1.,
+                    )
                 });
-                let [r, g, b] = tri[0].color;
-                scene.triangle(points, [r, g, b, 1.]);
+            } else {
+                Follow::check_view(self, &mesh);
+                let camera = Camera::new(self);
+                scene.projected_mesh(&mesh.vertices, |p| camera.project(p));
+                // Repeat the HUD strips in front of the three-dimensional scene.
+                for y in [46.5, 753.5] {
+                    let center = vec2(600., y);
+                    let size = vec2(1200., 93.);
+                    scene.circuit_decal(center, size, center, size, 1.);
+                }
+                if self.phase == Phase::Play && !vr {
+                    let center = vec2(1082., 670.);
+                    let size = vec2(172., 48.);
+                    scene.circuit_decal(center, size, center, size, 1.);
+                }
             }
             #[cfg(any(target_os = "linux", target_os = "windows"))]
             if vr && !menu {
@@ -344,10 +349,8 @@ impl Golf {
                 404.,
                 [1., 0.18, 0.35, 1.],
             );
-            let ball = profile(
-                self.ball.y,
-                self.hole.elevation(self.ball.y).0 + self.motion.height + 4.5 / scale,
-            );
+            let center = self.ball_center();
+            let ball = profile(center.y, center.z + 2. / scale);
             scene.beam(ball, ball, 7., 405., 0xffffff);
         }
         if self.ready() {

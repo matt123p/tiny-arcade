@@ -23,11 +23,6 @@ struct Out {
     let lo=view.slopes.xw;
     let hi=view.slopes.yz;
     let xy=(2.*camera.xy-depth*(hi+lo))/(hi-lo);
-    // X-ray the ball through covered passages. Keep the true stereo rays
-    // and relative depth across the sphere, lifting only its depth range.
-    if all(view.scope == vec4f(0.)) && color.x >= 2. {
-        return Out(vec4f(xy,(depth-.035)*.5,depth),color-vec3f(2,0,0),depth,color.yz,delta);
-    }
     return Out(vec4f(xy,depth-.035,depth),color,depth,color.yz,delta);
 }
 @fragment fn fs(v:Out)->@location(0) vec4f{

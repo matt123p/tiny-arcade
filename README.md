@@ -215,13 +215,15 @@ To start directly from a source checkout, run `cargo run --release --locked -- -
 |---|---|
 | [![A putt approaching the spinning windmill on the first green](docs/MiniGolf.png)](docs/MiniGolf.png) | [![Two penguins crossing the green in the snow](docs/VRMiniGolf.png)](docs/VRMiniGolf.png) |
 
-Try **Pine Hollow** for a tour of the obstacles. Time a shot through the spinning windmill on hole 1, putt under a hopping rabbit on 2 and aim through the cottage on 3. On 4, aim up the [striped ramp](docs/GolfJump.png). A shot just over the water can stop in the sand on the far bank. Add power to carry the sand and climb the hill. On 5, hit firmly between the red bumpers. Enter the loop a little left or right of centre to steer the exit. A weak shot rolls back toward you. On 6, the [curved tunnel](docs/GolfTunnel.png) carries the ball across the green. The last three holes add moving animals to the landing zone.
+Outside VR, you play one hole at a time. The 3D side view flies alongside your shot and moves closer as you approach the cup. Select **Top view** to see the whole hole from above. Select **Side view** to follow the ball again. You can switch at any time during a shot with **V** or the **X** button on a gamepad.
+
+Try **Pine Hollow** for a tour of the obstacles. Time a shot through the spinning windmill on hole 1, putt under a hopping rabbit on 2 and aim through the cottage on 3. On 4, aim up the [striped ramp](docs/GolfJump.png). A shot just over the water can stop in the sand on the far bank. Add power to carry the sand and climb the hill. On 5, the tapered barriers guide your ball into the middle of the loop. Aim slightly left or right to steer the exit. Hit firmly to stay on the rails. A slow ball rolls back down the first incline or falls off the upper curve. On 6, the [curved tunnel](docs/GolfTunnel.png) carries the ball across the green. The last three holes add moving animals to the landing zone.
 
 You can aim straight from the tee at each windmill, cottage, tunnel, ramp or loop. If a stream crosses the approach to a windmill or cottage, line up the wider bridge with the doorway. Time your shot so the ball reaches the windmill between sails.
 
-Follow the striped ball as it rolls through a tunnel, cottage or windmill. In VR you can see it through the roof. The floor slopes down toward the far opening. A weak shot into the low end can roll back out the way it came in.
+In side view, the camera flies around obstacles that block your view of the ball. While the ball is under a tunnel, cottage or windmill roof, follow the white dot on the elevation profile. The camera heads for the exit once the ball passes the halfway point. The floor slopes down toward the far opening. A weak shot into the low end can roll back out the way it came in.
 
-The arrows point uphill. Check the side view in the bottom left to see where the next crest or drop lies. A fast ball can leave the ground at a sharp crest. Watch its shadow to judge the landing. A weak putt can roll back. Deep sand on the outside of an obstacle can stop even a full-power drive and leave you a recovery shot.
+The arrows point uphill. Check the elevation profile in the bottom left to see where the next crest or drop lies. A fast ball can leave the ground at a sharp crest. Watch its shadow to judge the landing. A weak putt can roll back. Deep sand on the outside of an obstacle can stop even a full-power drive and leave you a recovery shot.
 
 Look for the dashed contours on a raised green. A gentle putt curves downhill, while a firmer shot holds its line longer. Bank around the rock gardens or cross the stream on a wooden bridge. On [Coral Keys hole 4](docs/GolfCrossing.png), watch for the green lights on the striped gate or aim for the wider bridge, which stays open.
 
@@ -229,7 +231,7 @@ Look for the dashed contours on a raised green. A gentle putt curves downhill, w
 
 A glancing hit on a rail or bumper puts sidespin on the ball. That spin can change the angle of the next bank. Ice lets the ball skid, while sand slows both its motion and its spin.
 
-Ease off near the flag. A fast ball can roll straight over the cup, and a putt that catches the edge needs to arrive more slowly than one down the middle. Hard banks can come off the rail a little faster or slower each time. A soft bank gives you a more predictable rebound.
+Ease off near the flag to let the ball roll over the rim and drop into the cup. A fast ball can roll straight over the cup, and a putt that catches the edge needs to arrive more slowly than one down the middle. Hard banks can come off the rail a little faster or slower each time. A soft bank gives you a more predictable rebound.
 
 - **Mouse or touch** — Drag from the ball toward your target. Drag farther for more power. Release to putt, or drag back to the ball to cancel.
 - **Keyboard or gamepad** — Choose a course with left or right and press Enter or A. Aim with left and right, adjust power with up and down, then press Space or A to putt. The yellow dots and power bar grow with shot strength.
@@ -634,6 +636,7 @@ cargo run --release --locked -- --rally
 cargo run --release --locked -- --preview target/courses.png courses 10
 cargo run --release --locked -- --preview target/rally.png solo 1 2.6
 cargo run --release --locked -- --preview target/golf.png golf 1 1 0.4
+cargo run --release --locked -- --preview target/top.png golf 2 4 top
 cargo run --release --locked -- --preview target/course.png --vr golf 4 1
 cargo run --release --locked -- --preview target/reef.png reef 1
 cargo run --release --locked -- --prism

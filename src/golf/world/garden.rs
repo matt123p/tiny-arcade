@@ -73,7 +73,7 @@ impl World {
         }
     }
 
-    fn river(&mut self, c: Crossing, g: &Golf, vr: bool, detail: bool) {
+    fn river(&mut self, c: Crossing, g: &Golf, detail: bool) {
         let lava = g.course == 8;
         let [deep, light, foam] = if lava {
             [0xd43312, 0xff752a, 0xffdc76]
@@ -208,13 +208,12 @@ impl World {
                         1.,
                     );
                 }
-                let top = if vr || i % 2 != 0 { color } else { lamp };
-                self.strip(vec2(a, c.y), vec2(b, c.y), 0.11, z + 0.14, top);
+                self.strip(vec2(a, c.y), vec2(b, c.y), 0.11, z + 0.14, color);
             }
         }
         // Spring-fed cascade at one end, with foam and moving streaks.
         let x = -3.45;
-        let z = if vr { 1.52 } else { 0.54 };
+        let z = 1.52;
         for s in [-1., 1.] {
             for j in 0..3 {
                 let p = vec2(x + j as f32 * 0.19, c.y + s * (0.53 + j as f32 * 0.087));
@@ -253,30 +252,23 @@ impl World {
         }
     }
 
-    pub(super) fn retaining_walls(&mut self, h: &Hole, g: &Golf, vr: bool) {
+    pub(super) fn retaining_walls(&mut self, h: &Hole, g: &Golf) {
         let stone = stone(g.course);
         let mut wall = |a: Vec2, b: Vec2, i: usize| {
             let (za, zb) = (h.surface(a).0, h.surface(b).0);
             if za.max(zb) < 0.01 {
                 return;
             }
-            let point = |p: Vec2, z: f32| {
-                if vr {
-                    p.extend(z)
-                } else {
-                    (p - Vec2::X * LIFT * z).extend(-0.015 + 0.01 * z)
-                }
-            };
             // Courses of masonry follow the edge all the way to ground level.
             for j in 0..3 {
                 let t = j as f32 / 3.;
                 let u = (j + 1) as f32 / 3.;
                 self.quad(
                     [
-                        point(a, t * za),
-                        point(b, t * zb),
-                        point(b, u * zb),
-                        point(a, u * za),
+                        a.extend(t * za),
+                        b.extend(t * zb),
+                        b.extend(u * zb),
+                        a.extend(u * za),
                     ],
                     stone,
                     0.37 + j as f32 * 0.14 + ((i + 3 * j) % 5) as f32 * 0.032,
@@ -284,23 +276,19 @@ impl World {
             }
         };
         for (i, pair) in h.banks.windows(2).enumerate() {
-            for side in 0..2 {
-                let shift = if vr {
-                    Vec2::X * (side as f32 - 0.5) * 0.94
-                } else {
-                    Vec2::ZERO
-                };
-                wall(pair[0][side] + shift, pair[1][side] + shift, i)
+            for (side, (a, b)) in pair[0].into_iter().zip(pair[1]).enumerate() {
+                let shift = Vec2::X * (side as f32 - 0.5) * 0.94;
+                wall(a + shift, b + shift, i)
             }
         }
         for [a, b] in [h.banks[0], h.banks[terrain::ROWS - 1]] {
-            let shift = if vr { Vec2::X * 0.47 } else { Vec2::ZERO };
+            let shift = Vec2::X * 0.47;
             wall(a - shift, b + shift, 0)
         }
     }
-    pub(super) fn garden(&mut self, h: &Hole, g: &Golf, vr: bool, n: usize) {
+    pub(super) fn garden(&mut self, h: &Hole, g: &Golf, n: usize) {
         let [_, turf, trim, _] = COURSES[g.course].colors;
-        let detail = !vr || g.eye.distance(self.origin + vec2(0., 6.)) < 13.;
+        let detail = n == g.n || g.eye.distance(self.origin + vec2(0., 6.)) < 13.;
         let mut rng = fastrand::Rng::with_seed((g.course * 99 + n + 113) as u64);
         let dark = matches!(g.course, 5 | 6 | 8 | 9);
         let stone = stone(g.course);
@@ -315,15 +303,27 @@ impl World {
         for (i, row) in h.banks.windows(2).enumerate() {
             let [a, b] = row[0];
             let [d, c] = row[1];
-            for j in 0..cols {
-                let t = j as f32 / cols as f32;
-                let u = (j + 1) as f32 / cols as f32;
-                let corners = [a.lerp(b, t), a.lerp(b, u), d.lerp(c, u), d.lerp(c, t)];
-                let mid = (corners[0] + corners[2]) * 0.5;
-                let (_, slope) = h.surface(mid);
-                let light =
-                    0.93 + 0.038 * ((i / 4 + j) % 2) as f32 + 0.69 * slope.dot(vec2(-0.74, 0.86));
-                self.quad(corners.map(|p| p.extend(0.01)), turf, light);
+            if CUP_ROWS.contains(&a.y) {
+                for (left, right, dx) in [(a, d, -CUT), (b, c, CUT)] {
+                    let x = h.cup.x + dx;
+                    self.quad(
+                        [left, right, vec2(x, right.y), vec2(x, left.y)].map(|p| p.extend(0.01)),
+                        turf,
+                        0.95,
+                    );
+                }
+            } else {
+                for j in 0..cols {
+                    let t = j as f32 / cols as f32;
+                    let u = (j + 1) as f32 / cols as f32;
+                    let corners = [a.lerp(b, t), a.lerp(b, u), d.lerp(c, u), d.lerp(c, t)];
+                    let mid = (corners[0] + corners[2]) * 0.5;
+                    let (_, slope) = h.surface(mid);
+                    let light = 0.93
+                        + 0.038 * ((i / 4 + j) % 2) as f32
+                        + 0.69 * slope.dot(vec2(-0.74, 0.86));
+                    self.quad(corners.map(|p| p.extend(0.01)), turf, light);
+                }
             }
             let y = (a.y + d.y) * 0.5;
             if let Some(lane) = h.fairway(y) {
@@ -366,9 +366,7 @@ impl World {
                     }
                 }
             }
-            for side in 0..2 {
-                let s = if side == 0 { -1. } else { 1. };
-                let (a, b) = (row[0][side], row[1][side]);
+            for (a, b, s) in [(a, d, -1.), (b, c, 1.)] {
                 let p = (a + b) * 0.5;
                 let normal = (b - a).perp().normalize() * -s;
                 let rough = Vec2::X * s * 0.165;
@@ -377,14 +375,12 @@ impl World {
                     turf,
                     0.6,
                 );
-                if vr {
-                    let outside = Vec2::X * s * 0.47;
-                    self.quad(
-                        [a, b, b + outside, a + outside].map(|v| v.extend(0.003)),
-                        stone,
-                        0.57,
-                    );
-                }
+                let outside = Vec2::X * s * 0.47;
+                self.quad(
+                    [a, b, b + outside, a + outside].map(|v| v.extend(0.003)),
+                    stone,
+                    0.57,
+                );
                 if water(p) {
                     continue;
                 }
@@ -436,7 +432,7 @@ impl World {
             self.strip(a, b, 0.12, 0.09, stone);
         }
         match h.terrain {
-            Terrain::Creek(c) => self.river(c, g, vr, detail),
+            Terrain::Creek(c) => self.river(c, g, detail),
             Terrain::Garden(p) => {
                 self.dot(p, 0.019, 0.78, 0x233f36);
                 for i in 0..7 {
