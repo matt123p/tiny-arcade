@@ -83,23 +83,25 @@ fn arcade_mark(c: &mut Canvas, center: Vec2, scale: f32) {
     }
 }
 
-const TILE_W: f32 = 152.;
+const TILE_W: f32 = 136.;
 const TILE_H: f32 = 220.;
 const SCALE: f32 = TILE_W / 484.;
 pub(crate) fn tile(i: usize) -> Vec2 {
     if i < 7 {
         vec2(102. + 166. * i as f32, 154.)
     } else {
-        vec2(102. + 166. * (i - 7) as f32, 402.)
+        vec2(82. + 148. * (i - 7) as f32, 402.)
     }
 }
 
 pub fn other_row(i: usize) -> usize {
-    if i < 7 {
-        (i + 7).min(crate::Arcade::GAMES.len() - 1)
+    let row = if i < 7 {
+        7..crate::Arcade::GAMES.len()
     } else {
-        i - 7
-    }
+        0..7
+    };
+    let x = tile(i).x;
+    row.min_by_key(|&j| (tile(j).x - x).abs() as u32).unwrap()
 }
 
 pub fn choice(pos: Vec2) -> Option<usize> {
@@ -260,7 +262,7 @@ pub fn draw(gpu: &crate::Gpu, music: Settings, fullscreen: Option<bool>, vr: Opt
         let Vec2 { x, y } = tile(i);
         let edge = [
             MINT, 0xff96dd, 0xb8ef85, 0x79ccff, 0xff887e, 0x68eaff, 0xc5a1ff, 0xffad64, 0xbfef67,
-            0x65ffe6, GOLD, 0xffcc56, 0xff9971, 0x62ffab,
+            0x65ffe6, GOLD, 0xffcc56, 0xff9971, 0x62ffab, 0x81ebff,
         ][i];
         let frame = rounded(x - TILE_W / 2., y, TILE_W, TILE_H, 18.);
         c.fill(
@@ -283,6 +285,7 @@ pub fn draw(gpu: &crate::Gpu, music: Settings, fullscreen: Option<bool>, vr: Opt
             [0x141135, 0x762955, 0xff644c],
             [0xaa3c73, 0xff7551, 0xffc36e],
             [0x010b11, 0x042022, 0x064241],
+            [0x101839, 0x553d91, 0xfd8981],
         ][i];
         c.gradient(
             &frame,
@@ -458,6 +461,8 @@ pub fn draw(gpu: &crate::Gpu, music: Settings, fullscreen: Option<bool>, vr: Opt
             );
             c.dot(x - 96., 441., 47., 0xc3d3e7, 255);
             c.dot(x - 101., 434., 41., PAPER, 255);
+        } else if i == 14 {
+            c.dot(x + 111., 260., 78., 0xffcf88, 255);
         } else if i == 13 {
             for j in -4..=4 {
                 c.line(&[(x, 294.), (x + j as f32 * 60., 525.)], 3., 0x22bb96, 135);
@@ -481,7 +486,9 @@ pub fn draw(gpu: &crate::Gpu, music: Settings, fullscreen: Option<bool>, vr: Opt
             0x1b1839,
             255,
         );
-        let title = if i == 13 {
+        let title = if i == 14 {
+            crate::cabinets::Kind::Marble.title()
+        } else if i == 13 {
             crate::cabinets::Kind::Siege.title()
         } else if i == 12 {
             "Pocket Rally"
@@ -503,7 +510,7 @@ pub fn draw(gpu: &crate::Gpu, music: Settings, fullscreen: Option<bool>, vr: Opt
         } else {
             crate::cabinets::Kind::ALL[i - 6].title()
         };
-        c.text(&f.sans, title, x, y + 175., 18., PAPER, -0.35);
+        c.text(&f.sans, title, x, y + 175., 16., PAPER, -0.35);
         let genre = [
             "KLONDIKE",
             "SPACE SHOOTER",
@@ -519,6 +526,7 @@ pub fn draw(gpu: &crate::Gpu, music: Settings, fullscreen: Option<bool>, vr: Opt
             "TEN TABLES",
             "1–4 DRIVERS",
             "3D TANKS",
+            "MARBLE RACE",
         ][i];
         c.text(&f.sans, genre, x, y + 202., 12., edge, 1.4);
         c.stroke(&frame, 1.8, 0x716794, 255);
@@ -705,7 +713,7 @@ pub fn scene(w: u32, h: u32, t: f32, selected: usize) -> Scene {
             2..=3 | 5 | 6 => 0.92,
             _ => 1.,
         };
-        scene.thumbnail(vec2(x, y + 76.), scale * 0.74, |s| match i {
+        scene.thumbnail(vec2(x, y + 76.), scale * 0.67, |s| match i {
             0 => {
                 for (i, (dx, dy)) in [(-80., -27.), (-20., -56.), (32., -46.), (80., -22.)]
                     .into_iter()
@@ -735,6 +743,7 @@ pub fn scene(w: u32, h: u32, t: f32, selected: usize) -> Scene {
                 2.65,
                 t,
             ),
+            14 => crate::cabinets::attract(s, crate::cabinets::Kind::Marble, x, t),
             13 => crate::cabinets::attract(s, crate::cabinets::Kind::Siege, x, t),
             11 => sparkle(s, vec2(x + 28., 343.), 15., PAPER, t * 4.),
             5 => crate::prism::attract(s, x, t),
@@ -764,7 +773,8 @@ mod tests {
     fn all_tiles_are_distinct_and_fit_the_launcher() {
         for i in 0..crate::Arcade::GAMES.len() {
             let tile = super::tile(i);
-            for x in [-75., 0., 75.] {
+            assert_ne!(super::tile(super::other_row(i)).y, tile.y);
+            for x in [-super::TILE_W * 0.49, 0., super::TILE_W * 0.49] {
                 for y in [3., 110., 217.] {
                     let p = tile + vec2(x, y);
                     assert_eq!(super::choice(p), Some(i));

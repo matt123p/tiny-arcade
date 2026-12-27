@@ -21,6 +21,7 @@ const layouts = {
   tables: [['Choose', 'Space']],
   pinball: [['Launch', 'Space'], ['Left', 'ShiftLeft'], ['Right', 'ShiftRight']],
   prism: [['Serve', 'Space']],
+  marble: [['Brake', 'Space']],
   flight: [['Fire', 'Space']],
   coil: [['Boost', 'Space']],
   golf: [['Putt', 'Space']],
@@ -147,7 +148,7 @@ export function installControls(canvas, setInputDevices, rallyDevices) {
     const start = ['paused','board-paused'].includes(mode) ? 'KeyP' :
       ['launcher','resume','race'].includes(mode) ? 'Enter' : 'Escape';
     // Standard gamepad order: A/B/X/Y, shoulders, triggers, Select, Start.
-    const hasScores = ['shooter', 'climb', 'crossing', 'prism', 'pinball', 'tables', 'siege', 'siege-steer', 'volt', 'flight', 'coil', 'cards'].includes(mode);
+    const hasScores = ['shooter', 'climb', 'crossing', 'prism', 'pinball', 'tables', 'siege', 'siege-steer', 'volt', 'flight', 'marble', 'coil', 'cards'].includes(mode);
     const select = hasScores ? 'KeyL' : undefined;
     mapping = [codes[0], 'Escape', codes[1], codes[2], codes[1], codes[0],
       codes[1], codes[0], select, start];

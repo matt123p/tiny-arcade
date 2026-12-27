@@ -34,7 +34,7 @@ enum Room {
 fn room(screen: Screen) -> Room {
     match screen {
         Screen::Pinball | Screen::Shooter | Screen::Launcher => Room::Nova,
-        Screen::Cabinet(Kind::Siege | Kind::Volt) => Room::Volt,
+        Screen::Cabinet(Kind::Siege | Kind::Volt | Kind::Marble) => Room::Volt,
         Screen::Prism => Room::Prism,
         Screen::Cabinet(Kind::Quarry) => Room::Quarry,
         Screen::Cabinet(Kind::Ferry) => Room::Ember,
@@ -422,6 +422,7 @@ impl Renderer {
 pub fn preview(gpu: &Gpu, scene: Scene, game: &str, eye: f32) -> tiny_skia::Pixmap {
     let screen = match game {
         "pinball" => Screen::Pinball,
+        "marble" => Screen::Cabinet(Kind::Marble),
         "siege" => Screen::Cabinet(Kind::Siege),
         "volt" => Screen::Cabinet(Kind::Volt),
         "quarry" => Screen::Cabinet(Kind::Quarry),

@@ -86,6 +86,9 @@ const ROTATION: &[(&str, u32, fn() -> Game)] = &[
     ("Orchard Coil", 4, || {
         Game::Cabinet(Cabinet::demo(Kind::Coil, 1))
     }),
+    ("Marble Drift", 1, || {
+        Game::Cabinet(Cabinet::demo(Kind::Marble, 1))
+    }),
     ("Nova Patrol", 3, || Game::Shooter(Patrol::demo())),
     ("Puddle Dash", 1, || Game::Crossing(Crossing::demo())),
     ("Ember Ferry", 2, || {

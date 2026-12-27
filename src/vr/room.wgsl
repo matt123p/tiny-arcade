@@ -18,7 +18,7 @@ struct Camera {
     slopes: vec4f,
     params: vec4f, // Room, seconds, audio envelope, sRGB target
     panels3d:Layout,
-    scores:array<vec4f,12>,
+    scores:array<vec4f,13>,
     score_cursor:vec4f,
 }
 @group(0) @binding(0) var<uniform> cam: Camera;
@@ -562,7 +562,7 @@ fn score_wall(o:vec3f,d:vec3f)->vec4f {
     var depth=1e6;
     var index=-1;
     var uv=vec2f(0.);
-    for(var i=0;i<12;i++){
+    for(var i=0;i<13;i++){
         let card=cam.scores[i];
         let t=(card.z-o.z)/d.z;
         if card.w<=0. || t<=0. || t>=depth {continue;}
@@ -575,8 +575,8 @@ fn score_wall(o:vec3f,d:vec3f)->vec4f {
     if index<0 {return vec4f(0.);}
     let cursor=cam.score_cursor;
     let hot=i32(cursor.z)==index+1;
-    let cell=vec2f(f32(index%6),f32(index/6));
-    let st=(cell+clamp(uv,vec2f(.002),vec2f(.998)))/vec2f(6,2);
+    let cell=vec2f(f32(index%7),f32(index/7));
+    let st=(cell+clamp(uv,vec2f(.002),vec2f(.998)))/vec2f(7,2);
     var color=textureSampleLevel(standings,linear,st,0.).rgb;
     let edge=min(uv,1.-uv)*vec2f(480,600);
     let border=1.-smoothstep(3.,6.,min(edge.x,edge.y));

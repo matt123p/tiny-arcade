@@ -117,6 +117,7 @@ fn bindings(mode: &str, stick: Vec2, pressed: impl Fn(Button) -> bool) -> Input 
                 | "siege"
                 | "siege-steer"
                 | "flight"
+                | "marble"
                 | "coil"
                 | "cards"
         )

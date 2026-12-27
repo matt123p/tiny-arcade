@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Marble Drift
+
+- Race a marble across six floating courses. Brake on the approach to ice, dodge moving sentries and collect clocks to carry extra time into the next race.
+- Play with a keyboard, gamepad or touch joystick. [Marble Drift](README.md#marble-drift) has a local top ten and a score table on the VR wall.
+
 ### Mini-Golf
 
 - Pick any of ten themed nine-hole courses from the new Mini-Golf cabinet. The scorecard shows par and strokes for each hole, and your best round on each course stays on your device.

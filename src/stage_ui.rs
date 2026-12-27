@@ -61,6 +61,7 @@ pub enum Style {
         choice: Option<Choice>,
         boss_status: Option<BossStatus>,
         flight_seconds: Option<u32>,
+        course: Option<&'static str>,
         bg: u32,
         name: &'static str,
         desc: &'static str,
@@ -169,6 +170,10 @@ fn header(c: &mut Canvas, f: &Fonts, h: &Hud, board: &Board, style: &Style, bg: 
         255,
     );
     c.stroke(&r, 1., GOLD, 200);
+    let course = match style {
+        Style::Cabinet { course, .. } => *course,
+        _ => None,
+    };
     for (x, s, n) in [
         (250., "SCORE", format!("{:06}", h.score)),
         (
@@ -176,7 +181,11 @@ fn header(c: &mut Canvas, f: &Fonts, h: &Hud, board: &Board, style: &Style, bg: 
             h.prompts.choose("BEST   ·   L", "BEST", "BEST"),
             format!("{:06}", board.best()),
         ),
-        (804., "LIVES", String::new()),
+        (
+            804.,
+            if course.is_some() { "COURSE" } else { "LIVES" },
+            String::new(),
+        ),
     ] {
         c.text(font, s, x, 24., 12., GOLD, 2.);
         c.text(font, &n, x, 55., 26., PAPER, 1.);
@@ -220,16 +229,25 @@ fn header(c: &mut Canvas, f: &Fonts, h: &Hud, board: &Board, style: &Style, bg: 
             0.,
         );
     }
-    for i in 0..3 {
-        let x = 770. + i as f32 * 34.;
-        let color = if i < h.lives { 0xff796d } else { 0x486665 };
-        c.dot(x - 5., 51., 7., color, 255);
-        c.dot(x + 5., 51., 7., color, 255);
-        c.poly(&[(x - 11.5, 54.), (x + 11.5, 54.), (x, 67.)], color);
+    if let Some(name) = course {
+        c.text(font, name, 804., 55., 20., MINT, 0.);
+    } else {
+        for i in 0..3 {
+            let x = 770. + i as f32 * 34.;
+            let color = if i < h.lives { 0xff796d } else { 0x486665 };
+            c.dot(x - 5., 51., 7., color, 255);
+            c.dot(x + 5., 51., 7., color, 255);
+            c.poly(&[(x - 11.5, 54.), (x + 11.5, 54.), (x, 67.)], color);
+        }
     }
     if let Style::Cabinet { stat, count, .. } = style {
         c.text(font, stat, 124., 24., 12., MINT, 1.5);
-        c.text(font, &count.to_string(), 124., 55., 25., PAPER, 0.);
+        let ink = if course.is_some() && *count <= 5 {
+            0xff796d
+        } else {
+            PAPER
+        };
+        c.text(font, &count.to_string(), 124., 55., 25., ink, 0.);
     }
 }
 
@@ -401,6 +419,22 @@ pub fn overlay(f: &Fonts, h: &Hud, board: &Board, style: Style) -> Pixmap {
         c.stroke(&panel, 2.5, GOLD, 255);
         let (title, desc, action) = match h.phase {
             Phase::Ready => (name, desc, "Start"),
+            Phase::Over
+                if matches!(
+                    style,
+                    Style::Cabinet {
+                        course: Some(_),
+                        count: 1..,
+                        ..
+                    }
+                ) =>
+            {
+                (
+                    "All courses clear!",
+                    "Time remaining has been added to your score.",
+                    "Race again",
+                )
+            }
             Phase::Over => ("Game over", tip, "Try again"),
             Phase::Playing | Phase::Paused => unreachable!(),
         };
@@ -466,6 +500,7 @@ mod tests {
                     choice: None,
                     boss_status: Some(BossStatus::Guardian(110, 110)),
                     flight_seconds: Some(95),
+                    course: None,
                     bg: 0x1b103c,
                     name: "Volt Vixen",
                     desc: "",
