@@ -56,6 +56,24 @@ impl Terrain {
         (0.34 * t * t, -1.36 * t * d * inv)
     }
 }
+
+// Keep the rock bed or the contours of a relocated mound inside the bank.
+fn fit_landform(rows: &mut [[Vec2; 2]; ROWS], terrain: Terrain) {
+    let (p, rx, ry) = match terrain {
+        Terrain::Garden(p) => (p, 0.91, 0.91),
+        Terrain::Ridge(p) => (p, 1.47, 1.24),
+        Terrain::Creek(_) => return,
+    };
+    for row in rows {
+        let t = (row[0].y - p.y) / ry;
+        if t.abs() < 1. {
+            let dx = rx * (1. - t * t).sqrt();
+            row[0].x = row[0].x.min(p.x - dx);
+            row[1].x = row[1].x.max(p.x + dx);
+        }
+    }
+}
+
 pub fn shape_green(
     control: [f32; 7],
     course: usize,
@@ -127,7 +145,23 @@ pub fn shape_green(
     });
     // Place a choice of routes away from the central obstacle. Open the
     // banks into a pool, rock island or sloping green at that station.
-    let center = vec2(offset(station), station);
+    let entry = feature.entry();
+    let passage = matches!(feature.kind, Mill | Cottage | Tunnel);
+    let slope = (entry.x - tee.x) / (entry.y - tee.y);
+    let approach = |y: f32| tee.x + slope * (y - tee.y);
+    let before_entry = passage && station < entry.y;
+    let line = approach(station);
+    // Sliders need the longer side of the fairway for their travel.
+    let terrain_side = if let Some(o) = objects
+        .iter()
+        .find(|o| o.kind == Kind::Slider && o.center.y < entry.y)
+    {
+        approach(o.center.y).signum()
+    } else {
+        -line.signum()
+    };
+    let center = vec2(if before_entry { line } else { offset(station) }, station);
+    let shoulder = center + Vec2::X * 1.65 * terrain_side;
     let terrain = if feature.kind == Jump {
         Terrain::Creek(Crossing {
             y: 5.1,
@@ -144,6 +178,10 @@ pub fn shape_green(
         // straight ahead, with the bypass on the other side of the green.
         let decks = if let Some(exit) = loop_exit {
             [(exit, 0.46), (exit - 1.58, 0.62)]
+        } else if before_entry {
+            // Aiming at the arch should only require timing the sails,
+            // so put the ungated bridge on that line.
+            [(line + 1.55 * terrain_side, 0.4), (line, 0.62)]
         } else if first {
             [(0., 0.62), (-1.52, 0.62)]
         } else {
@@ -160,13 +198,11 @@ pub fn shape_green(
             decks,
         })
     } else if style < 7 && !launch && feature.kind != Tunnel {
-        Terrain::Garden(center)
+        Terrain::Garden(if before_entry { shoulder } else { center })
+    } else if before_entry {
+        Terrain::Ridge(vec2(shoulder.x.clamp(-1.62, 1.62), station))
     } else {
         Terrain::Ridge(center + Vec2::X * 0.52 * mirror)
-    };
-    let approach = |y: f32| {
-        let entry = feature.entry();
-        tee.lerp(entry, (y - tee.y) / (entry.y - tee.y)).x
     };
     for row in &mut rows {
         let y = row[0].y;
@@ -178,7 +214,7 @@ pub fn shape_green(
         };
         row[0].x -= w * (row[0].x - (center.x - width).max(-3.12)).max(0.);
         row[1].x += w * ((center.x + width).min(3.12) - row[1].x).max(0.);
-        if feature.kind == Tunnel && (tee.y..=feature.entry().y).contains(&y) {
+        if passage && (tee.y..=entry.y).contains(&y) {
             // Avoid a pinch point on the way to a diagonal entrance.
             let x = approach(y);
             row[0].x = row[0].x.min(x - 0.55);
@@ -200,10 +236,36 @@ pub fn shape_green(
             }
         }
     }
+    if before_entry {
+        fit_landform(&mut rows, terrain);
+    }
+    // Reserve a clear strip perpendicular to the shot. Flare the bank on
+    // the chosen side so fitting a blocker won't push it back into play.
+    for o in objects
+        .iter_mut()
+        .filter(|o| passage && o.center.y < entry.y)
+    {
+        let x = approach(o.center.y);
+        let gap = (o.r + 0.36) * slope.hypot(1.) + o.travel();
+        let side = if o.kind == Kind::Slider {
+            -x.signum()
+        } else if before_entry && !matches!(terrain, Terrain::Creek(_)) && o.kind != Kind::Water {
+            -terrain_side
+        } else {
+            (o.center.x - x).signum()
+        };
+        o.center.x = x + gap * side;
+        let edge = o.center.x + (o.r + o.travel() + 0.14) * side;
+        for row in &mut rows {
+            let w = (1. + o.r - (row[0].y - o.center.y).abs()).clamp(0., 1.);
+            let bank = &mut row[usize::from(side > 0.)].x;
+            *bank += side * w * ((edge.clamp(-3.12, 3.12) - *bank) * side).max(0.);
+        }
+    }
     // Fit the entire moving sweep on the grass after sculpting the banks.
     objects.retain_mut(|o| {
         let row = rows[(o.center.y / DY).round() as usize];
-        let clearance = o.r + if o.kind == Kind::Slider { 0.92 } else { 0.07 };
+        let clearance = o.r + o.travel() + 0.07;
         let lo = row[0].x + clearance;
         let hi = row[1].x - clearance;
         if lo >= hi {
@@ -218,12 +280,10 @@ pub fn shape_green(
         {
             o.center.x = (x + (o.r + 0.32) * (o.center.x - x).signum()).clamp(lo, hi);
         }
-        // Preserve a line through each entrance and off the ramp or loop.
-        if o.kind == Kind::Water || (feature.kind == Tunnel && o.kind.solid()) {
+        if o.kind == Kind::Water {
             let line = match feature.kind {
                 Jump => Some(feature.p.x),
                 Loop => loop_exit,
-                Tunnel | Mill | Cottage if o.center.y < feature.p.y => Some(approach(o.center.y)),
                 _ => None,
             };
             if let Some(x) = line
@@ -233,7 +293,10 @@ pub fn shape_green(
             }
         }
         match terrain {
-            Terrain::Garden(p) => o.center.distance(p) > o.r + 0.83,
+            Terrain::Garden(p) => {
+                let closest = p.x.clamp(o.center.x - o.travel(), o.center.x + o.travel());
+                vec2(closest, o.center.y).distance(p) > o.r + 0.83
+            }
             Terrain::Creek(c) => (o.center.y - c.y).abs() > o.r + c.span + 0.09,
             _ => true,
         }
