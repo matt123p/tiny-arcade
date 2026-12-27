@@ -50,16 +50,15 @@ impl Follow {
         }
     }
 
-    // Use the same triangles as the renderer, including moving animals,
-    // rails and sails. Only change the destination here. Flight is clocked
+    // Use the same triangles as the renderer, except for the ball
+    // and passing animals. Only change the destination here. Flight is clocked
     // by the simulation, and aiming always uses the actual eye position.
     pub(super) fn check_view(g: &mut Golf, world: &world::World) {
         if g.top || g.vr || g.drag || g.phase != Phase::Play {
             return;
         }
-        if g.in_tunnel() || g.delay > 0. {
-            // The roof really covers the ball. Follow the two mouths
-            // instead of searching for a gap in the roof.
+        if g.in_tunnel() || g.in_portal() || g.delay > 0. {
+            // Follow the scripted route while the ball is under cover.
             g.follow.goal = Vec2::ZERO;
             return;
         }
@@ -257,26 +256,34 @@ impl world::World {
         let ray = eye - start;
         let lo = start.min(eye);
         let hi = start.max(eye);
-        let (before, _) = self.vertices[..self.ball.start].as_chunks::<3>();
-        let (after, _) = self.vertices[self.ball.end..].as_chunks::<3>();
-        before.iter().chain(after).any(|t| {
-            let [a, b, c] = t.map(|v| Vec3::from(v.p));
-            if a.max(b).max(c).cmplt(lo).any() || a.min(b).min(c).cmpgt(hi).any() {
-                return false;
-            }
-            let ab = b - a;
-            let ac = c - a;
-            let p = ray.cross(ac);
-            let det = ab.dot(p);
-            if det.abs() < 1e-8 {
-                return false;
-            }
-            let d = start - a;
-            let u = d.dot(p) / det;
-            let q = d.cross(ab);
-            let v = ray.dot(q) / det;
-            let distance = ac.dot(q) / det;
-            u >= 0. && v >= 0. && u + v <= 1. && distance > 0. && distance < 1.
-        })
+        // Animals are drawn with normal depth. Let them pass without
+        // sending the camera around the green to dodge them.
+        let ranges = [
+            0..self.animals.start,
+            self.animals.end..self.ball.start,
+            self.ball.end..self.vertices.len(),
+        ];
+        ranges
+            .into_iter()
+            .flat_map(|range| self.vertices[range].as_chunks::<3>().0.iter())
+            .any(|t| {
+                let [a, b, c] = t.map(|v| Vec3::from(v.p));
+                if a.max(b).max(c).cmplt(lo).any() || a.min(b).min(c).cmpgt(hi).any() {
+                    return false;
+                }
+                let ab = b - a;
+                let ac = c - a;
+                let p = ray.cross(ac);
+                let det = ab.dot(p);
+                if det.abs() < 1e-8 {
+                    return false;
+                }
+                let d = start - a;
+                let u = d.dot(p) / det;
+                let q = d.cross(ab);
+                let v = ray.dot(q) / det;
+                let distance = ac.dot(q) / det;
+                u >= 0. && v >= 0. && u + v <= 1. && distance > 0. && distance < 1.
+            })
     }
 }

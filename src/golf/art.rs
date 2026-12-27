@@ -219,6 +219,8 @@ impl Golf {
             "Out of play   •   Returning to the last shot"
         } else if matches!(self.phase, Phase::Choose | Phase::Result) {
             course.tip
+        } else if self.in_portal() {
+            "Warp ring   •   Watch the star hatch for your ball."
         } else if self.ready() && self.ball.distance(self.hole.cup) < 2.5 {
             "Putting   •   Ease off the power. A fast ball skips over the cup."
         } else if self.ready()

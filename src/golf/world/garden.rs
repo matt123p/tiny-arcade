@@ -291,6 +291,11 @@ impl World {
         let detail = n == g.n || g.eye.distance(self.origin + vec2(0., 6.)) < 13.;
         let mut rng = fastrand::Rng::with_seed((g.course * 99 + n + 113) as u64);
         let dark = matches!(g.course, 5 | 6 | 8 | 9);
+        let near_hatch = |p: Vec2| {
+            h.objects.iter().any(|o| {
+                matches!(o.kind, Kind::Portal | Kind::Exit) && o.center.distance(p) < o.r + 0.18
+            })
+        };
         let stone = stone(g.course);
         let water = |p: Vec2| matches!(h.terrain,Terrain::Creek(c) if (p.y-c.channel(p.x)).abs()<c.span+0.2);
         // Interpolate the green between rail samples. A subtle diagonal
@@ -303,9 +308,9 @@ impl World {
         for (i, row) in h.banks.windows(2).enumerate() {
             let [a, b] = row[0];
             let [d, c] = row[1];
-            if CUP_ROWS.contains(&a.y) {
-                for (left, right, dx) in [(a, d, -CUT), (b, c, CUT)] {
-                    let x = h.cup.x + dx;
+            if let Some((_, center, cut)) = cutouts(h).find(|(rows, _, _)| rows.contains(&a.y)) {
+                for (left, right, dx) in [(a, d, -cut), (b, c, cut)] {
+                    let x = center + dx;
                     self.quad(
                         [left, right, vec2(x, right.y), vec2(x, left.y)].map(|p| p.extend(0.01)),
                         turf,
@@ -332,21 +337,9 @@ impl World {
                     let inner = |p: Vec2| vec2(h.fairway(p.y).unwrap_or(lane)[side], p.y);
                     let l = inner(p);
                     let r = inner(q);
-                    self.quad(
-                        [p, l, r, q].map(|v| v.extend(0.016)),
-                        0xf5bd68,
-                        0.96 + 0.04 * (i % 2) as f32,
-                    );
+                    self.sand_strip(g, n, [p, l], [q, r]);
                     if lane[0] < lane[1] {
-                        self.strip(l, r, 0.045, 0.02, 0xffedbd);
-                    }
-                    if detail {
-                        let mut dots = fastrand::Rng::with_seed((i * 47 + side) as u64);
-                        for _ in 0..6 {
-                            let t = dots.f32();
-                            let center = p.lerp(q, t).lerp(l.lerp(r, t), dots.f32());
-                            self.strip(center, center + vec2(0.04, 0.01), 0.021, 0.019, 0xc88646);
-                        }
+                        self.strip(l, r, 0.035, 0.036, 0xffedbd);
                     }
                 }
             }
@@ -355,6 +348,9 @@ impl World {
             if slope.abs() > 0.22 && i % 2 == 0 && !water(vec2(0., y)) {
                 for (p, q) in [(a, b), (b, a)] {
                     let tip = p.lerp(q, 0.15) + Vec2::Y * (0.1 + slope.signum() * 0.1);
+                    if near_hatch(tip) {
+                        continue;
+                    }
                     for sign in [-1., 1.] {
                         self.strip(
                             tip,
@@ -449,7 +445,9 @@ impl World {
                     let d = vec2(1.35, 1.12) * (1. - j as f32 * 0.27);
                     for i in 0..24 {
                         let arc = |u: f32| p + Vec2::from_angle(TAU * u / 24.) * d;
-                        self.strip(arc(i as f32), arc(i as f32 + 0.55), 0.022, 0.021, 0xc3efb2)
+                        if !near_hatch(arc(i as f32 + 0.275)) {
+                            self.strip(arc(i as f32), arc(i as f32 + 0.55), 0.022, 0.021, 0xc3efb2)
+                        }
                     }
                 }
             }

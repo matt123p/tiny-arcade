@@ -571,8 +571,14 @@ fn hopping_rabbit_clears_a_low_shot() {
 #[test]
 fn all_courses_fit_the_stereo_vertex_buffer() {
     for c in 0..10 {
-        let world = world::World::build(&play(c, 0), true);
-        assert!(std::mem::size_of_val(world.vertices.as_slice()) < 8 * 1024 * 1024);
+        for n in 0..9 {
+            let world = world::World::build(&play(c, n), true);
+            let bytes = std::mem::size_of_val(world.vertices.as_slice());
+            assert!(
+                bytes < 8 * 1024 * 1024,
+                "course {c} hole {n}: {bytes} bytes"
+            );
+        }
     }
 }
 
@@ -1419,17 +1425,13 @@ fn side_flights_keep_up_with_banks_crossings_and_recoveries() {
                 Follow::check_view(&mut g, &mesh);
                 let view = Camera::new(&g);
                 let ball = g.ball_center();
-                let hidden = !g.in_tunnel() && g.delay <= 0. && mesh.obscures(ball, view.eye);
+                let hidden = !g.in_tunnel()
+                    && !g.in_portal()
+                    && g.delay <= 0.
+                    && mesh.obscures(ball, view.eye);
                 blocked = if hidden { blocked + 1 } else { 0 };
-                // A crossing can pass directly over a resting ball. Allow
-                // one second for it to clear, less while the shot is moving.
-                let limit = if g.ready() && g.hole.feature.animal() {
-                    60
-                } else {
-                    24
-                };
                 assert!(
-                    blocked < limit,
+                    blocked < 24,
                     "obstructed {course}/{n} offset {dx} at {ball}"
                 );
                 assert!(
@@ -1442,7 +1444,6 @@ fn side_flights_keep_up_with_banks_crossings_and_recoveries() {
                 last = view;
                 if g.ready() {
                     settled += 1;
-                    // Continue through any crossing still in progress.
                     if settled >= 70 && !hidden {
                         break;
                     }
@@ -1455,4 +1456,301 @@ fn side_flights_keep_up_with_banks_crossings_and_recoveries() {
             assert!(g.phase != Phase::Play || (settled >= 70 && blocked == 0));
         }
     }
+}
+
+#[test]
+fn only_ground_contact_leaves_a_sand_track() {
+    let mut g = play(0, 0);
+    g.ball = vec2(1.6, 5.);
+    g.velocity = Vec2::Y * 8.;
+    g.tick(1., None);
+    assert!(g.ready());
+    assert!(g.sand_track.len() > 8);
+    assert!(g.sand_track.iter().all(|&p| g.hole.bunker(p)));
+    let first = g.sand_track.clone();
+    g.tick(0.4, None);
+    assert_eq!(first, g.sand_track);
+    g.aim = 0.;
+    g.power = 0.8;
+    g.shoot();
+    g.tick(0.31, None);
+    assert!(!g.hole.bunker(g.ball));
+    assert!(g.sand_track.starts_with(&first));
+    assert!(g.sand_track.last().unwrap().y > 6.7);
+    assert!(g.sand_track.iter().all(|&p| g.hole.bunker(p)));
+
+    g.begin(3);
+    assert!(g.sand_track.is_empty());
+    g.power = 1.;
+    g.shoot();
+    while g.ball.y < 7. && !g.ready() && g.delay <= 0. {
+        g.step();
+    }
+    assert!(g.ball.y >= 7.);
+    assert!(g.sand_track.is_empty());
+}
+
+#[test]
+fn round_sand_trap_deforms_in_both_meshes() {
+    let mut g = play(0, 3);
+    let pit = *g
+        .hole
+        .objects
+        .iter()
+        .find(|o| o.kind == Kind::Sand)
+        .unwrap();
+    g.ball = pit.center - Vec2::Y * (pit.r + 0.1);
+    g.velocity = Vec2::Y * 4.;
+    g.set_roll();
+    g.tick(0.25, None);
+    assert!(g.sand_track.len() > 6);
+    assert!(g.sand_track.iter().all(|p| p.distance(pit.center) < pit.r));
+    for vr in [false, true] {
+        let after = world::World::build(&g, vr);
+        let mut clean = g.clone();
+        clean.sand_track.clear();
+        let before = world::World::build(&clean, vr);
+        let mut pressed = 0;
+        let mut raised = 0;
+        let origin = if vr { world::offset(g.n) } else { Vec2::ZERO };
+        for (a, b) in before.vertices.iter().zip(&after.vertices) {
+            let dz = b.p[2] - a.p[2];
+            if dz != 0. {
+                let p = vec2(a.p[0], a.p[1]) - origin;
+                assert!(p.distance(pit.center) <= pit.r + 0.0001);
+                assert!(g.sand_track.iter().any(|q| q.distance(p) <= R + 0.0001));
+                pressed += usize::from(dz < -0.005);
+                raised += usize::from(dz > 0.003);
+            }
+        }
+        assert!(pressed > 10 && raised > 10);
+    }
+}
+
+#[test]
+#[ignore = "needs a graphics adapter"]
+fn sand_track_is_visible_after_a_recovery_putt() {
+    use crate::Gpu;
+    let gpu = futures_lite::future::block_on(Gpu::new(&wgpu::Instance::default(), None, 1200, 800));
+    let capture = |g: &mut Golf, name: &str| {
+        let scene = g.render(&gpu, 1200, 800, false);
+        assert!(scene.fits_vertex_buffer());
+        let image = gpu.screenshot(scene, 1200, 800);
+        image
+            .save_png(format!("target/golf-sand-{name}.png"))
+            .unwrap();
+        image
+    };
+    let mut g = play(0, 2);
+    let aim = g.hole.feature.p - Vec2::X * 1.8 - g.ball;
+    g.aim = aim.x.atan2(aim.y);
+    g.power = 0.99;
+    g.shoot();
+    for _ in 0..120 {
+        let mesh = world::World::build(&g, false);
+        Follow::check_view(&mut g, &mesh);
+        g.tick(1. / 60., None);
+    }
+    assert!(g.ready() && !g.sand_track.is_empty());
+    capture(&mut g, "stopped");
+    g.aim = 0.;
+    g.power = 0.8;
+    g.shoot();
+    g.tick(0.30, None);
+    assert!(!g.hole.bunker(g.ball));
+    for top in [false, true] {
+        if g.top != top {
+            g.key(KeyV, true);
+        }
+        let track = capture(&mut g, if top { "top" } else { "out" });
+        let mut clean = g.clone();
+        clean.sand_track.clear();
+        let control = gpu.screenshot(clean.render(&gpu, 1200, 800, false), 1200, 800);
+        assert!(
+            track
+                .pixels()
+                .iter()
+                .zip(control.pixels())
+                .filter(|(a, b)| a != b)
+                .count()
+                > 300
+        );
+    }
+}
+
+#[test]
+fn animals_cross_the_view_without_steering_the_camera() {
+    for (course, n) in [(1, 0), (3, 0), (0, 6)] {
+        let mut g = play(course, n);
+        let crossing = g.hole.second.unwrap_or(g.hole.feature);
+        assert!(crossing.animal());
+        g.ball = crossing.animal_pose(0., 0).0 - Vec2::X * 0.52;
+        g.follow = Follow::new(&g);
+        let eye = Camera::new(&g).eye;
+        let mut crossed = false;
+        for _ in 0..100 {
+            let mut mesh = world::World::build(&g, false);
+            Follow::check_view(&mut g, &mesh);
+            // Confirm this shot really is blocked with the animals included.
+            mesh.animals = 0..0;
+            crossed |= mesh.obscures(g.ball_center(), eye);
+            g.tick(1. / 30., None);
+            assert_eq!(Camera::new(&g).eye, eye);
+        }
+        assert!(crossed, "{course}/{n}");
+    }
+}
+
+#[test]
+fn portals_close_before_transfer_and_open_before_launch() {
+    let mut pairs = 0;
+    for course in [6, 9] {
+        for n in 0..9 {
+            let mut g = play(course, n);
+            let Some(inlet) = g
+                .hole
+                .objects
+                .iter()
+                .copied()
+                .find(|o| o.kind == Kind::Portal)
+            else {
+                continue;
+            };
+            let exit = g
+                .hole
+                .objects
+                .iter()
+                .find(|o| o.kind == Kind::Exit)
+                .unwrap()
+                .center;
+            pairs += 1;
+            g.ball = inlet.center - Vec2::Y * (inlet.r + 0.01);
+            g.follow = Follow::new(&g);
+            g.aim = 0.;
+            g.power = 0.6;
+            g.shoot();
+            g.tick(1. / 60., None);
+            assert!(g.in_portal());
+            let mut closed = false;
+            let mut opening = false;
+            let mut peak = 0f32;
+            for _ in 0..240 {
+                let old = Camera::new(&g).eye;
+                g.tick(1. / 60., None);
+                let camera = Camera::new(&g);
+                assert!(old.distance(camera.eye) < 0.48);
+                let Some(transit) = g.portal else { break };
+                assert!(!g.ready());
+                let a = transit.opening(Kind::Portal);
+                let b = transit.opening(Kind::Exit);
+                if transit.underground() {
+                    assert_eq!((a, b), (0., 0.));
+                    if !closed {
+                        let pos = g.ball_center();
+                        g.pause();
+                        g.tick(0.8, None);
+                        assert_eq!(g.ball_center(), pos);
+                        assert_eq!(Camera::new(&g).eye, camera.eye);
+                        g.key(Enter, true);
+                        g.shoot();
+                        assert_eq!(g.total(), 1);
+                    }
+                    closed = true;
+                } else if transit.held() && b > 0. {
+                    assert!(closed);
+                    let p = camera.screen(exit.extend(g.hole.surface(exit).0));
+                    assert!(p.distance(vec2(600., 400.)) < 275., "{course}/{n} {p}");
+                    assert_eq!(g.ball, exit);
+                    if b < 1. {
+                        let mesh = world::World::build(&g, false);
+                        assert!(
+                            !mesh.obscures(
+                                exit.extend(g.hole.surface(exit).0 + R + 0.035),
+                                camera.eye
+                            ),
+                            "blocked exit {course}/{n}"
+                        );
+                        assert!(g.motion.height < -2. * R);
+                        opening = true;
+                    }
+                } else if !transit.held() {
+                    assert!(opening);
+                    assert!(g.motion.vertical.is_some());
+                    peak = peak.max(g.motion.height);
+                }
+            }
+            assert!(g.portal.is_none() && peak > 0.35, "{course}/{n} {peak}");
+            assert_eq!(g.total(), 1);
+        }
+    }
+    assert_eq!(pairs, 7);
+}
+
+#[test]
+#[ignore = "needs a graphics adapter"]
+fn play_a_full_portal_shot() {
+    use crate::Gpu;
+    let gpu = futures_lite::future::block_on(Gpu::new(&wgpu::Instance::default(), None, 1200, 800));
+    let mut g = play(6, 4);
+    let inlet = g
+        .hole
+        .objects
+        .iter()
+        .find(|o| o.kind == Kind::Portal)
+        .unwrap()
+        .center;
+    let v = inlet - g.ball;
+    g.aim = v.x.atan2(v.y);
+    g.power = 0.81;
+    g.shoot();
+    let frame = |g: &mut Golf| {
+        let mesh = world::World::build(g, false);
+        Follow::check_view(g, &mesh);
+        g.tick(1. / 60., None);
+    };
+    for _ in 0..60 {
+        frame(&mut g);
+        if g.in_portal() {
+            break;
+        }
+    }
+    assert!(g.in_portal());
+    for i in 0..=172 {
+        let name = match i {
+            0 => "entry",
+            17 => "drop",
+            33 => "closing",
+            78 => "flight",
+            120 => "closed",
+            129 => "opening",
+            144 => "emerging",
+            155 => "launch",
+            172 => "arc",
+            _ => {
+                frame(&mut g);
+                continue;
+            }
+        };
+        for top in [false, true] {
+            let mut view = g.clone();
+            if top {
+                view.key(KeyV, true);
+            }
+            let scene = view.render(&gpu, 1200, 800, false);
+            assert!(scene.fits_vertex_buffer());
+            let suffix = if top { "-top" } else { "" };
+            gpu.screenshot(scene, 1200, 800)
+                .save_png(format!("target/golf-portal-{name}{suffix}.png"))
+                .unwrap();
+        }
+        for vr in [false, true] {
+            let mesh = world::World::build(&g, vr);
+            assert_eq!(
+                mesh.ball.is_empty(),
+                g.portal.is_some_and(portal::Transit::underground)
+            );
+        }
+        frame(&mut g);
+    }
+    assert!(g.motion.height > 0.);
 }

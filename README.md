@@ -223,7 +223,9 @@ You can aim straight from the tee at each windmill, cottage, tunnel, ramp or loo
 
 In side view, the camera flies around obstacles that block your view of the ball. While the ball is under a tunnel, cottage or windmill roof, follow the white dot on the elevation profile. The camera heads for the exit once the ball passes the halfway point. The floor slopes down toward the far opening. A weak shot into the low end can roll back out the way it came in.
 
-The arrows point uphill. Check the elevation profile in the bottom left to see where the next crest or drop lies. A fast ball can leave the ground at a sharp crest. Watch its shadow to judge the landing. A weak putt can roll back. Deep sand on the outside of an obstacle can stop even a full-power drive and leave you a recovery shot.
+The side camera stays steady when an animal walks in front of the ball. On Moonlit Ruins and Star Carnival, the pink warp ring pulls the ball into a shaft. Once the trap door closes, the camera flies to the [star hatch](docs/GolfPortal.png). The hatch slides open and launches the ball along its incoming line.
+
+The arrows point uphill. Check the elevation profile in the bottom left to see where the next crest or drop lies. A fast ball can leave the ground at a sharp crest. Watch its shadow to judge the landing. A weak putt can roll back. Deep sand on the outside of an obstacle can stop even a full-power drive and leave you a recovery shot. The ball cuts a [shallow track through the sand](docs/GolfSand.png) that stays visible until you leave the hole.
 
 Look for the dashed contours on a raised green. A gentle putt curves downhill, while a firmer shot holds its line longer. Bank around the rock gardens or cross the stream on a wooden bridge. On [Coral Keys hole 4](docs/GolfCrossing.png), watch for the green lights on the striped gate or aim for the wider bridge, which stays open.
 

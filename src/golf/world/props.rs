@@ -9,7 +9,7 @@ const RED: u32 = 0xe6374d;
 const INK: u32 = 0x192641;
 
 impl World {
-    fn block(&mut self, p: Vec3, size: Vec3, color: u32) {
+    pub(super) fn block(&mut self, p: Vec3, size: Vec3, color: u32) {
         let [x, y, z] = size.to_array().map(|v| v * 0.5);
         let base = [
             vec3(-x, -y, -z),

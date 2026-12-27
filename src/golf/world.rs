@@ -1,13 +1,30 @@
 // Shared low-poly geometry. Z is height here. The headset camera converts
 // (across, along, height) to OpenXR's (right, up, back).
 mod garden;
+mod hatch;
 mod props;
+mod sand;
 use super::*;
 use glam::{Vec3, vec3};
 use std::f32::consts::TAU;
-// The turf, surrounding ground and cup share one rectangular cutout.
+// Cut the same openings from both the turf and the ground beneath it.
 const CUP_ROWS: std::ops::Range<f32> = 10.75..11.5;
 const CUT: f32 = 0.32;
+
+// Portal pairs are laid out in order from tee to cup, on row boundaries.
+fn cutouts(h: &Hole) -> impl Iterator<Item = (std::ops::Range<f32>, f32, f32)> + '_ {
+    h.objects
+        .iter()
+        .filter(|o| matches!(o.kind, Kind::Portal | Kind::Exit))
+        .map(|o| {
+            (
+                o.center.y - terrain::DY..o.center.y + terrain::DY,
+                o.center.x,
+                hatch::HALF,
+            )
+        })
+        .chain([(CUP_ROWS, h.cup.x, CUT)])
+}
 
 pub fn offset(n: usize) -> Vec2 {
     let row = n / 3;
@@ -18,6 +35,7 @@ use crate::render::WorldVertex as Vertex;
 pub struct World {
     pub vertices: Vec<Vertex>,
     pub(super) ball: std::ops::Range<usize>,
+    pub(super) animals: std::ops::Range<usize>,
     #[cfg(any(target_os = "linux", target_os = "windows"))]
     pub eye: Vec2,
     pub eye_height: f32,
@@ -310,7 +328,9 @@ impl World {
                 1.
             };
             let start = self.vertices.len();
-            self.golf_ball(center, r, g.orientation, shade);
+            if menu || !g.portal.is_some_and(portal::Transit::underground) {
+                self.golf_ball(center, r, g.orientation, shade);
+            }
             self.ball = start..self.vertices.len();
         }
         if vr {
@@ -371,7 +391,16 @@ impl World {
             } else {
                 o.kind.color()
             };
-            if o.kind.solid() {
+            if matches!(o.kind, Kind::Portal | Kind::Exit) {
+                let portal = if active && g.phase != Phase::Choose {
+                    g.portal
+                } else {
+                    None
+                };
+                self.hatch(*o, portal, g.time);
+            } else if o.kind == Kind::Sand {
+                self.sand_disk(g, n, p, r);
+            } else if o.kind.solid() {
                 self.dot(p + vec2(0.055, 0.06), 0.014, r + 0.04, 0x255049);
                 self.tower(p, 0.015, 0.33, [r, r * 0.93], c, 16);
                 self.dot(p, 0.35, r * 0.73, 0xffefae);
@@ -409,12 +438,9 @@ impl World {
                                 )
                             }
                         }
-                        Kind::Portal | Kind::Vortex | Kind::Exit => {
+                        Kind::Vortex => {
                             let d = Vec2::from_angle(g.time * 2. + i as f32 * TAU / 3.) * r * 0.61;
                             self.strip(p - d * 0.34, p + d, 0.06, 0.024, 0xffffff);
-                            if o.kind == Kind::Exit {
-                                self.strip(p - d, p + d, 0.05, 0.025, 0xffffff)
-                            }
                         }
                         _ => self.strip(
                             q - Vec2::X * r * 0.35,
@@ -428,7 +454,11 @@ impl World {
             }
         }
         for f in [Some(h.feature), h.second].into_iter().flatten() {
+            let start = self.vertices.len();
             self.prop(f, g);
+            if active && f.animal() {
+                self.animals = start..self.vertices.len();
+            }
         }
         self.cup(h.cup, COURSES[g.course].colors[1]);
         let pole = h.cup + Vec2::Y * 0.22;
@@ -568,7 +598,7 @@ impl World {
                 self.tower(p, z + 0.06, r * 1.6, [r, 0.], color, 4);
             }
         }
-        if g.phase != Phase::Sunk {
+        if g.phase != Phase::Sunk && !g.in_portal() {
             let p = if g.phase == Phase::Choose {
                 h.tee
             } else {
@@ -594,6 +624,7 @@ impl World {
         let mut m = Self {
             vertices: Vec::with_capacity(if vr { 180000 } else { 40000 }),
             ball: 0..0,
+            animals: 0..0,
             origin: Vec2::ZERO,
             #[cfg(any(target_os = "linux", target_os = "windows"))]
             eye: g.eye,
@@ -645,15 +676,14 @@ impl World {
                 } else {
                     (60., -60., 60.)
                 };
-                let u = h.cup.x;
-                m.ground(vec2(-x, y0), vec2(x, CUP_ROWS.start), ground);
-                m.ground(vec2(-x, CUP_ROWS.end), vec2(x, y1), ground);
-                m.ground(
-                    vec2(-x, CUP_ROWS.start),
-                    vec2(u - CUT, CUP_ROWS.end),
-                    ground,
-                );
-                m.ground(vec2(u + CUT, CUP_ROWS.start), vec2(x, CUP_ROWS.end), ground);
+                let mut y = y0;
+                for (rows, u, cut) in cutouts(h) {
+                    m.ground(vec2(-x, y), vec2(x, rows.start), ground);
+                    m.ground(vec2(-x, rows.start), vec2(u - cut, rows.end), ground);
+                    m.ground(vec2(u + cut, rows.start), vec2(x, rows.end), ground);
+                    y = rows.end;
+                }
+                m.ground(vec2(-x, y), vec2(x, y1), ground);
             }
             m.green(g, h, n, vr);
             if !vr {

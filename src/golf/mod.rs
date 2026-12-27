@@ -2,6 +2,7 @@ mod art;
 mod camera;
 mod course;
 mod physics;
+mod portal;
 mod stunts;
 mod terrain;
 use stunts::{Feature, Motion, Stunt};
@@ -44,12 +45,14 @@ pub struct Golf {
     best: [u16; 10],
     ball: Vec2,
     motion: Motion,
+    portal: Option<portal::Transit>,
     velocity: Vec2,
     spin: Vec3,
     orientation: Quat,
     follow: Follow,
     top: bool,
     vr: bool,
+    sand_track: Vec<Vec2>,
     lip: Vec2,
     hop: f32,
     ticks_left: u32,
@@ -92,12 +95,14 @@ impl Golf {
             best,
             ball: Vec2::ZERO,
             motion: Motion::default(),
+            portal: None,
             velocity: Vec2::ZERO,
             spin: Vec3::ZERO,
             orientation: Quat::IDENTITY,
             follow: Follow::default(),
             top: false,
             vr: false,
+            sand_track: Vec::new(),
             lip: Vec2::ZERO,
             hop: 0.,
             ticks_left: SECONDS * HZ,
@@ -164,6 +169,8 @@ impl Golf {
             self.score = [0; 9]
         }
         self.hole = Hole::new(self.course, n);
+        self.sand_track.clear();
+        self.portal = None;
         self.ball = self.hole.tee;
         self.orientation = Quat::IDENTITY;
         self.motion = Motion::default();
@@ -237,6 +244,7 @@ impl Golf {
     }
     fn ready(&self) -> bool {
         self.phase == Phase::Play
+            && !self.in_portal()
             && self.motion.rail.is_none()
             && self.motion.height == 0.
             && self.motion.vertical.is_none()
@@ -376,6 +384,9 @@ impl Golf {
             }
             return;
         }
+        if self.advance_portal() {
+            return;
+        }
         if let Some((u, speed)) = self.motion.tunnel {
             self.through(self.hole.feature, u, speed);
             return;
@@ -440,6 +451,7 @@ impl Golf {
         } else {
             physics::TURF
         };
+        let mut in_sand = false;
         let mut mask = 0;
         for (i, o) in self.hole.objects.iter().enumerate() {
             if self.motion.height > if o.kind.solid() { 0.34 } else { 0. } {
@@ -493,16 +505,19 @@ impl Golf {
                     self.splash();
                     return;
                 }
-                Kind::Sand => ground = physics::SAND,
+                Kind::Sand => {
+                    ground = physics::SAND;
+                    in_sand = true;
+                }
                 Kind::Ice => ground = physics::ICE,
                 Kind::Boost if self.inside & (1 << i) == 0 => self.velocity *= 1.65,
                 Kind::Vortex => self.velocity = Vec2::from_angle(-STEP * 2.6).rotate(self.velocity),
                 Kind::Portal => {
                     if let Some(exit) = self.hole.objects.iter().find(|x| x.kind == Kind::Exit) {
-                        self.ball = exit.center;
-                        self.velocity *= 0.55;
-                        self.spin *= 0.55;
-                        self.sound = Some((280., 1100., 0.18))
+                        self.dirty = true;
+                        self.portal = Some(portal::Transit::new(self.ball, o.center, exit.center));
+                        self.sound = Some((740., 80., 0.41));
+                        return;
                     }
                 }
                 _ => {}
@@ -551,6 +566,17 @@ impl Golf {
         }
         if self.hole.bunker(self.ball) && ground.0 < physics::BUNKER.0 {
             ground = physics::BUNKER;
+            in_sand = true;
+        }
+        // Sample contact in metres, independent of frame rate. A gap in
+        // the samples (jump, portal, or turf) leaves a gap in the groove.
+        if in_sand
+            && self
+                .sand_track
+                .last()
+                .is_none_or(|p| p.distance_squared(self.ball) > 0.022_f32.powi(2))
+        {
+            self.sand_track.push(self.ball);
         }
         let (drag, grip) = ground;
         self.ground_contact(drag, grip);
