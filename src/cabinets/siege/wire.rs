@@ -1,7 +1,7 @@
 //! The same 3D edges feed the desktop projection and both tracked eyes.
-use super::{Arena, COVER, LIMIT, heading, local};
+use super::{Arena, COVER, GUARDIAN_ENTRY, LIMIT, PATROL_ENTRY, SHATTER_TIME, heading, local};
 use crate::{impact::Impact, render::Scene};
-use glam::{Vec2, Vec3, vec2, vec3};
+use glam::{Quat, Vec2, Vec3, vec2, vec3};
 use std::f32::consts::TAU;
 pub(in crate::cabinets) const SKY: u32 = 0x020b12;
 const MINT: u32 = 0x58ff9f;
@@ -17,14 +17,30 @@ const HEIGHT: f32 = 1.45;
 // Desktop depth cue. Keep nearby shapes bright and leave a faint silhouette
 // at the horizon. The reticle and radar are drawn separately at full brightness.
 fn distance_color(rgb: u32, metres: f32) -> u32 {
-    let range = (metres - 10.).max(0.) / 17.;
-    let brightness = 0.16 + 0.84 / (1. + range * range);
+    let range = (metres - 10.).max(0.) / 21.;
+    mix(SKY, rgb, 0.16 + 0.84 / (1. + range * range))
+}
+
+fn mix(from: u32, to: u32, t: f32) -> u32 {
     let channel = |shift: u32| {
-        let base = ((SKY >> shift) & 255) as f32;
-        let value = ((rgb >> shift) & 255) as f32;
-        ((base + (value - base) * brightness).round() as u32) << shift
+        let base = ((from >> shift) & 255) as f32;
+        let value = ((to >> shift) & 255) as f32;
+        ((base + (value - base) * t).round() as u32) << shift
     };
     channel(16) | channel(8) | channel(0)
+}
+
+// Keep close threats at the original scale. Compress the outer ring so
+// distant contacts still move on the radar as they approach.
+fn radar_offset(delta: Vec2) -> Vec2 {
+    let far = (delta.length() - 24.).max(0.);
+    delta * vec2(1.6, -1.6) / (1. + far / 45.)
+}
+
+#[derive(Clone, Copy)]
+enum Flight {
+    Assemble(f32),
+    Shatter(f32),
 }
 
 #[derive(Default)]
@@ -46,13 +62,14 @@ impl Wire {
     }
     fn landscape(&mut self, a: &Arena) {
         let view = |p: Vec2, z: f32| local(p - a.p, a.yaw).extend(z - HEIGHT);
-        for j in -5..=5 {
+        let cells = (LIMIT / 8.) as i32;
+        for j in -cells..=cells {
             let x = j as f32 * 8.;
             // Split the long lines to keep ribbon widths uniform close to the viewer.
-            for k in -10..=10 {
+            for k in -2 * cells..2 * cells {
                 let y = k as f32 * 4.;
-                self.edge(view(vec2(x, y - 2.), 0.), view(vec2(x, y + 2.), 0.), GRID);
-                self.edge(view(vec2(y - 2., x), 0.), view(vec2(y + 2., x), 0.), GRID);
+                self.edge(view(vec2(x, y), 0.), view(vec2(x, y + 4.), 0.), GRID);
+                self.edge(view(vec2(y, x), 0.), view(vec2(y + 4., x), 0.), GRID);
             }
         }
         for j in 0..4 {
@@ -64,9 +81,10 @@ impl Wire {
             };
             let start = at(j, 0.);
             let end = at(j + 1, 0.);
-            for k in 0..10 {
-                let p = start.lerp(end, k as f32 / 10.);
-                self.edge(p, start.lerp(end, (k + 1) as f32 / 10.), TEAL);
+            let post = |k| start.lerp(end, k as f32 / (2 * cells) as f32);
+            for k in 0..2 * cells {
+                let p = post(k);
+                self.edge(p, post(k + 1), TEAL);
                 self.edge(p, p + Vec3::Z * 1.1, TEAL);
             }
         }
@@ -183,23 +201,94 @@ impl Wire {
             if charge { RED } else { GOLD },
         );
     }
+    fn flying_tank(&mut self, p: Vec3, yaw: f32, boss: bool, charge: bool, flight: Flight) {
+        // Generate the actual model in tank space. Each edge flies as one
+        // rigid piece, including the treads, barrel rims and guardian fins.
+        let first = self.0.len();
+        self.tank(Vec3::ZERO, 0., boss, false, charge);
+        let facing = Quat::from_rotation_z(-yaw);
+        let scale = if boss { 1.5 } else { 1. };
+        for (i, (a, b, color)) in self.0[first..].iter_mut().enumerate() {
+            let mid = (*a + *b) * 0.5;
+            // Stable per-edge directions, speeds and spin in both eyes.
+            let seed = i as f32 + 1.;
+            let offset = heading(seed * 2.4);
+            let outward = (mid.truncate().normalize_or_zero() + offset * 0.8).normalize_or_zero();
+            let speed = (seed * 0.618).fract();
+            let lift = (seed * 0.414).fract();
+            let axis = offset.perp().extend(2. * lift - 1.).normalize();
+            let (displacement, spin, light, heat) = match flight {
+                Flight::Assemble(left) => {
+                    // The tracks seat first, followed by the turret and guns.
+                    let early = (0.24 - mid.z * 0.11 / scale).max(0.) * (0.5 + speed * 0.5);
+                    let t = ((left - early) / (1. - early)).max(0.);
+                    let u = t * (0.25 + 0.75 * t);
+                    let start = (outward * (7. + 9. * speed)).extend(2. + 8. * lift);
+                    let flash = (1. - t * 7.).max(0.) * (left * 12.).min(1.);
+                    (start * u, u * TAU, ((1. - left) * 6.).min(1.), 0.7 * flash)
+                }
+                Flight::Shatter(age) => {
+                    let t = (age / (0.62 + 0.38 * lift)).min(1.);
+                    let velocity = (outward * (5. + 9. * speed)).extend(3. + 6. * lift);
+                    (
+                        velocity * age - Vec3::Z * (8. * age * age),
+                        age * (5. + 11. * lift),
+                        ((1. - t) * 3.).min(1.),
+                        (1. - age * 7.).max(0.),
+                    )
+                }
+            };
+            let center = mid + displacement * scale;
+            let half = Quat::from_axis_angle(axis, spin) * ((*b - *a) * 0.5);
+            *a = p + facing * (center - half);
+            *b = p + facing * (center + half);
+            *color = mix(SKY, mix(*color, 0xffffff, heat), light);
+        }
+    }
     fn world(&mut self, a: &Arena, time: f32) {
         self.landscape(a);
         let view = |p: Vec2| local(p - a.p, a.yaw);
         for t in &a.tanks {
             let p = view(t.p);
-            self.tank(
-                p.extend(-HEIGHT),
-                (-p.x).atan2(-p.y),
-                t.boss,
-                t.flash > 0.,
-                t.reload < 0.65,
+            let yaw = (-p.x).atan2(-p.y);
+            if t.forming > 0. {
+                let duration = if t.boss { GUARDIAN_ENTRY } else { PATROL_ENTRY };
+                if t.forming < duration {
+                    self.flying_tank(
+                        p.extend(-HEIGHT),
+                        yaw,
+                        t.boss,
+                        false,
+                        Flight::Assemble(t.forming / duration),
+                    );
+                }
+            } else {
+                self.tank(
+                    p.extend(-HEIGHT),
+                    yaw,
+                    t.boss,
+                    t.flash > 0.,
+                    t.reload < 0.65,
+                );
+            }
+        }
+        for wreck in &a.wrecks {
+            self.flying_tank(
+                view(wreck.p).extend(-HEIGHT),
+                wreck.yaw - a.yaw,
+                wreck.boss,
+                wreck.charging,
+                Flight::Shatter(wreck.age / SHATTER_TIME),
             );
         }
         for i in &a.items {
-            let p = view(i.p).extend(-0.26 + 0.13 * (time * 3.).sin());
+            // Keep a nearby pickup below the sight as the tank drives over it.
+            let offset = view(i.p);
+            let size = (offset.length() / 7.).min(1.);
+            let bob = 1.19 + 0.13 * (time * 3.).sin();
+            let p = offset.extend(bob * size - HEIGHT);
             let c = if i.shield { ICE } else { GOLD };
-            self.ring(p - Vec3::Z * 0.71, 0.9, 8, c);
+            self.ring(p - Vec3::Z * (0.71 * size), 0.9 * size, 8, c);
             let d = vec3(p.y, -p.x, 0.).normalize_or_zero();
             let shape: &[(f32, f32)] = if i.shield {
                 &[
@@ -222,7 +311,7 @@ impl Wire {
                     (0.12, 0.66),
                 ]
             };
-            let at = |(x, y)| p + d * x + Vec3::Z * y;
+            let at = |(x, y)| p + (d * x + Vec3::Z * y) * size;
             for pair in shape.windows(2) {
                 self.edge(at(pair[0]), at(pair[1]), c);
             }
@@ -252,7 +341,7 @@ impl Wire {
     }
     fn display(&self, s: &mut Scene, center: Vec2, focal: f32) {
         for &(mut a, mut b, c) in &self.0 {
-            if a.y < 0.24 && b.y < 0.24 {
+            if c == SKY || (a.y < 0.24 && b.y < 0.24) {
                 continue;
             }
             if a.y < 0.24 {
@@ -282,7 +371,7 @@ impl Wire {
         use crate::render::WorldVertex as Vertex;
         let mut vertices = Vec::with_capacity(self.0.len() * 6);
         for &(a, b, c) in &self.0 {
-            if a.y.max(b.y) < 0.05 {
+            if c == SKY || a.y.max(b.y) < 0.05 {
                 continue;
             }
             // A ribbon in 3D, with a nearly constant angular stroke width.
@@ -312,14 +401,7 @@ impl Arena {
         wire.world(self, time);
         wire.display(s, CENTER, FOCAL);
         let mut hud = Wire::default();
-        // Radar bearings rotate with the hull.
-        let mut line = |a: Vec2, b: Vec2, c| {
-            // Focus the aim marks at combat range to reduce double vision.
-            let depth = if a.length() < 150. && b.length() < 150. {
-                14.
-            } else {
-                3.
-            };
+        let mut beam = |a: Vec2, b: Vec2, c, depth: f32| {
             let at = |v: Vec2| vec3(v.x / 460., 1., -v.y / 460.) * depth;
             hud.edge(at(a), at(b), c);
             s.beam(
@@ -329,6 +411,48 @@ impl Arena {
                 125.,
                 c,
             );
+        };
+        // From inside the player's tank it's the sight that breaks apart.
+        // Keep its pieces at combat depth in VR, even as they fly out.
+        let mut sight = |a: Vec2, b: Vec2, c| {
+            let Some(impact) = hit else {
+                return beam(a, b, c, 14.);
+            };
+            let t = impact.progress;
+            let spread = if impact.terminal {
+                t * 1.6
+            } else {
+                4. * t * (1. - t)
+            };
+            let mid = (a + b) * 0.5;
+            let spin = (a.x + b.y).sin();
+            let dir =
+                (mid.normalize_or_zero() - impact.cause * vec2(0.4, -0.4)).normalize_or_zero();
+            let center = mid + dir * spread * (134. + spin * 65.);
+            let half = local((b - a) * 0.5, spin * spread * 5.);
+            beam(center - half, center + half, c, 14.);
+        };
+        for side in [-1., 1.] {
+            sight(vec2(side * 24., 0.), vec2(side * 99., 0.), ICE);
+            sight(vec2(0., side * 22.), vec2(0., side * 48.), ICE);
+            for j in 1..=4 {
+                let x = side * j as f32 * 20.;
+                sight(vec2(x, -4.), vec2(x, 4.), ICE);
+            }
+            for sign in [-1., 1.] {
+                let corner = vec2(side * 124., sign * 70.);
+                sight(corner, corner - vec2(24. * side, 0.), TEAL);
+                sight(corner, corner - vec2(0., 18. * sign), TEAL);
+            }
+        }
+        // Radar bearings rotate with the hull.
+        let mut line = |a: Vec2, b: Vec2, c| {
+            let depth = if a.length() < 150. && b.length() < 150. {
+                14.
+            } else {
+                3.
+            };
+            beam(a, b, c, depth);
         };
         let radar = if vr { vec2(0., -220.) } else { vec2(0., -234.) };
         for k in 0..64 {
@@ -346,24 +470,23 @@ impl Arena {
         line(radar, radar + sweep * 70., TEAL);
         for side in [-1., 1.] {
             line(radar, radar + vec2(side * 42., -57.), TEAL);
-            line(vec2(side * 24., 0.), vec2(side * 99., 0.), ICE);
-            line(vec2(0., side * 22.), vec2(0., side * 48.), ICE);
-            for j in 1..=4 {
-                let x = side * j as f32 * 20.;
-                line(vec2(x, -4.), vec2(x, 4.), ICE);
-            }
-            for sign in [-1., 1.] {
-                let corner = vec2(side * 124., sign * 70.);
-                line(corner, corner - vec2(24. * side, 0.), TEAL);
-                line(corner, corner - vec2(0., 18. * sign), TEAL);
+        }
+        let blip = |p| radar + radar_offset(local(p - self.p, self.yaw));
+        // Only plot nearby cover. Leave the outer ring to distant threats.
+        for &tower in &self.cover {
+            if tower.distance(self.p) <= 24. {
+                let q = blip(tower);
+                for j in 0..6 {
+                    let corner = |i| q + heading(i as f32 * TAU / 6.) * COVER * 1.6;
+                    line(corner(j), corner(j + 1), TEAL);
+                }
             }
         }
-        let blip =
-            |p| radar + (local(p - self.p, self.yaw) * vec2(1.6, -1.6)).clamp_length_max(68.);
         for t in &self.tanks {
             let q = blip(t.p);
+            let size = 4. + 5. * t.forming;
             for d in [Vec2::X, Vec2::Y] {
-                line(q - d * 4., q + d * 4., if t.boss { GOLD } else { RED });
+                line(q - d * size, q + d * size, if t.boss { GOLD } else { RED });
             }
         }
         for i in &self.items {
@@ -474,6 +597,41 @@ pub(in crate::cabinets) fn attract(s: &mut Scene, x: f32, t: f32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn radar_preserves_bearings_and_separates_the_far_ranges() {
+        let diagonal = Vec2::ONE.normalize();
+        let mut previous = 0.;
+        for range in [10., 24., 42., LIMIT, 2. * LIMIT, 2. * LIMIT * 2_f32.sqrt()] {
+            let q = radar_offset(diagonal * range);
+            assert!(q.length() > previous && q.length() < 68.);
+            assert!(q.normalize().distance(diagonal * vec2(1., -1.)) < 0.001);
+            previous = q.length();
+        }
+    }
+
+    #[test]
+    fn fragments_match_the_model_and_tumble_without_stretching() {
+        let p = vec3(3., 16., -HEIGHT);
+        for boss in [false, true] {
+            for (flight, charge, intact) in [
+                (Flight::Assemble(0.), false, true),
+                (Flight::Assemble(0.6), false, false),
+                (Flight::Shatter(0.), true, true),
+                (Flight::Shatter(0.3), true, false),
+            ] {
+                let mut model = Wire::default();
+                model.tank(p, 2.4, boss, false, charge);
+                let mut animated = Wire::default();
+                animated.flying_tank(p, 2.4, boss, charge, flight);
+                assert_eq!(model.0.len(), animated.0.len());
+                for ((a, b, _), (u, v, _)) in model.0.into_iter().zip(animated.0) {
+                    assert!((a.distance(b) - u.distance(v)).abs() < 0.0001);
+                    assert_eq!(a.distance(u) < 0.0001 && b.distance(v) < 0.0001, intact);
+                }
+            }
+        }
+    }
+
     #[test]
     fn distance_fade_preserves_nearby_color_and_distant_silhouettes() {
         for color in [MINT, TEAL, GOLD, ICE, RED, GRID] {

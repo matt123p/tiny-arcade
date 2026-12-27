@@ -70,7 +70,7 @@ Sit facing forward. Press **F8** to recenter at any time. Keep the desktop mirro
 
 In Orchard Coil, the caterpillar’s rounded segments and the bevelled stones rise from the same grid, so you can judge collisions even when you lean to the side. Menus open in front of the playfield. Point at the floating controls and squeeze the right trigger to select one. Look for the four gold squares to return to the launcher. Prism Break keeps them on its separate right panel. The desktop mirror keeps the original mouse layout.
 
-Add a game flag such as `--vr --reef` to start directly. To inspect a single view without a headset, use `cargo run --locked -- --preview room.png --vr patrol`. Replace `patrol` with `solo 1 2.6`, `marble 3 0.8`, `siege 1 0`, `volt`, `prism`, `pinball 4 2.6`, `quarry`, `ferry`, `solitaire`, `bloom`, `reef`, `climb` or `coil`.
+Add a game flag such as `--vr --reef` to start directly. To inspect a single view without a headset, use `cargo run --locked -- --preview room.png --vr patrol`. Replace `patrol` with `solo 1 2.6`, `marble 3 0.8`, `siege 1 0.85`, `volt`, `prism`, `pinball 4 2.6`, `quarry`, `ferry`, `solitaire`, `bloom`, `reef`, `climb` or `coil`.
 
 To preview a specific Acorn Ascent level, run `cargo run --locked -- --preview falls.png --vr ascent 3`. Use `--vr-left` or `--vr-right` in place of `--vr` in preview commands to inspect the two eye views.
 
@@ -378,7 +378,11 @@ Move the paddle with the **mouse**, **← / →** or **A / D**. Follow the dotte
 | --- | --- |
 | ![Wireframe tanks in the mountain arena](docs/VectorSiege.png) | ![The tank sight and radar in VR](docs/VRVectorSiege.png) |
 
-Destroy the patrol, then take out the armored guardian. Red crosses on the radar show enemy tanks. The wedge shows where your cannon points. Use the hexagonal towers as cover and move as soon as you see a red muzzle flash.
+Destroy the patrol, then take out the armored guardian. Watch the tracks, hull and guns fly into place. Shells pass through a tank until it finishes forming. A direct hit shatters a patrol tank into spinning lines.
+
+The arena is 144 meters across. The lead tank closes in while the others circle farther out. Head for either flank to find extra supplies and slip behind a tower when you see a red muzzle flash.
+
+On the radar, red crosses mark patrol tanks, a gold cross marks the guardian and small hexagons show nearby cover. The wedge points along your cannon. The outer ring compresses distance so you can still track enemies across the arena.
 
 Choose **Twin treads** or **Single stick** before starting or retrying. Click or tap the option, press **C** on the keyboard, or press **Y** on a controller (left **B** on Valve Index). The game remembers your choice.
 
@@ -397,6 +401,8 @@ Push both sticks forward to drive. Leave one centered for a wide turn or push th
 Drive over a **cyan shield** to absorb one hit or a **gold bolt** for nine seconds of rapid fire. The cyan arc shows your shield and the shrinking gold bar tracks rapid fire. The red marks below the radar show the guardian’s remaining armor. Each guardian fires a spread of three or five shells. Defeat it for 1,500 points plus 500 per remaining life.
 
 Launch directly with `--siege` or `--vr --siege`. In VR, face forward and recenter before starting. The sight stays aligned with the tank as you move your head. The gold number to the left of the radar shows the stage and the green digits on the right show your score.
+
+[Read how classic vector tank games influenced the arena and combat.](docs/VectorSiege.md)
 
 ## Volt Vixen
 
@@ -620,6 +626,7 @@ cargo run --release --locked -- --coil
 cargo run --release --locked -- --preview target/quarry.png quarry 1 5.5
 cargo run --release --locked -- --preview target/ferry.png ferry 1 3.53
 cargo run --release --locked -- --preview target/coil.png coil 1 2.82
+cargo run --release --locked -- --preview target/siege.png siege 1 1.15
 cargo run --release --locked -- --preview target/prism.png breakout 8 3.5
 cargo run --release --locked -- --preview target/volt.png volt 2 29.25
 cargo run --release --locked -- --preview target/puddle.png crossing
@@ -633,7 +640,7 @@ cargo run --release --locked -- --preview target/boats.png boats
 The [Tiny Arcade skill](skills/tinyarcade/SKILL.md) covers controls, menus, animation, life loss, scoring, sound and integration for new and existing games. Invoke it in Codex with `$tinyarcade`.
 
 - `src/main.rs` manages the window, input and game switching. `src/launcher.rs` draws the game chooser.
-- `src/cabinets/` contains Volt Vixen, Comet Quarry, Ember Ferry and Orchard Coil. They share stage controls, the music picker, scoring and life-loss timing.
+- `src/cabinets/` contains Vector Siege, Marble Drift, Volt Vixen, Comet Quarry, Ember Ferry and Orchard Coil. They share stage controls, the music picker, scoring and life-loss timing.
 - `src/neon.rs` and `src/neon.wgsl` animate the backgrounds for Nova Patrol and Prism Break.
 - `src/golf/` contains course layouts, shot simulation and the geometry shared by desktop and VR. `src/vr/golf.rs` renders the course for each eye.
 - `src/reef/` contains Reef Sweep board generation, clue logic, controls and underwater artwork.

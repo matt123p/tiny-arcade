@@ -12,6 +12,15 @@
 - Race a marble across six floating courses. Brake on the approach to ice, dodge moving sentries and collect clocks to carry extra time into the next race.
 - Play with a keyboard, gamepad or touch joystick. [Marble Drift](README.md#marble-drift) has a local top ten and a score table on the VR wall.
 
+### Controller fixes
+
+- Fixed a desktop gamepad bug that reversed button presses and releases. In Pinball, each flipper now drops when you release its button.
+
+### Vector Siege
+
+- Flank the patrol in a 144-meter arena with more cover and supplies. The radar marks nearby towers and keeps distant enemies in view.
+- Watch the patrol and guardian assemble line by line. A destroyed tank bursts into spinning pieces of its own wireframe. Lose a life and the gunsight breaks apart, then reforms for your next tank.
+
 ### Mini-Golf
 
 - Pick any of ten themed nine-hole courses from the new Mini-Golf cabinet. The scorecard shows par and strokes for each hole, and your best round on each course stays on your device.

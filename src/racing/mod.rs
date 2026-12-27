@@ -1058,6 +1058,13 @@ mod tests {
                 assert_eq!(input.gas && input.left, i % 2 == 0);
                 assert_eq!(input.brake && input.right, i % 2 == 1);
             }
+            for pad in d.pads.iter_mut().flatten() {
+                pad.buttons = 0;
+            }
+            r.devices(d);
+            for input in &r.inputs[..n] {
+                assert!(!input.gas && !input.brake && !input.left && !input.right);
+            }
         }
         let mut r = Rally::new();
         let mut d = pads(2, true);

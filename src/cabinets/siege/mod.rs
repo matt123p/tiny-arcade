@@ -5,8 +5,11 @@ use glam::{Vec2, vec2};
 use std::f32::consts::TAU;
 pub(super) use wire::{SKY, attract};
 
-const LIMIT: f32 = 42.;
+const LIMIT: f32 = 72.;
 const COVER: f32 = 2.3;
+const PATROL_ENTRY: f32 = 0.65;
+const GUARDIAN_ENTRY: f32 = 1.;
+const SHATTER_TIME: f32 = 1.05;
 fn heading(a: f32) -> Vec2 {
     vec2(a.sin(), a.cos())
 }
@@ -26,15 +29,26 @@ fn drive(i: &Input) -> (f32, f32) {
 struct Tank {
     p: Vec2,
     hp: u32,
+    // Seconds until solid, including the stagger between arrivals.
+    forming: f32,
     reload: f32,
     flash: f32,
     boss: bool,
     orbit: f32,
+    range: f32,
 }
 impl Tank {
     fn radius(&self) -> f32 {
         if self.boss { 3.2 } else { 1.55 }
     }
+}
+// Freeze the gun bearing at impact. Debris mustn't keep tracking the player.
+struct Wreck {
+    p: Vec2,
+    yaw: f32,
+    boss: bool,
+    charging: bool,
+    age: f32,
 }
 struct Shell {
     p: Vec2,
@@ -57,6 +71,7 @@ pub(super) struct Arena {
     shots: Vec<Shell>,
     items: Vec<Pickup>,
     debris: Vec<(Vec2, f32)>,
+    wrecks: Vec<Wreck>,
 }
 
 impl Arena {
@@ -70,24 +85,24 @@ impl Arena {
                     let sign = if j % 2 == 1 { -1. } else { 1. };
                     sign * (0.61 + 0.38 * ((j - 1) / 2) as f32)
                 };
+                // The lead tank closes in. Each pair on the flanks holds
+                // farther out so the patrol doesn't collapse into one ring.
+                let rank = j.div_ceil(2) as f32;
                 Tank {
-                    p: heading(angle)
-                        * (if j == 0 {
-                            17.
-                        } else {
-                            27. + (j % 3) as f32 * 3.
-                        }),
+                    p: heading(angle) * (20. + rank * 12. + (j % 3) as f32 * 2.),
                     hp: 1,
+                    forming: PATROL_ENTRY + 0.16 * rank,
                     boss: false,
                     reload: 2.3 + j as f32 * 0.86,
                     flash: 0.,
                     orbit: if j % 2 == 0 { 1. } else { -1. },
+                    range: 13. + 5. * rank,
                 }
             })
             .collect();
         // Keep the opening sightline between the pickups and the lead tank.
         let offset = if stage.is_multiple_of(2) { 0.24 } else { -0.24 };
-        let cover = (0..5)
+        let mut cover: Vec<_> = (0..5)
             .map(|j| {
                 let radius = if j == 0 {
                     28.
@@ -99,6 +114,11 @@ impl Arena {
                 heading(j as f32 * TAU / 5. + offset) * radius
             })
             .collect();
+        // Leave wide lanes between the central fight and the outer towers.
+        cover.extend((0..8).map(|j| {
+            let radius = if j % 2 == 0 { 48. } else { 57. };
+            heading(j as f32 * TAU / 8. + offset) * radius
+        }));
         Self {
             stage,
             p: Vec2::ZERO,
@@ -118,12 +138,22 @@ impl Arena {
                     p: vec2(3.2, 7.),
                     shield: false,
                 },
+                Pickup {
+                    p: vec2(-46., 0.),
+                    shield: false,
+                },
+                Pickup {
+                    p: vec2(46., 0.),
+                    shield: true,
+                },
             ],
             debris: vec![],
+            wrecks: vec![],
         }
     }
     pub(super) fn guardian(&self) -> bool {
-        self.tanks.first().is_some_and(|t| t.boss)
+        // Keep the armor counter at zero during the guardian's explosion.
+        self.tanks.first().is_none_or(|t| t.boss)
     }
     pub(super) fn remaining(&self) -> usize {
         self.tanks.iter().map(|t| t.hp as usize).sum()
@@ -148,31 +178,40 @@ impl Arena {
         Input {
             left: angle < -0.045,
             right: angle > 0.045,
-            fire: angle.abs() < 0.12,
-            up: enemy.boss && d.y > 12. && angle.abs() < 0.045,
+            fire: enemy.forming == 0. && angle.abs() < 0.12,
+            up: enemy.boss && enemy.forming == 0. && d.y > 12. && angle.abs() < 0.045,
             ..Default::default()
         }
     }
     fn summon(&mut self, e: &mut Events) {
-        // Spawn in open ground, preferentially in front of the gun.
-        let point = (0..32)
-            .map(|j| self.p + heading(self.yaw + j as f32 * TAU / 32.) * 25.)
-            .filter(|p| {
+        // Prefer a clear shot at the arriving guardian, even near a tower.
+        let point = (-16_i32..16)
+            .map(|j| (j, self.p + heading(self.yaw + j as f32 * TAU / 32.) * 30.))
+            .filter(|(_, p)| {
                 p.abs().max_element() < LIMIT - 4. && self.cover.iter().all(|q| p.distance(*q) > 6.)
             })
-            .max_by(|a, b| {
-                local(*a - self.p, self.yaw)
-                    .y
-                    .total_cmp(&local(*b - self.p, self.yaw).y)
+            .max_by_key(|(j, p)| {
+                let ray = *p - self.p;
+                let clearance = |q: Vec2| {
+                    let t = ((q - self.p).dot(ray) / ray.length_squared()).clamp(0., 1.);
+                    q.distance(self.p + ray * t)
+                };
+                let clear = self.cover.iter().all(|q| clearance(*q) > COVER);
+                // Look either side of the last kill for a gap between pickups.
+                let visible = self.items.iter().all(|item| clearance(item.p) > 1.5);
+                (clear, j.abs() <= 2 && visible, -j.abs())
             })
+            .map(|(_, p)| p)
             .unwrap_or(Vec2::ZERO);
         self.tanks.push(Tank {
             p: point,
             hp: 5 + self.stage.min(10),
+            forming: GUARDIAN_ENTRY + 0.4,
             boss: true,
             reload: 2.,
             flash: 0.,
             orbit: 1.,
+            range: 18.,
         });
         self.shots.clear();
         self.items.push(Pickup {
@@ -186,6 +225,10 @@ impl Arena {
         self.move_and_fire(i, e)
     }
     pub(super) fn advance_debris(&mut self) {
+        self.wrecks.retain_mut(|wreck| {
+            wreck.age += STEP;
+            wreck.age < SHATTER_TIME
+        });
         self.debris.retain_mut(|(_, t)| {
             *t += STEP;
             *t < 0.65
@@ -201,7 +244,9 @@ impl Arena {
             separate(&mut p, q, COVER + 1.);
         }
         for t in &self.tanks {
-            separate(&mut p, t.p, t.radius() + 1.);
+            if t.forming == 0. {
+                separate(&mut p, t.p, t.radius() + 1.);
+            }
         }
         self.p = p.clamp(Vec2::splat(-LIMIT), Vec2::splat(LIMIT));
         let p = self.p;
@@ -231,11 +276,15 @@ impl Arena {
         }
         let difficulty = self.stage.min(10) as f32;
         for (idx, t) in self.tanks.iter_mut().enumerate() {
+            if t.forming > 0. {
+                t.forming = (t.forming - STEP).max(0.);
+                continue;
+            }
             let delta = p - t.p;
             let d = delta.normalize_or_zero();
             let distance = delta.length();
             let strafe = if t.boss { 3.2 } else { 1.1 };
-            let chase = ((distance - 13.) * 0.55).clamp(-2., 2. + difficulty * 0.22);
+            let chase = ((distance - t.range) * 0.55).clamp(-2., 2. + difficulty * 0.22);
             let velocity = d * chase + d.perp() * t.orbit * strafe;
             let radius = t.radius();
             let mut q = t.p + velocity * STEP;
@@ -293,7 +342,7 @@ impl Arena {
             } else if let Some(t) = self
                 .tanks
                 .iter_mut()
-                .find(|t| t.hp > 0 && t.p.distance(s.p) < t.radius())
+                .find(|t| t.forming == 0. && t.hp > 0 && t.p.distance(s.p) < t.radius())
             {
                 t.hp -= 1;
                 t.flash = 0.14;
@@ -305,12 +354,23 @@ impl Arena {
                     250
                 };
                 e.tones.push((145., 24., 0.32));
-                self.debris.push((s.p, 0.));
-                if t.hp == 0 && !t.boss {
-                    self.items.push(Pickup {
+                if t.hp == 0 {
+                    let aim = p - t.p;
+                    self.wrecks.push(Wreck {
                         p: t.p,
-                        shield: t.orbit > 0.,
+                        yaw: aim.x.atan2(aim.y),
+                        boss: t.boss,
+                        charging: t.reload < 0.65,
+                        age: 0.,
                     });
+                    if !t.boss {
+                        self.items.push(Pickup {
+                            p: t.p,
+                            shield: t.orbit > 0.,
+                        });
+                    }
+                } else {
+                    self.debris.push((s.p, 0.));
                 }
                 return false;
             }
@@ -432,7 +492,7 @@ mod tests {
             ..Default::default()
         };
         a.step(&fire, &mut e);
-        assert!(a.reload < 0.2 && a.items.is_empty());
+        assert!(a.reload < 0.2 && a.items.len() == 2);
         for t in &mut a.tanks {
             t.reload = 20.;
         }
@@ -467,14 +527,119 @@ mod tests {
         a.step(&Input::default(), &mut Events::default());
         assert!(a.shots.is_empty());
     }
+
+    #[test]
+    fn drive_past_the_old_boundary_to_collect_the_flank_shield() {
+        let mut a = Arena::new(1);
+        a.yaw = TAU / 4.;
+        let forward = Input {
+            up: true,
+            ..Default::default()
+        };
+        let mut events = Events::default();
+        for _ in 0..960 {
+            a.step(&forward, &mut events);
+        }
+        assert!(a.shield && a.p.x == LIMIT);
+        assert_eq!(events.points, 75);
+    }
+
+    #[test]
+    fn outer_lanes_have_room_for_patrols_supplies_and_a_guardian() {
+        for stage in 1..=10 {
+            let mut a = Arena::new(stage);
+            for tank in &a.tanks {
+                assert!(tank.p.abs().max_element() + tank.radius() < LIMIT);
+                assert!(
+                    a.cover
+                        .iter()
+                        .all(|p| p.distance(tank.p) > COVER + tank.radius())
+                );
+            }
+            for item in &a.items {
+                assert!(a.cover.iter().all(|p| p.distance(item.p) > COVER + 1.));
+            }
+            a.tanks.clear();
+            a.p = Vec2::splat(LIMIT);
+            a.yaw = TAU / 8.;
+            a.summon(&mut Events::default());
+            let boss = &a.tanks[0];
+            assert!(boss.p.abs().max_element() + boss.radius() < LIMIT);
+            assert!(
+                a.cover
+                    .iter()
+                    .all(|p| p.distance(boss.p) > COVER + boss.radius())
+            );
+            assert!((boss.p.distance(a.p) - 30.).abs() < 0.001);
+        }
+    }
+
+    #[test]
+    fn incoming_tanks_are_stationary_and_shells_pass_through_until_assembled() {
+        let mut a = Arena::new(1);
+        let mut e = Events::default();
+        let p = a.tanks[0].p;
+        a.shots.push(Shell {
+            p,
+            v: Vec2::Y * 52.,
+            hostile: false,
+        });
+        for _ in 0..60 {
+            a.step(&Input::default(), &mut e);
+        }
+        assert_eq!(a.tanks[0].p, p);
+        assert_eq!(e.points, 0);
+        assert!(a.wrecks.is_empty() && a.shots.len() == 1);
+        for _ in 0..24 {
+            a.step(&Input::default(), &mut e);
+        }
+        assert_eq!(a.tanks[0].forming, 0.);
+        assert_ne!(a.tanks[0].p, p);
+    }
+
+    #[test]
+    fn pause_freezes_both_the_last_wreck_and_the_incoming_guardian() {
+        let mut game = Cabinet::new(Kind::Siege, 1);
+        game.start();
+        game.tick(0.8, None);
+        let World::Siege(a) = &mut game.world else {
+            unreachable!()
+        };
+        a.tanks.truncate(1);
+        a.shots.push(Shell {
+            p: a.tanks[0].p,
+            v: Vec2::Y,
+            hostile: false,
+        });
+        game.tick(0.6, None);
+        let progress = |game: &Cabinet| {
+            let World::Siege(a) = &game.world else {
+                unreachable!()
+            };
+            assert!(a.guardian() && a.tanks[0].forming < GUARDIAN_ENTRY);
+            (a.wrecks[0].age, a.tanks[0].forming)
+        };
+        let before = progress(&game);
+        game.pause();
+        game.tick(1., None);
+        assert_eq!(progress(&game), before);
+        game.start();
+        game.tick(0.1, None);
+        let after = progress(&game);
+        assert!(after.0 > before.0 && after.1 < before.1);
+    }
+
     #[test]
     fn last_patrol_kill_summons_guardian_and_only_its_defeat_advances_stage() {
         let mut game = Cabinet::new(Kind::Siege, 1);
         game.start();
-        for _ in 0..2 {
+        for boss in [false, true] {
+            game.tick(if boss { 1.45 } else { 0.85 }, None);
             let World::Siege(a) = &mut game.world else {
                 unreachable!()
             };
+            assert_eq!(a.guardian(), boss);
+            assert!(a.wrecks.is_empty());
             for tank in &a.tanks {
                 for _ in 0..tank.hp {
                     a.shots.push(Shell {
@@ -488,12 +653,23 @@ mod tests {
             let World::Siege(a) = &game.world else {
                 unreachable!()
             };
-            if game.clear == 0. {
+            if !boss {
+                assert_eq!(game.clear, 0.);
+                assert_eq!(a.wrecks.len(), 3);
                 assert!(a.guardian() && a.remaining() == 6);
+                assert!(a.tanks[0].forming > 0.);
+            } else {
+                assert_eq!(a.wrecks.len(), 1);
+                assert!(a.wrecks[0].boss && a.tanks.is_empty());
             }
         }
         assert!(game.clear > 0.);
-        game.tick(1.2, None);
+        game.tick(0.5, None);
+        let World::Siege(a) = &game.world else {
+            unreachable!()
+        };
+        assert!(a.wrecks[0].age > 0.45);
+        game.tick(0.7, None);
         assert_eq!(game.stage, 2);
         assert_eq!(game.lives, 3);
         assert!(game.events.points >= 3750);

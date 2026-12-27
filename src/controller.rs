@@ -28,6 +28,15 @@ struct Input {
     pointer: Option<Vec2>,
 }
 
+fn key_changes(old: &Input, next: &Input) -> impl Iterator<Item = (KeyCode, bool)> {
+    // Release old actions before a new press can change the active screen.
+    let released = old.keys.iter().filter(|k| !next.keys.contains(k));
+    let pressed = next.keys.iter().filter(|k| !old.keys.contains(k));
+    released
+        .map(|&k| (k, false))
+        .chain(pressed.map(|&k| (k, true)))
+}
+
 fn bindings(mode: &str, stick: Vec2, pressed: impl Fn(Button) -> bool) -> Input {
     use Button::*;
     use KeyCode::*;
@@ -474,14 +483,10 @@ impl Arcade {
                 return;
             }
         }
-        for (from, to, down) in [(&old, &next, false), (&next, &old, true)] {
-            for &code in &to.keys {
-                if !from.keys.contains(&code) {
-                    self.key(code, logical_key(code), down);
-                    if self.layout() != mode {
-                        break;
-                    }
-                }
+        for (code, down) in key_changes(&old, &next) {
+            self.key(code, logical_key(code), down);
+            if self.layout() != mode {
+                break;
             }
         }
         self.controller.held = next;
@@ -493,6 +498,70 @@ mod tests {
     use super::*;
     use Button::*;
     use KeyCode::*;
+
+    #[test]
+    fn gamepad_actions_press_once_and_release_on_neutral() {
+        let idle = Input::default();
+        for (mode, button, key) in [
+            ("launcher", South, Enter),
+            ("cards", West, Space),
+            ("bloom", West, KeyX),
+            ("bloom", LeftTrigger, KeyD),
+            ("marble", South, Space),
+            ("shooter", RightTrigger2, Space),
+            ("climb", South, Space),
+            ("crossing", South, Space),
+            ("volt", LeftTrigger2, KeyZ),
+            ("prism", South, Space),
+            ("flight", RightTrigger2, Space), // Comet Quarry and Ember Ferry
+            ("coil", South, Space),
+            ("reef", West, KeyF),
+            ("golf", LeftTrigger2, KeyX),
+            ("race", South, Enter),
+            ("siege", RightTrigger2, Space),
+            ("siege-steer", RightTrigger2, Space),
+        ] {
+            let sample = |stick| gamepad_bindings(mode, stick, Vec2::ZERO, false, |b| b == button);
+            let held = sample(Vec2::ZERO);
+            assert!(key_changes(&idle, &held).eq([(key, true)]), "{mode}");
+            assert!(key_changes(&held, &held).next().is_none(), "{mode}");
+            assert!(key_changes(&held, &idle).eq([(key, false)]), "{mode}");
+            if mode != "cards" {
+                let moving = sample(-Vec2::Y);
+                let up = if mode == "siege" { KeyW } else { ArrowUp };
+                assert!(key_changes(&held, &moving).eq([(up, true)]), "{mode}");
+                assert!(key_changes(&moving, &held).eq([(up, false)]), "{mode}");
+            }
+        }
+    }
+
+    #[test]
+    fn pinball_gamepad_presses_holds_and_releases_each_control() {
+        let mut held = Input::default();
+        let mut poll = |buttons: &[Button]| {
+            let next = gamepad_bindings("pinball", Vec2::ZERO, Vec2::ZERO, false, |b| {
+                buttons.contains(&b)
+            });
+            let changes = key_changes(&held, &next).collect::<Vec<_>>();
+            held = next;
+            changes
+        };
+        assert_eq!(poll(&[South]), [(Space, true)]);
+        assert_eq!(poll(&[]), [(Space, false)]);
+        for (left, right) in [
+            (LeftTrigger2, RightTrigger2),
+            (LeftTrigger, RightTrigger),
+            (West, North),
+        ] {
+            assert_eq!(poll(&[left]), [(ShiftLeft, true)]);
+            assert!(poll(&[left]).is_empty());
+            assert_eq!(poll(&[left, right]), [(ShiftRight, true)]);
+            assert_eq!(poll(&[right]), [(ShiftLeft, false)]);
+            assert_eq!(poll(&[left]), [(ShiftRight, false), (ShiftLeft, true)]);
+            assert_eq!(poll(&[]), [(ShiftLeft, false)]);
+            assert!(poll(&[]).is_empty());
+        }
+    }
 
     #[cfg(any(target_os = "windows", target_os = "linux"))]
     #[test]

@@ -521,6 +521,9 @@ impl Cabinet {
             return;
         }
         if let Some(hit) = &mut self.hit {
+            if let World::Siege(a) = &mut self.world {
+                a.advance_debris();
+            }
             if hit.advance(STEP) {
                 let terminal = hit.terminal;
                 self.hit = None;
@@ -684,7 +687,8 @@ impl Cabinet {
                     },
                     if a.guardian() { "ARMOR" } else { "TANKS" },
                     a.remaining(),
-                    Some("Guardian destroyed!"),
+                    // Give the guardian time to shatter before covering the sight.
+                    (self.clear <= 0.65).then_some("Guardian destroyed!"),
                 )
             }
             World::Volt(v) => {
