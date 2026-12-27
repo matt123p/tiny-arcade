@@ -350,13 +350,19 @@ Move the paddle with the **mouse**, **← / →** or **A / D**. Follow the dotte
 
 Destroy the patrol, then take out the armored guardian. Red crosses on the radar show enemy tanks. The wedge shows where your cannon points. Use the hexagonal towers as cover and move as soon as you see a red muzzle flash.
 
+Choose **Twin treads** or **Single stick** before starting or retrying. Click or tap the option, press **C** on the keyboard, or press **Y** on a controller (left **B** on Valve Index). The game remembers your choice.
+
+**Single stick** uses **↑ / ↓** to drive forward and reverse and **← / →** to turn. Use the left stick, D-pad or on-screen joystick the same way. Move diagonally to turn while driving. Fire with Space, A, the right trigger or the on-screen Fire button.
+
+**Twin treads** is the default. On a touchscreen, slide the L and R levers independently.
+
 | Action | Keyboard | Gamepad or VR controllers |
 | --- | --- | --- |
 | Left tread forward / reverse | W / S | Left stick up / down |
 | Right tread forward / reverse | I / K | Right stick up / down |
 | Start or fire | Space | Right trigger or A |
 
-Push both sticks forward to drive. Leave one centered for a wide turn or push them in opposite directions to spin in place. The cannon fires straight ahead. Hold fire to shoot as soon as it reloads. Arrow keys and the on-screen joystick also steer the tank.
+Push both sticks forward to drive. Leave one centered for a wide turn or push them in opposite directions to spin in place. The cannon fires straight ahead. Hold fire to shoot as soon as it reloads.
 
 Drive over a **cyan shield** to absorb one hit or a **gold bolt** for nine seconds of rapid fire. The cyan arc shows your shield and the shrinking gold bar tracks rapid fire. The red marks below the radar show the guardian’s remaining armor. Each guardian fires a spread of three or five shells. Defeat it for 1,500 points plus 500 per remaining life.
 

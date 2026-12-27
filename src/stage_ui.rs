@@ -1,7 +1,7 @@
 //! Common HUD, hit testing and start/pause panels for the stage games.
 use crate::{
     canvas::*,
-    launcher::{GOLD, HOME, MINT, MUTED, PAPER, hit},
+    launcher::{GOLD, HOME, INK, MINT, MUTED, PAPER, hit},
     leaderboard::Board,
     music::Theme,
 };
@@ -13,8 +13,52 @@ pub enum BossStatus {
     Fragments(usize),
 }
 
+// Optional two-way selector below the start button on cabinet menus.
+#[derive(Clone, Copy, PartialEq)]
+pub struct Choice {
+    pub labels: [&'static str; 2],
+    pub selected: usize,
+    pub hover: Option<usize>,
+    pub shortcut: &'static str,
+}
+impl Choice {
+    const X: [f32; 2] = [491., 709.];
+    const Y: f32 = 547.;
+    pub fn at(p: Vec2) -> Option<usize> {
+        Self::X.iter().position(|&x| hit(p, x, Self::Y, 206., 48.))
+    }
+    fn draw(self, c: &mut Canvas, f: &Fonts) {
+        for (i, x) in Self::X.into_iter().enumerate() {
+            let active = i == self.selected;
+            let hot = self.hover == Some(i);
+            let rect = rounded(x - 103., Self::Y - 24., 206., 48., 12.);
+            c.fill(
+                &rect,
+                match (active, hot) {
+                    (true, true) => PAPER,
+                    (true, false) => MINT,
+                    (false, true) => 0x27645f,
+                    _ => 0x102735,
+                },
+                255,
+            );
+            c.stroke(&rect, 1.5, if hot { GOLD } else { MINT }, 255);
+            c.text(
+                &f.sans,
+                self.labels[i],
+                x,
+                Self::Y,
+                18.,
+                if active { INK } else { PAPER },
+                0.,
+            );
+        }
+        c.text(&f.sans, self.shortcut, 600., 591., 15., PAPER, 0.);
+    }
+}
 pub enum Style {
     Cabinet {
+        choice: Option<Choice>,
         boss_status: Option<BossStatus>,
         flight_seconds: Option<u32>,
         bg: u32,
@@ -342,7 +386,17 @@ pub fn overlay(f: &Fonts, h: &Hud, board: &Board, style: Style) -> Pixmap {
             };
             music_credit(&mut c, f, track, x, 762.);
         }
-        let panel = rounded(310., 303., 580., 207., 22.);
+        let choice = match style {
+            Style::Cabinet { choice, .. } => choice,
+            _ => None,
+        };
+        let panel = rounded(
+            310.,
+            303.,
+            580.,
+            if choice.is_some() { 308. } else { 207. },
+            22.,
+        );
         c.fill(&panel, bg, 250);
         c.stroke(&panel, 2.5, GOLD, 255);
         let (title, desc, action) = match h.phase {
@@ -367,6 +421,9 @@ pub fn overlay(f: &Fonts, h: &Hud, board: &Board, style: Style) -> Pixmap {
             255,
         );
         c.text(font, &h.prompts.action(action), 600., 462., 19., bg, 0.);
+        if let Some(choice) = choice {
+            choice.draw(&mut c, f);
+        }
     } else if let Some(notice) = h.notice {
         c.fill(&rounded(377., 357., 446., 86., 21.), bg, 247);
         c.text(&f.serif, notice, 600., 400., 36., GOLD, 0.);
@@ -406,6 +463,7 @@ mod tests {
                 &hud,
                 &board,
                 Style::Cabinet {
+                    choice: None,
                     boss_status: Some(BossStatus::Guardian(110, 110)),
                     flight_seconds: Some(95),
                     bg: 0x1b103c,

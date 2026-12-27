@@ -14,6 +14,19 @@ const CENTER: Vec2 = vec2(600., 416.);
 const FOCAL: f32 = 610.;
 const HEIGHT: f32 = 1.45;
 
+// Desktop depth cue. Keep nearby shapes bright and leave a faint silhouette
+// at the horizon. The reticle and radar are drawn separately at full brightness.
+fn distance_color(rgb: u32, metres: f32) -> u32 {
+    let range = (metres - 10.).max(0.) / 17.;
+    let brightness = 0.16 + 0.84 / (1. + range * range);
+    let channel = |shift: u32| {
+        let base = ((SKY >> shift) & 255) as f32;
+        let value = ((rgb >> shift) & 255) as f32;
+        ((base + (value - base) * brightness).round() as u32) << shift
+    };
+    channel(16) | channel(8) | channel(0)
+}
+
 #[derive(Default)]
 struct Wire(Vec<(Vec3, Vec3, u32)>);
 impl Wire {
@@ -33,8 +46,8 @@ impl Wire {
     }
     fn landscape(&mut self, a: &Arena) {
         let view = |p: Vec2, z: f32| local(p - a.p, a.yaw).extend(z - HEIGHT);
-        for j in -10..=10 {
-            let x = j as f32 * 4.;
+        for j in -5..=5 {
+            let x = j as f32 * 8.;
             // Split the long lines to keep ribbon widths uniform close to the viewer.
             for k in -10..=10 {
                 let y = k as f32 * 4.;
@@ -49,31 +62,22 @@ impl Wire {
                     h,
                 )
             };
-            for z in [0., 1.1] {
-                self.edge(at(j, z), at(j + 1, z), TEAL);
-            }
-            for k in 0..20 {
-                let p = at(j, 0.).lerp(at(j + 1, 0.), k as f32 / 20.);
+            let start = at(j, 0.);
+            let end = at(j + 1, 0.);
+            for k in 0..10 {
+                let p = start.lerp(end, k as f32 / 10.);
+                self.edge(p, start.lerp(end, (k + 1) as f32 / 10.), TEAL);
                 self.edge(p, p + Vec3::Z * 1.1, TEAL);
             }
         }
-        // Two ridgelines and a banded moon above the horizon.
-        for layer in 0..2 {
-            let summit = |i: i32| {
-                let j = i % 88;
-                let h = ((j * 73 + j * j * 13 + layer * 19 + a.stage as i32 % 37) % 31) as f32;
-                let r = if layer == 0 { 135. } else { 100. };
-                let angle = (i as f32 + layer as f32 * 0.42) * TAU / 88. - a.yaw;
-                (heading(angle) * r).extend(if layer == 0 { 7. + h * 0.69 } else { h * 0.32 })
-            };
-            for j in 0..88 {
-                let p = summit(j);
-                let q = summit(j + 1);
-                self.edge(p, q, if layer == 0 { 0x259f91 } else { 0x137765 });
-                if p.z > q.z {
-                    self.edge(p, (q.truncate() * 0.92).extend(0.), GRID);
-                }
-            }
+        // Leave the horizon open behind tanks and incoming fire.
+        let summit = |i: i32| {
+            let j = i % 52;
+            let h = ((j * 73 + j * j * 13 + a.stage as i32 % 37) % 31) as f32;
+            (heading(i as f32 * TAU / 52. - a.yaw) * 135.).extend(10. + h * 0.62)
+        };
+        for j in 0..52 {
+            self.edge(summit(j), summit(j + 1), 0x259f91);
         }
         let moon = (heading(0.37 - a.yaw) * 115.).extend(30.);
         let right = heading(0.37 - a.yaw).perp().extend(0.);
@@ -83,25 +87,18 @@ impl Wire {
             let mid = moon + Vec3::Z * h;
             self.edge(mid - span, mid + span, 0xe68947);
         }
-        for i in 0..180 {
+        for i in 0..72 {
             let p = (heading(i as f32 * 2.4 - a.yaw) * 110.).extend(14. + (i * 47 % 56) as f32);
             self.edge(p, p + Vec3::Z * 0.16, TEAL);
         }
         for &rock in &a.cover {
             let p = view(rock, 0.);
-            for (h, r) in [(0., COVER), (2.6, 1.8), (3., 1.2)] {
+            for (h, r) in [(0., COVER), (3., 1.5)] {
                 self.ring(p + Vec3::Z * h, r, 6, TEAL);
             }
             for j in 0..6 {
                 let d = heading(j as f32 * TAU / 6.).extend(0.);
-                self.path(
-                    &[
-                        p + d * COVER,
-                        p + d * 1.8 + Vec3::Z * 2.6,
-                        p + d * 1.2 + Vec3::Z * 3.,
-                    ],
-                    TEAL,
-                );
+                self.edge(p + d * COVER, p + d * 1.5 + Vec3::Z * 3., TEAL);
             }
         }
     }
@@ -276,7 +273,8 @@ impl Wire {
                 RED | GOLD | ICE => 2.15,
                 _ => 1.45,
             };
-            s.beam(u, v, width, 0., c);
+            let distance = ((a + b) * 0.5).length();
+            s.beam(u, v, width, 0., distance_color(c, distance));
         }
     }
     #[cfg(any(target_os = "linux", target_os = "windows"))]
@@ -471,4 +469,18 @@ pub(in crate::cabinets) fn attract(s: &mut Scene, x: f32, t: f32) {
         false,
     );
     w.display(s, vec2(x + 5., 318.), 207.);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn distance_fade_preserves_nearby_color_and_distant_silhouettes() {
+        for color in [MINT, TEAL, GOLD, ICE, RED, GRID] {
+            assert_eq!(distance_color(color, 8.), color);
+            assert!(distance_color(color, 16.) > distance_color(color, 32.));
+            assert!(distance_color(color, 32.) > distance_color(color, 135.));
+            assert!(distance_color(color, 135.) > SKY);
+        }
+    }
 }

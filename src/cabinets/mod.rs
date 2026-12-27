@@ -210,6 +210,7 @@ enum Outcome {
 
 #[derive(PartialEq)]
 struct Display {
+    choice: Option<stage_ui::Choice>,
     flight_seconds: Option<u32>,
     boss_status: Option<stage_ui::BossStatus>,
     hud: Hud,
@@ -220,6 +221,7 @@ struct Display {
 
 pub struct Cabinet {
     kind: Kind,
+    single_stick: bool,
     world: World,
     phase: Phase,
     stage: u32,
@@ -244,6 +246,7 @@ impl Cabinet {
     fn new(kind: Kind, stage: u32) -> Self {
         Self {
             kind,
+            single_stick: false,
             world: World::new(kind, stage),
             stage,
             lives: 3,
@@ -267,6 +270,9 @@ impl Cabinet {
     }
     pub fn load(kind: Kind) -> Self {
         let mut c = Self::new(kind, 1);
+        if kind == Kind::Siege {
+            c.single_stick = storage::load("siege-controls.txt").as_deref() == Some("single");
+        }
         c.board = Board::load(kind.table());
         c.muted = storage::load_mute(kind.mute_file());
         c.track = kind.track(storage::load(kind.playlist()).as_deref());
@@ -337,6 +343,27 @@ impl Cabinet {
     pub fn pointer(&mut self, p: Vec2) {
         self.mouse = p;
     }
+    pub fn siege_layout(&self) -> &'static str {
+        if self.single_stick {
+            "siege-steer"
+        } else {
+            "siege"
+        }
+    }
+    fn choosing_controls(&self) -> bool {
+        self.kind == Kind::Siege
+            && matches!(self.phase, Phase::Ready | Phase::Over)
+            && !self.board.visible()
+    }
+    fn choose_controls(&mut self, single: bool) {
+        self.single_stick = single;
+        self.input = Input::default();
+        if let Err(err) =
+            storage::save("siege-controls.txt", if single { "single" } else { "twin" })
+        {
+            eprintln!("Could not save tank controls: {err}");
+        }
+    }
     fn selector(&self) -> i8 {
         stage_ui::track_button(self.mouse)
     }
@@ -344,11 +371,19 @@ impl Cabinet {
         if self.board.visible() {
             return self.board.interactive(self.mouse);
         }
-        self.selector() != 0 || stage_ui::button(self.mouse, self.phase).is_some()
+        (self.choosing_controls() && stage_ui::Choice::at(self.mouse).is_some())
+            || self.selector() != 0
+            || stage_ui::button(self.mouse, self.phase).is_some()
     }
     pub fn click(&mut self) -> bool {
         if self.board.visible() {
             self.board.click(self.mouse);
+            return false;
+        }
+        if self.choosing_controls()
+            && let Some(index) = stage_ui::Choice::at(self.mouse)
+        {
+            self.choose_controls(index == 1);
             return false;
         }
         if self.selector() != 0 {
@@ -399,6 +434,7 @@ impl Cabinet {
                 self.pause();
                 return true;
             }
+            KeyC if down && self.choosing_controls() => self.choose_controls(!self.single_stick),
             KeyM if down => crate::storage::toggle_mute(self.kind.mute_file(), &mut self.muted),
             KeyL if down => {
                 self.pause();
@@ -422,7 +458,9 @@ impl Cabinet {
                     g.key(code);
                 }
                 match code {
-                    KeyW | KeyS | KeyI | KeyK if self.kind == Kind::Siege => {
+                    ArrowLeft | ArrowRight | ArrowUp | ArrowDown | KeyA | KeyD
+                        if self.kind == Kind::Siege && !self.single_stick => {}
+                    KeyW | KeyS | KeyI | KeyK if self.kind == Kind::Siege && !self.single_stick => {
                         let index = match code {
                             KeyW => 0,
                             KeyS => 1,
@@ -596,23 +634,27 @@ impl Cabinet {
                 f.pods.len(),
                 Some("Crew rescued!"),
             ),
-            World::Siege(a) => (
-                siege::SKY,
-                "Destroy the patrol, then break the guardian’s armor.",
-                "Cyan shields block a hit. Gold bolts give nine seconds of rapid fire.",
-                if vr {
-                    "Both sticks drive the tracks    ·    Right trigger fires"
-                } else {
-                    gpu.prompts.choose(
-                        "W/S Left track    I/K Right track    Space Fire",
-                        "Both sticks drive the tracks    ·    RT or A fires",
-                        "Joystick to drive    ·    Hold Fire to shoot",
-                    )
-                },
-                if a.guardian() { "ARMOR" } else { "TANKS" },
-                a.remaining(),
-                Some("Guardian destroyed!"),
-            ),
+            World::Siege(a) => {
+                (
+                    siege::SKY,
+                    "Destroy the patrol, then break the guardian’s armor.",
+                    "Cyan shields block a hit. Gold bolts give nine seconds of rapid fire.",
+                    if self.single_stick {
+                        gpu.prompts.choose("↑ ↓ Drive    ← → Turn    Space Fire","Left stick or D-pad to drive and turn    ·    RT or A fires","Joystick up/down to drive, left/right to turn    ·    Hold Fire to shoot")
+                    } else if vr {
+                        "Both sticks drive the tracks    ·    Right trigger fires"
+                    } else {
+                        gpu.prompts.choose(
+                            "W/S Left track    I/K Right track    Space Fire",
+                            "Both sticks drive the tracks    ·    RT or A fires",
+                            "Slide each tread up or down    ·    Hold Fire to shoot",
+                        )
+                    },
+                    if a.guardian() { "ARMOR" } else { "TANKS" },
+                    a.remaining(),
+                    Some("Guardian destroyed!"),
+                )
+            }
             World::Volt(v) => {
                 let (stat, count) = v.meter(gpu.prompts);
                 (
@@ -657,7 +699,22 @@ impl Cabinet {
             muted: self.muted,
             hover: stage_ui::button(self.mouse, self.phase),
         };
+        let choice = self.choosing_controls().then(|| stage_ui::Choice {
+            labels: ["Twin treads", "Single stick"],
+            selected: usize::from(self.single_stick),
+            hover: stage_ui::Choice::at(self.mouse),
+            shortcut: if vr {
+                "Left Y / B to change controls"
+            } else {
+                gpu.prompts.choose(
+                    "C to change controls",
+                    "Y to change controls",
+                    "Tap to choose controls",
+                )
+            },
+        });
         let display = Display {
+            choice,
             flight_seconds: self.flight_seconds(),
             boss_status: match &self.world {
                 World::Volt(v) => v.boss_status(),
@@ -682,6 +739,7 @@ impl Cabinet {
                         && old.selector == display.selector
                 });
             let style = stage_ui::Style::Cabinet {
+                choice,
                 boss_status: display.boss_status,
                 flight_seconds: display.flight_seconds,
                 bg,
@@ -743,7 +801,12 @@ impl Cabinet {
         s.layers.popup = if self.board.visible() || self.phase == Phase::Paused {
             Some(crate::leaderboard::PANEL)
         } else if self.phase != Phase::Playing {
-            Some([306., 299., 588., 215.])
+            Some([
+                306.,
+                299.,
+                588.,
+                if self.choosing_controls() { 316. } else { 215. },
+            ])
         } else {
             None
         };

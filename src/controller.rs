@@ -99,7 +99,7 @@ fn bindings(mode: &str, stick: Vec2, pressed: impl Fn(Button) -> bool) -> Input 
         match mode {
             "about" => input.keys.push(KeyP),
             "golf" => input.keys.push(KeyY),
-            "volt" => input.keys.push(KeyC),
+            "volt" | "siege" | "siege-steer" => input.keys.push(KeyC),
             "cards" => input.keys.push(KeyZ),
             _ => {}
         }
@@ -115,6 +115,7 @@ fn bindings(mode: &str, stick: Vec2, pressed: impl Fn(Button) -> bool) -> Input 
                 | "tables"
                 | "volt"
                 | "siege"
+                | "siege-steer"
                 | "flight"
                 | "coil"
                 | "cards"
@@ -140,7 +141,7 @@ fn bindings(mode: &str, stick: Vec2, pressed: impl Fn(Button) -> bool) -> Input 
 #[cfg(any(target_os = "windows", target_os = "linux"))]
 fn hand_bindings(mode: &str, h: crate::vr::Hands, stick_mode: &mut bool, old: &Input) -> Input {
     use Button::*;
-    let pointable = (h.over_control && !matches!(mode, "golf" | "siege"))
+    let pointable = (h.over_control && !matches!(mode, "golf" | "siege" | "siege-steer"))
         || mode == "golf-menu"
         || matches!(
             mode,
@@ -488,6 +489,13 @@ mod tests {
     #[cfg(any(target_os = "windows", target_os = "linux"))]
     #[test]
     fn siege_trigger_fires_while_sticks_pivot() {
+        let steering = gamepad_bindings("siege-steer", vec2(-0.9, -0.9), Vec2::Y, false, |b| {
+            b == RightTrigger2
+        });
+        assert_eq!(steering.keys, [ArrowLeft, ArrowUp, Space]);
+        for layout in ["siege", "siege-steer"] {
+            assert_eq!(bindings(layout, Vec2::ZERO, |b| b == North).keys, [KeyC]);
+        }
         let hands = crate::vr::Hands {
             stick: -Vec2::Y,
             right_stick: Vec2::Y,

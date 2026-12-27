@@ -16,6 +16,7 @@ const layouts = {
   climb: [['Jump', 'Space']],
   crossing: [['Start', 'Space']],
   siege: [['Fire', 'Space']],
+  'siege-steer': [['Fire', 'Space']],
   volt: [['Right', 'Space'], ['Left', 'KeyZ'], ['Pulse', 'KeyC']],
   tables: [['Choose', 'Space']],
   pinball: [['Launch', 'Space'], ['Left', 'ShiftLeft'], ['Right', 'ShiftRight']],
@@ -122,6 +123,11 @@ export function installControls(canvas, setInputDevices, rallyDevices) {
   function reset() {
     sources.clear();
     setInput('stick', []);
+    for (const lever of stick.querySelectorAll('.tread')) {
+      lever.style.removeProperty('--travel');
+      if (lever.pointer !== undefined && lever.hasPointerCapture(lever.pointer)) lever.releasePointerCapture(lever.pointer);
+      lever.pointer = undefined;
+    }
     stickId = undefined;
     stickX = stickY = 0;
     knob.style.transform = '';
@@ -141,10 +147,13 @@ export function installControls(canvas, setInputDevices, rallyDevices) {
     const start = ['paused','board-paused'].includes(mode) ? 'KeyP' :
       ['launcher','resume','race'].includes(mode) ? 'Enter' : 'Escape';
     // Standard gamepad order: A/B/X/Y, shoulders, triggers, Select, Start.
-    const hasScores = ['shooter', 'climb', 'crossing', 'prism', 'pinball', 'tables', 'siege', 'volt', 'flight', 'coil', 'cards'].includes(mode);
+    const hasScores = ['shooter', 'climb', 'crossing', 'prism', 'pinball', 'tables', 'siege', 'siege-steer', 'volt', 'flight', 'coil', 'cards'].includes(mode);
     const select = hasScores ? 'KeyL' : undefined;
     mapping = [codes[0], 'Escape', codes[1], codes[2], codes[1], codes[0],
       codes[1], codes[0], select, start];
+    if (mode === 'siege' || mode === 'siege-steer') mapping[3] = 'KeyC';
+    stick.classList.toggle('twin', mode === 'siege');
+    stick.setAttribute('aria-label', mode === 'siege' ? 'Independent tank treads' : 'Joystick');
     if (mode === 'pinball') mapping[5] = mapping[7] = codes[2];
     buttons.forEach((button, i) => {
       // Puddle Dash uses the on-canvas Start button and only needs movement during play.
@@ -153,7 +162,10 @@ export function installControls(canvas, setInputDevices, rallyDevices) {
         mode === 'paused' ? 'Arcade' : ['about','scores','race','garage'].includes(mode) ? 'Back' : 'Pause';
     });
     buttons[0].classList.toggle('solo', actions.length === 1);
-    document.querySelector('#bindings').textContent = mode === 'driving' ?
+    document.querySelector('#bindings').textContent = mode === 'siege' || mode === 'siege-steer' ?
+      (mode === 'siege' ? 'Both sticks · Independent treads' : 'Left stick or D-pad · Drive and turn') +
+      '\nA / RT · Fire    Y · Change controls before starting\nStart · Pause' :
+      mode === 'driving' ?
       (canvas.dataset.rallyTouch === 'on' ? 'Point to drive · Brake into a bend to drift · Release on mint for a boost' :
         'Stick / D-pad · Steer    A / RT · Gas    B / LT · Brake    X / Y · Jump    Start · Pause') :
       mode === 'garage' ?
@@ -230,8 +242,35 @@ export function installControls(canvas, setInputDevices, rallyDevices) {
     const deadZone = sources.has('stick') ? .06 : stickThreshold;
     if (mode !== 'driving') setInput('stick', directions(stickX, stickY, deadZone));
   }
+  // Separate captures let each finger reverse or release its tread independently.
+  for (const [label, forward, reverse] of [['L', 'KeyW', 'KeyS'], ['R', 'KeyI', 'KeyK']]) {
+    const lever = document.createElement('div');
+    lever.className = 'tread';
+    lever.textContent = label;
+    stick.append(lever);
+    function slide(e) {
+      if (e.pointerId !== lever.pointer) return;
+      const box = lever.getBoundingClientRect();
+      const y = clamp((e.clientY - box.top) / box.height * 2 - 1, -1, 1);
+      lever.style.setProperty('--travel', y * box.height * .29 + 'px');
+      setInput(e.pointerId, Math.abs(y) < .2 ? [] : [y < 0 ? forward : reverse]);
+    }
+    lever.addEventListener('pointerdown', e => {
+      if (lever.pointer !== undefined) return;
+      capture(lever, e);
+      lever.pointer = e.pointerId;
+      slide(e);
+    });
+    lever.addEventListener('pointermove', slide);
+    lever.addEventListener('lostpointercapture', e => {
+      if (e.pointerId !== lever.pointer) return;
+      lever.pointer = undefined;
+      lever.style.removeProperty('--travel');
+      setInput(e.pointerId, []);
+    });
+  }
   stick.addEventListener('pointerdown', e => {
-    if (stickId !== undefined) return;
+    if (mode === 'siege' || stickId !== undefined) return;
     capture(stick,e);
     const box = stick.getBoundingClientRect();
     radius = box.width * .25;
@@ -302,7 +341,8 @@ export function installControls(canvas, setInputDevices, rallyDevices) {
       x = Number(pressed(15)) - Number(pressed(14)) || device.axes[0] || 0;
       y = Number(pressed(13)) - Number(pressed(12)) || device.axes[1] || 0;
       if (waitForRelease) {
-        if (!device.buttons.some(b => b.pressed) && Math.hypot(x,y) <= stickThreshold) waitForRelease = false;
+        if (!device.buttons.some(b => b.pressed) && Math.hypot(x,y) <= stickThreshold &&
+            (mode !== 'siege' || Math.abs(device.axes[3] || 0) <= stickThreshold)) waitForRelease = false;
         else x = y = 0;
       }
       if (mode === 'demo') {
