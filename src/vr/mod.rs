@@ -801,7 +801,7 @@ mod tests {
             );
             let mut last = None;
             for _ in 0..2 {
-                let scene = table.render(&gpu, 1200, 800);
+                let scene = table.render_view(&gpu, 1200, 800, true);
                 let eye = preview.frame(
                     &gpu,
                     scene,
@@ -862,7 +862,7 @@ mod tests {
             (0.42, 0., 0.41, "side"),
             (0., -0.25, 0., "low"),
         ] {
-            let scene = game.render(&gpu, 1200, 800);
+            let scene = game.render_view(&gpu, 1200, 800, true);
             assert!(
                 scene.layers.has_relief
                     && scene.layers.pinball == Some(3)

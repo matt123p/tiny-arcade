@@ -941,7 +941,7 @@ impl Arcade {
             ),
             Screen::Reef => (self.reef.render(&self.gpu, w, h), self.reef.interactive()),
             Screen::Pinball => (
-                self.pinball.render(&self.gpu, w, h),
+                self.pinball.render_view(&self.gpu, w, h, self.in_vr()),
                 self.pinball.interactive(),
             ),
             Screen::Prism => (self.prism.render(&self.gpu, w, h), self.prism.interactive()),
@@ -1460,7 +1460,7 @@ fn preview(file: &str, args: &[String]) {
             args.get(1).and_then(|s| s.parse().ok()).unwrap_or(0),
             args.get(2).and_then(|s| s.parse().ok()).unwrap_or(0.),
         )
-        .render(&gpu, 1200, 800),
+        .render_view(&gpu, 1200, 800, vr),
         Some(mode @ ("prism" | "breakout" | "shield")) => {
             let stage = args.get(1).and_then(|s| s.parse().ok()).unwrap_or(1);
             let seconds = args.get(2).and_then(|s| s.parse().ok());

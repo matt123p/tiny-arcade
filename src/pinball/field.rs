@@ -47,6 +47,10 @@ fn shadow(s: &mut Scene, a: Vec2, b: Vec2, r: f32, height: f32) {
 fn solid(s: &mut Scene, a: Vec2, b: Vec2, r: f32, h: f32, rgb: u32) {
     let mid = (a + b) * 0.5;
     let n = if r > 10. { 16 } else { 7 };
+    // Vertical faces project to lines in the top-down view. Only build
+    // and shade them for the perspective view of the VR cabinet.
+    let sides = s.layers.pinball.is_some() && h > 0.;
+    let z = h * 2.;
     let rim = |dir: Vec2| {
         let light = dir.dot(vec2(-0.54, -0.84));
         tint(rgb, 0.78 + light * 0.25, light.max(0.).powi(3) * 0.39)
@@ -54,21 +58,22 @@ fn solid(s: &mut Scene, a: Vec2, b: Vec2, r: f32, h: f32, rgb: u32) {
     outline(a, b, n, |a, u, b, v| {
         let p = a + u * r;
         let q = b + v * r;
-        let edge = (q - p).normalize_or_zero();
-        let bright = 0.56 + 0.23 * (edge.x - edge.y);
-        let side = tint(rgb, bright, 0.04);
-        let foot = tint(rgb, 0.19, 0.);
-        let z = h * 2.;
-        s.relief_triangle(
-            [p.extend(0.), q.extend(0.), q.extend(z)],
-            [foot, foot, side],
-            [0., 0., h],
-        );
-        s.relief_triangle(
-            [p.extend(0.), p.extend(z), q.extend(z)],
-            [foot, side, side],
-            [0., h, h],
-        );
+        if sides {
+            let edge = (q - p).normalize_or_zero();
+            let bright = 0.56 + 0.23 * (edge.x - edge.y);
+            let side = tint(rgb, bright, 0.04);
+            let foot = tint(rgb, 0.19, 0.);
+            s.relief_triangle(
+                [p.extend(0.), q.extend(0.), q.extend(z)],
+                [foot, foot, side],
+                [0., 0., h],
+            );
+            s.relief_triangle(
+                [p.extend(0.), p.extend(z), q.extend(z)],
+                [foot, side, side],
+                [0., h, h],
+            );
+        }
         s.relief_triangle(
             [mid, p, q].map(|v| v.extend(z)),
             [tint(rgb, 1., 0.08), rim(u), rim(v)],

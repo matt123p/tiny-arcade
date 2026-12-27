@@ -606,6 +606,9 @@ impl Pinball {
         self.tick(1. / 120., None);
     }
     pub fn render(&mut self, gpu: &Gpu, w: u32, h: u32) -> Scene {
+        self.render_view(gpu, w, h, false)
+    }
+    pub fn render_view(&mut self, gpu: &Gpu, w: u32, h: u32, vr: bool) -> Scene {
         let g = &self.g;
         if std::mem::take(&mut self.upload) {
             self.mural_frame = None;
@@ -656,8 +659,6 @@ impl Pinball {
                 s.beam(q - Vec2::X * 23., q + Vec2::X * 23., 4., 10., 0xffcf58);
             }
         } else {
-            s.layers.pinball =
-                (!self.paused && !self.board.visible() && g.phase != Phase::Over).then_some(g.id);
             if g.special() != game::Special::SlowMotion {
                 // Update just the animated illustration at 30 Hz. Flippers, ball and
                 // hardware still render at the full display rate.
@@ -668,7 +669,13 @@ impl Pinball {
                 }
                 art::murals::display(&mut s);
             }
+            s.layers.pinball = vr.then_some(g.id);
             field::field(&mut s, g);
+            // VR menus show the same raised playfield on an upright panel,
+            // without the surrounding cabinet.
+            if self.paused || self.board.visible() || g.phase == Phase::Over {
+                s.layers.pinball = None;
+            }
         }
         s.controls(true);
         s

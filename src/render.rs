@@ -1356,6 +1356,29 @@ mod tests {
 
     #[test]
     #[ignore = "needs a graphics adapter"]
+    fn pinball_skips_vertical_faces_without_changing_the_top_view() {
+        let gpu =
+            futures_lite::future::block_on(Gpu::new(&gpu::Instance::default(), None, 1200, 800));
+        for table in 1..=10 {
+            let mut game = crate::pinball::Pinball::preview(table, 2.6);
+            let desktop = game.render(&gpu, 1200, 800);
+            let cabinet = game.render_view(&gpu, 1200, 800, true);
+            assert_eq!(desktop.layers.pinball, None);
+            assert_eq!(cabinet.layers.pinball, Some(table - 1));
+            let (flat, full) = (desktop.vertices.len(), cabinet.vertices.len());
+            assert!(
+                flat < full,
+                "table {table}: {flat} desktop vs {full} VR vertices"
+            );
+            // Project both meshes through the same orthographic camera.
+            let a = gpu.screenshot(desktop, 1200, 800);
+            let b = gpu.screenshot(cabinet, 1200, 800);
+            assert!(a == b, "top view changed on table {table}");
+        }
+    }
+
+    #[test]
+    #[ignore = "needs a graphics adapter"]
     fn rally_views_are_clipped_and_share_the_world_mesh() {
         let gpu =
             futures_lite::future::block_on(Gpu::new(&gpu::Instance::default(), None, 1200, 800));
