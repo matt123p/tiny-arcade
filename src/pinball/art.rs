@@ -50,7 +50,7 @@ pub fn marquee(c: &mut Canvas, x: f32) {
     c.star(x + 36., 332., 24., PAPER);
 }
 // Table badges are repeated on the slingshots.
-fn badge(c: &mut Canvas, id: usize, x: f32, y: f32, r: f32) {
+fn badge(c: &mut Canvas, id: usize, x: f32, y: f32, r: f32, live: bool) {
     let t = &TABLES[id];
     let a = t.neon;
     let b = t.gold;
@@ -248,8 +248,10 @@ fn badge(c: &mut Canvas, id: usize, x: f32, y: f32, r: f32) {
                 );
             }
             circle(c, 0., 0., 58., 8., b);
-            c.line(&[(-27., -29.), (0., 0.), (38., -19.)], 9., PAPER, 255);
-            c.dot(0., 0., 11., a, 255);
+            if !live {
+                c.line(&[(-27., -29.), (0., 0.), (38., -19.)], 9., PAPER, 255);
+                c.dot(0., 0., 11., a, 255);
+            }
         }
     }
     c.t = old;
@@ -258,7 +260,7 @@ fn badge(c: &mut Canvas, id: usize, x: f32, y: f32, r: f32) {
 #[path = "backbox.rs"]
 pub(crate) mod backbox;
 #[path = "murals.rs"]
-mod murals;
+pub(super) mod murals;
 
 fn playfield(c: &mut Canvas, f: &Fonts, id: usize) {
     let t = &TABLES[id];
@@ -276,7 +278,7 @@ fn playfield(c: &mut Canvas, f: &Fonts, id: usize) {
             c.dot(point.x, point.y, 4., DARK, 255);
             c.dot(point.x, point.y, 2.3, PAPER, 255);
         }
-        badge(c, id, m.x, m.y, 12.);
+        badge(c, id, m.x, m.y, 12., false);
         for i in 0..4 {
             let point = pts[0].lerp(pts[2], 0.3 + i as f32 * 0.13).lerp(m, 0.32);
             c.dot(point.x, point.y, 1.6, b, 255);
@@ -384,7 +386,7 @@ pub(super) fn backdrop(f: &Fonts, g: &Game, menu: bool) -> Pixmap {
                 if i == g.id { GOLD } else { t.neon },
                 222,
             );
-            badge(&mut c, i, x, y - 37., 66.);
+            badge(&mut c, i, x, y - 37., 66., false);
             c.text(font, t.name, x, y + 54., 21., PAPER, -0.4);
             c.text(font, t.special.guide().0, x, y + 83., 14., t.neon, 0.);
         }
@@ -403,7 +405,9 @@ pub(super) fn backdrop(f: &Fonts, g: &Game, menu: bool) -> Pixmap {
         }
         let base = c.t;
         c.t = base.pre_translate(380., 17.);
-        murals::paint(&mut c, f, t);
+        if t.special == Special::SlowMotion {
+            murals::clockwork(&mut c, f, t);
+        }
         playfield(&mut c, f, g.id);
         c.fill(&rounded(407., 136., 28., 603., 6.), DARK, 255);
         for i in 0..20 {
@@ -420,7 +424,11 @@ pub(super) fn backdrop(f: &Fonts, g: &Game, menu: bool) -> Pixmap {
         c.text(font, action, 200., 721., 16., t.gold, 0.5);
         c.text(font, reward, 200., 743., 15., PAPER, 0.4);
         c.t = base;
-        badge(&mut c, g.id, 184., 415., 89.);
+        if t.special == Special::SlowMotion {
+            badge(&mut c, g.id, clock::BADGE.x, clock::BADGE.y, 89., true);
+        } else {
+            c.stroke(&rounded(26., 307., 316., 204., 2.), 2., t.neon, 180);
+        }
 
         let (title, line1, line2) = t.special.guide();
         c.text(font, &title.to_uppercase(), 1015., 336., 19., t.gold, 1.);

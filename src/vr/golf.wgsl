@@ -38,13 +38,29 @@ struct Out {
         return vec4f(ink.rgb*(-.25*v.color.x),1.);
     }
     var color=v.color;
-    if color.x<0. {
-        color=textureLoad(board,vec2i(v.uv*vec2f(textureDimensions(board))),0).rgb;
-    }
     if view.scope.y > 0. {
         // Dissolve distant spans and anything that would pass through the seat.
         let radius=length(v.ray+view.eye.xyz-vec3f(0,-.14,-1.45));
-        return vec4f(color,1.-smoothstep(1.02,1.28,radius));
+        let fade=1.-smoothstep(1.02,1.28,radius);
+        if color.x>1.5 {
+            let size=vec2i(textureDimensions(board));
+            let pixel=min(vec2i(marbleSkyUV(normalize(v.ray))*vec2f(size)),size-1);
+            color=marbleGlass(color-vec3f(2.,0.,0.),textureLoad(board,pixel,0).rgb);
+        }
+        if color.x < -2.5 {
+            let material=floor((-2.5-color.x)*.5);
+            let spin=(-3.-2.*material-color.x)*6.2831853;
+            let ray=vec3f(v.ray.x,dot(v.ray.yz,vec2f(-.6,.8)),dot(v.ray.yz,vec2f(.8,.6)));
+            return iceReflection(color.yz,ray,spin,material)*fade;
+        }
+        // Darken paving and markings together beneath each marble.
+        if color.x<0. {
+            return vec4f(.031,.071,.161,1.)*(color.y*fade);
+        }
+        return vec4f(color,1.)*fade;
+    }
+    if color.x<0. {
+        color=textureLoad(board,vec2i(v.uv*vec2f(textureDimensions(board))),0).rgb;
     }
     if view.scope.x > 0. {
         // Intersect each eye ray with the tank-fixed circular sight aperture.

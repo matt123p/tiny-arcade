@@ -18,14 +18,14 @@ The 36 layouts, timing and scoring are original. The player can take a shorter i
 
 ![Marble Drift level selector with level 6 selected](MarbleLevels.png)
 
-| Level | Courses | First and last course | What to watch for |
-| --- | --- | --- | --- |
-| 1 · Dawn Peaks | 1–6 | Daybreak to Afterglow | Learn to brake and spot shortcuts. |
-| 2 · Jade Forest | 7–12 | Ridgeway to High Tide | Line up before consecutive bridges. |
-| 3 · Polar Lights | 13–18 | Snowline to Whiteout | Brake before sliding onto a single tile of ice. |
-| 4 · Storm Spires | 19–24 | Updraft to Skywire | Check the route strip for uphill turns between patrols. |
-| 5 · Moon Orbit | 25–30 | Moonrise to Black Ice | Time your approach to fast sentries on ice. |
-| 6 · Lava Rift | 31–36 | Solar Flare to Zenith | Alternate short steering taps and braking on long chains of bridges. |
+| Level | Courses | First and last course | Seconds added per course | What to watch for |
+| --- | --- | --- | --- | --- |
+| 1 · Dawn Peaks | 1–6 | Daybreak to Afterglow | 26, 16, 16, 18, 19, 23 | Learn to brake and spot shortcuts. |
+| 2 · Jade Forest | 7–12 | Ridgeway to High Tide | 25, 22, 25, 23, 23, 24 | Line up before consecutive bridges. |
+| 3 · Polar Lights | 13–18 | Snowline to Whiteout | 31, 24, 24, 24, 24, 26 | Brake before sliding onto a single tile of ice. |
+| 4 · Storm Spires | 19–24 | Updraft to Skywire | 35, 31, 30, 32, 30, 33 | Check the route strip for uphill turns between patrols. |
+| 5 · Moon Orbit | 25–30 | Moonrise to Black Ice | 37, 32, 32, 34, 35, 35 | Time your approach to fast sentries on ice. |
+| 6 · Lava Rift | 31–36 | Solar Flare to Zenith | 39, 34, 35, 37, 40, 41 | Alternate short steering taps and braking on long chains of bridges. |
 
 ## Seated VR
 
@@ -38,10 +38,10 @@ Launch with `--vr --marble` and press **F8** to recenter. Point at a level and s
 | Course | Time added | Challenge |
 | --- | ---: | --- |
 | Daybreak | 26 s | Wide bends and two optional clocks |
-| Twin Falls | 13 s | Inside line, moving sentry and narrow bridge |
-| Glacier | 13 s | Ice leading into a turn and a clock on the bridge |
-| Switchback | 15 s | Uphill crossing between patrols |
-| Skyhook | 16 s | Two bridges and two ice sections |
-| Afterglow | 17 s | Seven stretches with three sentries |
+| Twin Falls | 16 s | Inside line, moving sentry and narrow bridge |
+| Glacier | 16 s | Ice leading into a turn and a clock on the bridge |
+| Switchback | 18 s | Uphill crossing between patrols |
+| Skyhook | 19 s | Two bridges and two ice sections |
+| Afterglow | 23 s | Seven stretches with three sentries |
 
 See the [player guide](../README.md#marble-drift) for controls and scoring.

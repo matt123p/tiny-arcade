@@ -12,6 +12,7 @@ trailers = ["dep:crc32fast", "dep:png"]
 crc32fast = "1"
 
 [dependencies]
+chrono = { version = "0.4", default-features = false, features = ["clock", "wasmbind"] }
 png = { version = "0.17", optional = true }
 crc32fast = { version = "1", optional = true }
 winit = "0.30"

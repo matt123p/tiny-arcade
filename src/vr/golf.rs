@@ -16,11 +16,23 @@ pub(super) struct WorldRenderer {
     linear: g::Sampler,
 }
 impl WorldRenderer {
-    pub fn new(gpu: &Gpu, format: g::TextureFormat, size: [u32; 2]) -> Self {
+    pub fn new(
+        gpu: &Gpu,
+        format: g::TextureFormat,
+        size: [u32; 2],
+        blend: Option<g::BlendState>,
+    ) -> Self {
         let d = &gpu.device;
         let shader = d.create_shader_module(g::ShaderModuleDescriptor {
             label: Some("Stereo world"),
-            source: g::ShaderSource::Wgsl(include_str!("golf.wgsl").into()),
+            source: g::ShaderSource::Wgsl(
+                concat!(
+                    include_str!("../cabinets/marble/ice.wgsl"),
+                    include_str!("panorama.wgsl"),
+                    include_str!("golf.wgsl")
+                )
+                .into(),
+            ),
         });
         let depth_format = g::TextureFormat::Depth32Float;
         let depth = d
@@ -53,7 +65,11 @@ impl WorldRenderer {
                 module: &shader,
                 entry_point: Some("fs"),
                 compilation_options: Default::default(),
-                targets: &[Some(format.into())],
+                targets: &[Some(g::ColorTargetState {
+                    format,
+                    blend,
+                    write_mask: g::ColorWrites::ALL,
+                })],
             }),
             primitive: Default::default(),
             depth_stencil: Some(g::DepthStencilState {
@@ -208,7 +224,12 @@ impl Renderer {
                     g::TextureUsages::RENDER_ATTACHMENT | g::TextureUsages::TEXTURE_BINDING,
                 ));
                 (
-                    WorldRenderer::new(gpu, format, size),
+                    WorldRenderer::new(
+                        gpu,
+                        format,
+                        size,
+                        Some(g::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
+                    ),
                     target.create_view(&Default::default()),
                 )
             });
@@ -254,7 +275,7 @@ impl Renderer {
 
         let renderer = self
             .world
-            .get_or_init(|| WorldRenderer::new(gpu, self.eye_format, size));
+            .get_or_init(|| WorldRenderer::new(gpu, self.eye_format, size, None));
         renderer.draw(gpu, target, camera, world, &self.board, upload)
     }
 }

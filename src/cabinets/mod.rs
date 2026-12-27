@@ -190,7 +190,7 @@ impl World {
             Self::Siege(_) => return,
             Self::Volt(v) => v.draw(s, t, hit.is_some()),
             Self::Flux(g) => g.draw(s, t, hit),
-            Self::Marble(r) => r.draw(s, t, hit),
+            Self::Marble(r) => return r.draw(s, t, hit),
             Self::Coil(g) => g.draw(s, t, hit, ready),
         }
         if let Some(i) = hit {
@@ -244,6 +244,7 @@ enum Outcome {
 #[derive(PartialEq)]
 struct Display {
     choice: Option<stage_ui::Choice>,
+    timer_flash: bool,
     flight_seconds: Option<u32>,
     boss_status: Option<stage_ui::BossStatus>,
     hud: Hud,
@@ -897,6 +898,7 @@ impl Cabinet {
         };
         let display = Display {
             choice,
+            timer_flash: matches!(&self.world,World::Marble(r) if r.timer_flash()),
             flight_seconds: self.flight_seconds(),
             boss_status: match &self.world {
                 World::Volt(v) => v.boss_status(),
@@ -927,6 +929,7 @@ impl Cabinet {
                     _ => None,
                 },
                 boss_status: display.boss_status,
+                timer_flash: display.timer_flash,
                 flight_seconds: display.flight_seconds,
                 bg,
                 name: self.kind.title(),

@@ -289,6 +289,37 @@ impl Scene {
         self.vertices.extend(verts);
     }
 
+    pub fn platform_face(&mut self, corners: [Vec2; 4], z: f32, rgb: u32) {
+        self.quad(corners.map(|p| {
+            let ndc = (p - vec2(600., 400.)) * vec2(2., -2.) / self.extent;
+            Vertex {
+                position: [ndc.x, ndc.y, 0.5 - z / 3000.],
+                uv: (p / vec2(1200., 800.)).to_array(),
+                tint: crate::model::color(rgb, 1.),
+                kind: -37,
+            }
+        }));
+    }
+
+    pub fn ice_reflection(
+        &mut self,
+        corners: [Vec2; 4],
+        contact: Vec2,
+        radius: f32,
+        spin: f32,
+        material: u8,
+    ) {
+        self.quad(corners.map(|p| {
+            let ndc = (p - vec2(600., 400.)) * vec2(2., -2.) / self.extent;
+            Vertex {
+                position: [ndc.x, ndc.y, 0.5 - 22. / 3000.],
+                uv: ((p - contact) / vec2(radius, radius * 32. / 49.)).to_array(),
+                tint: [spin, f32::from(material), 0., 0.],
+                kind: -36,
+            }
+        }));
+    }
+
     // A luminous vector segment. In local coordinates the core has radius
     // one, with room around both round caps for the phosphor glow.
     pub fn beam(&mut self, a: Vec2, b: Vec2, width: f32, z: f32, rgb: u32) {
@@ -410,6 +441,46 @@ impl Scene {
         let span = screen(center + size * 0.5) - min;
         self.clips
             .push([min.x as u32, min.y as u32, span.x as u32, span.y as u32]);
+    }
+
+    /// Reuse part of the painted background as a flat, translucent decal.
+    pub fn circuit_decal(
+        &mut self,
+        center: Vec2,
+        size: Vec2,
+        source: Vec2,
+        span: Vec2,
+        opacity: f32,
+    ) {
+        let tex = vec2(1200., 800.);
+        let half = span * 0.5 - Vec2::splat(0.25);
+        let uv = |f: Vec2| (source + (f * 2. - Vec2::ONE) * half) / tex;
+        let extent = self.extent;
+        let vertex = |f: Vec2, alpha: f32| {
+            let pos = center + size * (f - Vec2::splat(0.5));
+            let p = (pos - vec2(600., 400.)) * vec2(2., -2.) / extent;
+            Vertex {
+                position: [p.x, p.y, 0.53],
+                uv: uv(f).into(),
+                tint: [alpha; 4],
+                kind: -7,
+            }
+        };
+        let rows: &[(f32, f32)] = if opacity < 1. {
+            &[(0., 0.), (0.07, opacity), (0.89, opacity), (1., 0.)]
+        } else {
+            &[(0., 1.), (1., 1.)]
+        };
+        for pair in rows.windows(2) {
+            let (y, a) = pair[0];
+            let (v, b) = pair[1];
+            self.quad([
+                vertex(vec2(0., y), a),
+                vertex(vec2(1., y), a),
+                vertex(vec2(1., v), b),
+                vertex(vec2(0., v), b),
+            ]);
+        }
     }
 
     pub fn circuit_piece(&mut self, center: Vec2, size: Vec2) {
@@ -793,6 +864,7 @@ impl Gpu {
                 theme.name().to_ascii_uppercase()
             ));
         }
+        code.push_str(include_str!("cabinets/marble/ice.wgsl"));
         code.push_str(include_str!("solitaire/table.wgsl"));
         code.push_str(include_str!("neon.wgsl"));
         let shader = device.create_shader_module(ShaderModuleDescriptor {
@@ -996,8 +1068,14 @@ impl Gpu {
         self.upload(&self.fps, img);
     }
     pub(crate) fn upload(&self, target: &gpu::Texture, img: &tiny_skia::Pixmap) {
+        self.upload_at(target, img, 0, 0);
+    }
+
+    pub(crate) fn upload_at(&self, target: &gpu::Texture, img: &tiny_skia::Pixmap, x: u32, y: u32) {
+        let mut dst = target.as_image_copy();
+        dst.origin = gpu::Origin3d { x, y, z: 0 };
         self.queue.write_texture(
-            target.as_image_copy(),
+            dst,
             img.data(),
             gpu::TexelCopyBufferLayout {
                 offset: 0,

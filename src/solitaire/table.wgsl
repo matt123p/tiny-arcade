@@ -158,6 +158,13 @@ fn card_back(i:Varying,dx:vec2f,dy:vec2f) -> vec4f {
     let dy=dpdy(i.uv);
     // Most launcher fragments are solid mesh colors or cached artwork.
     if i.kind == -1 || i.kind == -35 { return i.tint; }
+    if i.kind == -37 {
+        let sky=textureSampleLevel(circuit,filtered,i.uv,0.).rgb;
+        return vec4f(marbleGlass(i.tint.rgb,sky),1.);
+    }
+    if i.kind == -36 {
+        return iceReflection(i.uv,vec3f(0.,-.757,-.653),i.tint.x,i.tint.y);
+    }
     if i.kind == -3 { return textureSampleLevel(controls,filtered,i.uv,0.) * i.tint; }
     if i.kind == -7 { return textureSampleLevel(circuit,filtered,i.uv,0.) * i.tint; }
     if i.kind == -34 { return textureSampleLevel(demo,filtered,i.uv,0.); }

@@ -104,8 +104,10 @@ impl Game {
             next.slot = self.balls.len();
             self.balls.push(next);
         }
-        self.sounds
-            .extend([Sweep(220., 1440., 0.52), Sweep(1110., 495., 0.46)]);
+        self.sounds.extend([
+            Sweep(vec2(151., 68.), 220., 1440., 0.52),
+            Sweep(vec2(249., 68.), 1110., 495., 0.46),
+        ]);
     }
     pub(super) fn play_toys(&mut self, ball: &mut Ball) {
         if !ball.gate {
@@ -122,12 +124,12 @@ impl Game {
                 {
                     self.toys.stars |= 1 << i;
                     self.award(350);
-                    self.sounds.push(Strike(1040.));
+                    self.sounds.push(Strike(p, 1040.));
                     if self.toys.stars == 3 {
                         self.toys.stars = 0;
                         self.toys.post_cooldown = 7.;
                         self.save = 7.;
-                        self.sounds.push(Sweep(135., 1555., 0.33));
+                        self.sounds.push(Sweep(p, 135., 1555., 0.33));
                     }
                 }
             }
@@ -145,8 +147,16 @@ impl Game {
                     let bit = if special == Special::Vault { i - 3 } else { i };
                     self.toys.mask |= 1 << bit;
                     self.toys.pulse = 0.36;
+                    if (special == Special::Vault && self.toys.mask == 3)
+                        || (special == Special::Ice && self.toys.mask == 15)
+                    {
+                        self.scenery.burst = 2.;
+                    }
                     self.award(600);
-                    self.sounds.extend([Strike(344.), Sweep(950., 150., 0.13)]);
+                    self.sounds.extend([
+                        Strike(r.closest(ball.p), 344.),
+                        Sweep(r.closest(ball.p), 950., 150., 0.13),
+                    ]);
                     if special == Special::Ice && self.toys.mask == 15 {
                         self.score += 2000;
                     }
@@ -159,7 +169,7 @@ impl Game {
                 ball.omega = Vec3::ZERO;
                 ball.trail.fill(ball.p);
                 self.award(2500);
-                self.sounds.push(Sweep(190., 1480., 0.31));
+                self.sounds.push(Sweep(VAULT, 190., 1480., 0.31));
             }
         }
         if special == Special::Flower {
@@ -173,7 +183,7 @@ impl Game {
                         self.toys.petals = 0;
                     }
                     self.award(350);
-                    self.sounds.push(Strike(740.));
+                    self.sounds.push(Strike(arm.closest(ball.p), 740.));
                 }
             }
         }

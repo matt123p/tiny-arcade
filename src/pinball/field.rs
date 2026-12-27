@@ -5,7 +5,6 @@ use crate::{
 };
 use game::{LANES, PORTS, R, Special};
 use std::f32::consts::{PI, TAU};
-const ORIGIN: Vec2 = vec2(380., 17.);
 const DARK: u32 = 0x10122c;
 // Use the same capsule for collision, the raised part and its soft footprint.
 // Shadow vertices stay at deck height, including in the stereo views.
@@ -77,7 +76,7 @@ fn solid(s: &mut Scene, a: Vec2, b: Vec2, r: f32, h: f32, rgb: u32) {
         );
     });
 }
-fn cap(s: &mut Scene, p: Vec2, r: f32, h: f32, c: u32) {
+pub(super) fn cap(s: &mut Scene, p: Vec2, r: f32, h: f32, c: u32) {
     solid(s, p, p, r, h, c)
 }
 #[path = "hardware.rs"]
@@ -119,6 +118,9 @@ pub fn field(s: &mut Scene, g: &Game) {
     let t = &TABLES[g.id];
     let a = t.neon;
     let b = t.gold;
+    if g.special() == Special::SlowMotion {
+        clock::draw(s, g, ORIGIN);
+    }
     let beat = g.time * 5.;
     for x in [393., 767.] {
         for i in 0..21 {
@@ -212,7 +214,7 @@ pub fn field(s: &mut Scene, g: &Game) {
             for i in 0..12 {
                 if i as f32 * game::SLOW_DURATION < g.magic * 12. {
                     let d = Vec2::from_angle(i as f32 * TAU / 12. - PI * 0.5);
-                    let p = ORIGIN + vec2(200., 346.) + d * 116.;
+                    let p = ORIGIN + clock::DIAL + d * 116.;
                     s.beam(p, p + d * 7., 3., 6., b);
                     s.light(p, 17., 5., b, 0.65);
                 }
@@ -352,6 +354,18 @@ pub fn field(s: &mut Scene, g: &Game) {
             let mut lift = 0.;
             if let Some(game::toys::Transit::Wire(u)) = ball.transit {
                 lift = game::shots::SHOTS[g.id].1.wire(u).1;
+            }
+            if g.special() == Special::Ice && g.phase == Phase::Live {
+                for (i, pair) in ball.trail.windows(2).enumerate() {
+                    crate::model::streak(
+                        s,
+                        ORIGIN + pair[0],
+                        ORIGIN + pair[1],
+                        7. - i as f32 * 0.39,
+                        -1.,
+                        color(0xc7faff, 0.7 - i as f32 * 0.04),
+                    );
+                }
             }
             let trail = [a, b, 0x9eff88][ball.slot];
             if g.phase == Phase::Live {

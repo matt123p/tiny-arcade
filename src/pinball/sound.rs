@@ -34,18 +34,22 @@ impl Mechanism {
         }
     }
 
+    pub fn mono(self, gain: f32) -> impl ExactSizeIterator<Item = f32> {
+        self.pcm()
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(move |b| i16::from_le_bytes(*b) as f32 * gain / 32768.)
+    }
+
     // Keep some signal in both speakers even for the outer lanes.
     pub fn stereo(self, x: f32, gain: f32) -> Vec<f32> {
         let pan = ((x - 200.) / 200.).clamp(-1., 1.) * 0.55;
-        let left = (1. - pan.max(0.)) * gain / 32768.;
-        let right = (1. + pan.min(0.)) * gain / 32768.;
-        let pcm = self.pcm();
-        let mut out = Vec::with_capacity(pcm.len());
-        for &bytes in pcm.as_chunks::<2>().0 {
-            let v = i16::from_le_bytes(bytes) as f32;
-            out.extend([v * left, v * right]);
-        }
-        out
+        let left = 1. - pan.max(0.);
+        let right = 1. + pan.min(0.);
+        self.mono(gain)
+            .flat_map(|v| [v * left, v * right])
+            .collect()
     }
 }
 

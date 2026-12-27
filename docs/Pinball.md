@@ -86,15 +86,37 @@ The table selector names each special feature. The apron below the flippers expl
 | Spellbound | Reverse gravity | Each bumper hit can pull the ball uphill for 0.62 seconds. Watch the arrows climb the castle steps. |
 | Thunder Lab | Magnetic pulse | Follow the arrows to see when the field pulls the ball towards the middle or pushes it out. |
 | Mirage | Drifting bumpers | Aim ahead of the moving bumpers and watch for the turn. |
-| Clockwork | Slow motion | Hit a bumper to slow the ball for 1.25 seconds. The flippers stay fast and the clock lights count down. |
+| Clockwork | Slow motion | Hit a bumper to slow the ball for 1.25 seconds. The flippers stay fast and the clock lights count down. The clocks show local time and spin wildly during slow motion, triple scoring and the timed Bell ramp challenge. |
 
 On **Sunset Speedway**, two extra balls enter play once per regular ball. Further completions pay 2,000 extra points. The three lamps between the slings show how many balls remain. Only the last drain costs a life.
 
 On every table, hit both small star posts for seven seconds of ball save. The lit jackpot lane pays 10,000 points on every table.
 
+## Animated tables
+
+The picture beside the score also moves under the playfield and on the VR backglass. Light all the bumpers for twelve seconds of triple scoring. On most tables you can also trigger a short celebration by making the lit gold-arrow shot. Sunset Speedway saves its race for multiball.
+
+| Table | During play | Celebration |
+| --- | --- | --- |
+| Sunset Speedway | The road and skyline speed up with the ball. Catch it on a raised flipper to light the brakes. | Multiball brings rival cars, speed lines and exhaust flames. |
+| Pearl Diver | A whale swims through the reef. Fish dodge the ball and the diving bell releases bubbles. | More whales and glowing jellyfish swim past. |
+| High Noon | Tumbleweeds roll through the canyon. Vultures circle near a drain. Open the vault to blast gold coins into the air. | A steam train crosses the canyon. |
+| Lantern Grove | Bumpers light the swaying lanterns. Watch for falling blossom and fireflies around a slow ball. | Lanterns float up past the temple roofs as fireworks burst overhead. |
+| Frost Peak | The ball leaves a frosty trail under drifting snow. Each broken block cracks the mountain. Break all four to start an avalanche. | An aurora ripples above the summit. |
+| Starfold | A rocket tracks the ball. Moons orbit the rotating planet and a portal jump bends the starfield. | The stars stretch into streaks and the rings speed up during triple scoring. |
+| Spellbound | Bats fly between towers and bumpers light the windows. Reverse gravity sends the rain, leaves, smoke and sparks upwards. | A dragon rises above the castle wall and breathes fire. |
+| Thunder Lab | Arcs reach from the coils towards a passing ball. The field lines move with the magnet. | Branching lightning strikes as the city lights go out. |
+| Mirage | Heat shimmers over the dunes, palms sway and sand follows the bumpers. Chain hits to grow an oasis before it fades. | A sandstorm reveals a golden pyramid. |
+
+![The nine animated scenes during celebrations, in table order](PinballCelebrations.png)
+
+High Noon uses the device clock for a sunrise at 6 am and sunset at 6 pm. Spellbound estimates the lunar phase using a mean lunar month and the [January 2000 new moon](https://eclipse.gsfc.nasa.gov/phase/phases1901.html). Clockwork shows the device’s local time to the second.
+
 ## VR backbox
 
 The upright cabinet above the playfield holds a backlit illustration and a separate speaker panel. The amber display between the grilles shows your score, the ball in play, how many bumpers are lit and the current mode. It stays upright while the playfield slopes towards you.
+
+Use stereo headphones for positional audio in VR. The left and right music channels come from the two speaker grilles. The launcher, flippers, bumpers, targets, ramps and drains play from their positions on the tilted table. Try turning your head during a bonus or leaning towards a flipper as you tap it. The sound stays with the cabinet as you move. Use **M** for effects and **0** for music.
 
 Stern’s [KISS Pro](https://www.sternpinball.com/wp-content/uploads/2018/11/KISSPROflyer65.pdf#page=1) and [Foo Fighters Premium](https://www.sternpinball.com/wp-content/uploads/2023/11/FOO-PREM-New-Address-compressed.pdf#page=1) photos show two versions of this layout. Each of the ten cabinets here uses its own playfield illustration in full colour, with matching speaker trim.
 

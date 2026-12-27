@@ -98,6 +98,7 @@ fn vault_and_breakable_ice() {
             b.v = -Vec2::Y * 300.;
             g.play_toys(&mut b);
         }
+        assert_eq!(g.scenery.burst, 2.);
         if id == 2 {
             assert_eq!(g.toys.mask, 3);
             b.p = toys::VAULT;
@@ -741,9 +742,10 @@ fn mechanical_mix_has_headroom() {
                 g.step();
             }
             for event in g.sounds.drain(..) {
-                if let Mechanical(kind, x, gain) = event {
+                if let Mechanical(kind, at, gain) = event {
                     count += 1;
-                    for (dst, sample) in mix[frame * 800..].iter_mut().zip(kind.stereo(x, gain)) {
+                    for (dst, sample) in mix[frame * 800..].iter_mut().zip(kind.stereo(at.x, gain))
+                    {
                         *dst += sample;
                     }
                 }
@@ -1016,4 +1018,65 @@ fn high_noon_sling_returns_do_not_repeat_indefinitely() {
         }
     }
     panic!("High Noon did not drain");
+}
+
+#[test]
+fn scenery_follows_the_table_mechanics() {
+    let mut castle = Game::new(6);
+    castle.launch(0.7);
+    castle.step();
+    let before = castle.scenery.travel;
+    castle.hit(0, 450.);
+    castle.step();
+    assert!(castle.scenery.travel < before);
+    castle.magic = 0.;
+    let reverse = castle.scenery.travel;
+    castle.step();
+    assert!(castle.scenery.travel > reverse);
+
+    let mut road = Game::new(0);
+    road.step();
+    let idle = road.scenery.travel;
+    road.launch(0.9);
+    road.step();
+    assert!(road.scenery.travel > idle * 2.);
+
+    let mut dunes = Game::new(8);
+    dunes.launch(0.65);
+    dunes.award(100);
+    dunes.award(100);
+    dunes.step();
+    assert!(dunes.scenery.oasis > 0.);
+    dunes.combo = 0.;
+    dunes.step();
+    dunes.step();
+    dunes.step();
+    assert_eq!(dunes.scenery.oasis, 0.);
+}
+
+#[test]
+fn audio_events_capture_the_actual_hardware_positions() {
+    let mut game = Game::new(8);
+    game.launch(0.7);
+    assert!(matches!(game.sounds.pop(),Some(Mechanical(Mechanism::Launch,p,_)) if p==START));
+    game.held[1] = true;
+    game.step();
+    assert!(
+        game.sounds
+            .iter()
+            .any(|e| matches!(e,Mechanical(Mechanism::Flip(1),p,_) if *p==game.bats[1].pivot))
+    );
+    let at = game.pops[1].p;
+    assert_ne!(at, game.pops[1].home);
+    game.hit(1, 500.);
+    assert!(matches!(game.sounds.pop(),Some(Mechanical(Mechanism::Pop(1),p,_)) if p==at));
+    game.bonus = 1.;
+    game.balls[0].p = LANES[game.lane];
+    let target = game.balls[0].p;
+    game.step();
+    assert!(
+        game.sounds
+            .iter()
+            .any(|e| matches!(e,Sweep(p,..) if *p==target))
+    );
 }

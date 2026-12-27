@@ -6,12 +6,22 @@ use tiny_skia::Transform;
 pub(crate) fn backbox(f: &Fonts, id: usize) -> Pixmap {
     let t = &TABLES[id];
     let mut c = Canvas::new(540, 416, 2);
-    c.img.fill(crate::canvas::color(t.ink, 255));
+    // Leave the glass clear for the live illustration behind the title.
+    if t.special == Special::SlowMotion {
+        c.img.fill(crate::canvas::color(t.ink, 255));
+    }
     let base = c.t;
-    // Frame the focal point of each illustration below its title.
-    let top = [175., 97., 85., 85., 68., 191., 82., 116., 110., 94.][id];
-    c.t = base.pre_scale(1.35, 0.91).pre_translate(0., -top);
-    murals::scene(&mut c, f, t);
+    if t.special == Special::SlowMotion {
+        c.t = base.pre_scale(1.35, 0.91).pre_translate(0., -94.);
+        murals::background(&mut c, t);
+        murals::gears(&mut c);
+        // Fit the whole dial between the title and the display.
+        c.t = base
+            .pre_translate(270., 174.)
+            .pre_scale(0.65, 0.65)
+            .pre_translate(-clock::DIAL.x, -clock::DIAL.y);
+        murals::dial(&mut c, f);
+    }
     c.t = base;
     title(&mut c, t);
     for (x, y, r) in [
@@ -43,8 +53,8 @@ pub(crate) fn backbox(f: &Fonts, id: usize) -> Pixmap {
         ],
     );
     c.line(&[(0., 266.), (540., 266.)], 2., 0x8992a4, 255);
-    for x in [54., 486.] {
-        speaker(&mut c, x, t);
+    for p in SPEAKERS {
+        speaker(&mut c, p, t);
     }
     let bezel = rounded(106., 275., 328., 129., 8.);
     c.fill(&bezel, 0x090509, 255);
@@ -89,8 +99,7 @@ fn title(c: &mut Canvas, t: &game::Table) {
     c.t = old;
 }
 
-fn speaker(c: &mut Canvas, x: f32, t: &game::Table) {
-    let y = 340.;
+fn speaker(c: &mut Canvas, Vec2 { x, y }: Vec2, t: &game::Table) {
     c.dot(x, y, 49., 0x02030b, 255);
     for (r, w, col) in [(47., 2., 0x57556b), (42., 4., t.neon), (38., 1., t.gold)] {
         circle(c, x, y, r, w, col);

@@ -1,4 +1,5 @@
 mod art;
+mod clock;
 mod field;
 mod game;
 mod sound;
@@ -14,9 +15,13 @@ pub(crate) use art::backbox::backbox;
 pub use art::marquee;
 use game::{DT, Game, Phase, TABLES};
 use glam::{Vec2, vec2};
+pub(crate) use sound::Mechanism;
 use winit::keyboard::KeyCode;
 
 // The simulation and VR cabinet share the slope and 27 mm ball diameter.
+pub(crate) const ORIGIN: Vec2 = vec2(380., 17.);
+#[cfg(any(test, target_os = "linux", target_os = "windows"))]
+pub(crate) const SPEAKERS: [Vec2; 2] = [vec2(54., 340.), vec2(486., 340.)];
 pub(crate) const PITCH: f32 = 6.5_f32.to_radians();
 pub(crate) const UNITS_PER_METRE: f32 = 2. * game::R / 0.027;
 
@@ -183,7 +188,7 @@ mod tests {
             assert_eq!((print.width(), print.height()), (1080, 832));
             let colours: Vec<_> = (40..1040)
                 .step_by(20)
-                .map(|x| print.pixel(x, 340).unwrap().red())
+                .map(|x| print.pixel(x, 110).unwrap().red())
                 .collect();
             assert!(prints.insert(colours), "duplicate backglass for table {id}");
             // The score window must be clear of the art and both speakers.
@@ -194,6 +199,53 @@ mod tests {
                 }
             }
         }
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    #[ignore = "needs a graphics adapter"]
+    fn animated_table_previews() {
+        use tiny_skia::{IntRect, Pixmap, Transform};
+        let gpu =
+            futures_lite::future::block_on(Gpu::new(&wgpu::Instance::default(), None, 1200, 800));
+        let mut normal = Pixmap::new(960, 624).unwrap();
+        let mut bonus = normal.clone();
+        for id in 0..9 {
+            let mut p = Pinball::preview(id + 1, 0.);
+            p.g.launch(0.8);
+            let rect = IntRect::from_xywh(24, 305, 320, 208).unwrap();
+            let draw = |game: &mut Pinball, book: &mut Pixmap| {
+                let scene = game.render(&gpu, 1200, 800);
+                assert!(scene.fits_vertex_buffer());
+                let img = gpu.screenshot(scene, 1200, 800);
+                let panel = img.clone_rect(rect).unwrap();
+                book.draw_pixmap(
+                    (id % 3) as i32 * 320,
+                    (id / 3) as i32 * 208,
+                    panel.as_ref(),
+                    &Default::default(),
+                    Transform::identity(),
+                    None,
+                );
+                panel
+            };
+            let before = draw(&mut p, &mut normal);
+            p.g.time = 2.44;
+            p.g.bonus = 9.;
+            p.g.scenery.travel = 3.;
+            p.g.scenery.oasis = 0.83;
+            p.g.scenery.burst = 1.25;
+            if id == 0 {
+                p.g.toys.request_split = true;
+                p.g.step();
+            }
+            let after = draw(&mut p, &mut bonus);
+            assert!(
+                before.data() != after.data(),
+                "static animation on table {id}"
+            );
+        }
+        normal.save_png("target/pinball-ambient.png").unwrap();
+        bonus.save_png("target/pinball-bonus.png").unwrap();
     }
     #[test]
     fn every_card_selects_its_own_table() {
@@ -253,6 +305,7 @@ pub struct Pinball {
     elapsed: f32,
     hud: Option<Hud>,
     upload: bool,
+    mural_frame: Option<u32>,
 }
 impl Pinball {
     pub fn load() -> Self {
@@ -278,6 +331,7 @@ impl Pinball {
             elapsed: 0.,
             hud: None,
             upload: true,
+            mural_frame: None,
         }
     }
     pub fn music(&self) -> crate::music::Theme {
@@ -518,11 +572,11 @@ impl Pinball {
                 && let Some(a) = audio
             {
                 match sound {
-                    game::Effect::Mechanical(kind, x, gain) => {
-                        a.pinball_sample(kind.stereo(x, gain))
+                    game::Effect::Mechanical(kind, at, gain) => a.pinball_sample(kind, at, gain),
+                    game::Effect::Strike(at, hz) => a.pinball_hit(at, hz, g.id),
+                    game::Effect::Sweep(at, start, end, duration) => {
+                        a.pinball_sweep(at, start, end, duration)
                     }
-                    game::Effect::Strike(hz) => a.pinball_hit(hz, g.id),
-                    game::Effect::Sweep(start, end, duration) => a.sweep(start, end, duration),
                 }
             }
         }
@@ -554,6 +608,7 @@ impl Pinball {
     pub fn render(&mut self, gpu: &Gpu, w: u32, h: u32) -> Scene {
         let g = &self.g;
         if std::mem::take(&mut self.upload) {
+            self.mural_frame = None;
             gpu.circuit(&art::backdrop(&gpu.fonts, g, self.menu));
         }
         let hud = Hud {
@@ -603,6 +658,16 @@ impl Pinball {
         } else {
             s.layers.pinball =
                 (!self.paused && !self.board.visible() && g.phase != Phase::Over).then_some(g.id);
+            if g.special() != game::Special::SlowMotion {
+                // Update just the animated illustration at 30 Hz. Flippers, ball and
+                // hardware still render at the full display rate.
+                let frame = (g.time * 30.) as u32;
+                if self.mural_frame != Some(frame) {
+                    art::murals::upload(gpu, g);
+                    self.mural_frame = Some(frame);
+                }
+                art::murals::display(&mut s);
+            }
             field::field(&mut s, g);
         }
         s.controls(true);

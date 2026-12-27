@@ -13,6 +13,8 @@ use std::{
 };
 
 const RATE: u32 = 44100;
+// Outside the range of the two packed room direction bytes. Zero is stereo.
+const CABINET: u16 = 1;
 const FILE: &str = "music.txt";
 type Clip = &'static [u8];
 
@@ -277,6 +279,8 @@ impl Settings {
 
 #[derive(Default, Clone)]
 pub struct Control {
+    #[cfg(any(target_os = "windows", target_os = "linux"))]
+    pub(crate) cabinet: crate::audio::spatial::Tracking,
     selection: Arc<AtomicU16>,
     direction: Arc<AtomicU16>,
     envelope: Arc<AtomicU16>,
@@ -284,11 +288,22 @@ pub struct Control {
 impl Control {
     #[cfg(any(target_os = "windows", target_os = "linux"))]
     pub fn stereo(&self) {
+        self.cabinet.set(None);
         self.direction.store(0, Ordering::Relaxed);
     }
 
     #[cfg(any(target_os = "windows", target_os = "linux"))]
-    pub fn spatialize(&self, right: glam::Vec3) -> f32 {
+    pub fn spatialize(
+        &self,
+        right: glam::Vec3,
+        cabinet: Option<crate::audio::spatial::Cabinet>,
+    ) -> f32 {
+        let pinball = cabinet.is_some();
+        self.cabinet.set(cabinet);
+        if pinball {
+            self.direction.store(CABINET, Ordering::Relaxed);
+            return self.envelope.load(Ordering::Relaxed) as f32 / 65535.;
+        }
         // Pan a pair of world-fixed speakers plus two rear reflections.
         let pack = |x: f32| (128. + x * 126.) as u8;
         self.direction.store(
@@ -310,6 +325,8 @@ impl Control {
     }
 }
 pub struct Stream {
+    #[cfg(any(target_os = "windows", target_os = "linux"))]
+    speakers: Option<crate::audio::spatial::Speakers>,
     control: Control,
     selected: Option<Theme>,
     players: [Player; Theme::ALL.len()],
@@ -330,6 +347,8 @@ impl Stream {
             gains: [0.; Theme::ALL.len()],
             master: 0.,
             right: None,
+            #[cfg(any(target_os = "windows", target_os = "linux"))]
+            speakers: None,
             reflections: vec![[0.; 2]; RATE as usize * 30 / 1000],
             cursor: 0,
             energy: 0.,
@@ -364,6 +383,10 @@ impl Stream {
             if self.energy > 0. {
                 self.energy = 0.;
                 self.reflections.fill([0.; 2]);
+                #[cfg(any(target_os = "windows", target_os = "linux"))]
+                {
+                    self.speakers = None;
+                }
                 self.control.envelope.store(0, Ordering::Relaxed);
             }
             return [0.; 2];
@@ -388,21 +411,39 @@ impl Stream {
             }
         }
         let direction = self.control.direction.load(Ordering::Relaxed);
+        #[cfg(any(target_os = "windows", target_os = "linux"))]
+        if direction != CABINET && self.speakers.is_some() {
+            self.speakers = None;
+        }
         if direction != 0 {
-            let [x, z] = direction.to_le_bytes().map(|v| (v as f32 - 128.) / 126.);
-            for (a, b) in self.axis.iter_mut().zip([x, z]) {
-                *a += (b - *a) * 0.004;
-            }
-            let [x, z] = self.axis;
-            let delay = self.reflections.as_mut_slice();
             let [l, r] = mix;
-            let [back_l, back_r] = delay[self.cursor];
-            delay[self.cursor] = mix;
-            self.cursor = (self.cursor + 1) % delay.len();
-            let mid = 0.41 * (l + r) + 0.09 * (back_l + back_r);
-            let side = 0.34 * x * (r - l) - 0.23 * z * (r + l)
-                + 0.09 * (x * (back_r - back_l) + z * (back_r + back_l));
-            mix = [mid - side, mid + side];
+            if direction == CABINET {
+                #[cfg(any(target_os = "windows", target_os = "linux"))]
+                {
+                    mix = self.speakers.get_or_insert_default().frame(
+                        &self.control.cabinet,
+                        mix,
+                        RATE,
+                    );
+                }
+                self.reflections[self.cursor] = [0.; 2];
+            } else {
+                let [x, z] = direction.to_le_bytes().map(|v| (v as f32 - 128.) / 126.);
+                for (a, b) in self.axis.iter_mut().zip([x, z]) {
+                    *a += (b - *a) * 0.004;
+                }
+                let [x, z] = self.axis;
+                let delay = self.reflections.as_mut_slice();
+
+                let [back_l, back_r] = delay[self.cursor];
+                delay[self.cursor] = mix;
+
+                let mid = 0.41 * (l + r) + 0.09 * (back_l + back_r);
+                let side = 0.34 * x * (r - l) - 0.23 * z * (r + l)
+                    + 0.09 * (x * (back_r - back_l) + z * (back_r + back_l));
+                mix = [mid - side, mid + side];
+            }
+            self.cursor = (self.cursor + 1) % self.reflections.len();
             self.energy += 0.002 * ((l.abs() + r.abs()) * self.master - self.energy);
             if self.cursor.is_multiple_of(128) {
                 self.control
@@ -546,7 +587,7 @@ mod tests {
         let mut stream = Stream::new(control.clone());
         control.set(Theme::Nova, 100);
         for (direction, louder) in [(glam::Vec3::Z, 0), (-glam::Vec3::Z, 1)] {
-            control.spatialize(direction);
+            control.spatialize(direction, None);
             for _ in 0..RATE / 2 {
                 stream.frame();
             }
@@ -558,14 +599,14 @@ mod tests {
                 }
             }
             assert!(power[louder] > power[1 - louder]);
-            assert!(control.spatialize(direction) > 0.);
+            assert!(control.spatialize(direction, None) > 0.);
         }
         control.set(Theme::Nova, 0);
         for _ in 0..RATE / 4 {
             stream.frame();
         }
         assert_eq!(stream.frame(), [0., 0.]);
-        assert_eq!(control.spatialize(glam::Vec3::X), 0.);
+        assert_eq!(control.spatialize(glam::Vec3::X, None), 0.);
         control.stereo();
         assert_eq!(control.direction.load(Ordering::Relaxed), 0);
     }
