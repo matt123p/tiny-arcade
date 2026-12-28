@@ -32,7 +32,7 @@ mod shooter;
 mod solitaire;
 mod stage_ui;
 mod storage;
-#[cfg(all(feature = "trailers", any(windows, target_os = "linux")))]
+#[cfg(all(feature = "trailers", not(target_arch = "wasm32")))]
 mod trailers;
 mod transition;
 #[cfg(any(target_os = "windows", target_os = "linux"))]
@@ -1530,7 +1530,7 @@ fn preview(file: &str, args: &[String]) {
 #[cfg(not(target_arch = "wasm32"))]
 fn main() {
     let args: Vec<_> = std::env::args().skip(1).collect();
-    #[cfg(all(feature = "trailers", any(windows, target_os = "linux")))]
+    #[cfg(all(feature = "trailers", windows))]
     if args.is_empty()
         && std::env::current_exe()
             .ok()
@@ -1542,7 +1542,7 @@ fn main() {
         return;
     }
     match args.as_slice() {
-        #[cfg(all(feature = "trailers", any(windows, target_os = "linux")))]
+        #[cfg(feature = "trailers")]
         [flag, rest @ ..] if flag == "--trailers" => {
             trailers::run(rest).expect("Trailer export failed");
             return;

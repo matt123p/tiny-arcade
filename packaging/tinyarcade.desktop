@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=Tiny Arcade
-Comment=Play ten arcade and tabletop games
+Comment=Play 16 arcade and tabletop games offline
 Exec=tinyarcade
 Icon=tinyarcade
 Terminal=false

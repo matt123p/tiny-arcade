@@ -605,6 +605,7 @@ impl Pinball {
         self.keyboard = self.g.held;
         self.tick(1. / 120., None);
     }
+    #[cfg(test)]
     pub fn render(&mut self, gpu: &Gpu, w: u32, h: u32) -> Scene {
         self.render_view(gpu, w, h, false)
     }

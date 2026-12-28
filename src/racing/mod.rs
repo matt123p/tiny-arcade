@@ -1,10 +1,8 @@
 mod controls;
 mod hazards;
 mod views;
-pub(crate) use controls::Devices;
-#[cfg(not(target_arch = "wasm32"))]
-pub(crate) use controls::Pad;
 use controls::{Device, Setup};
+pub(crate) use controls::{Devices, Pad};
 mod desk;
 mod finish;
 pub mod models;
@@ -195,7 +193,6 @@ impl Rally {
             muted: false,
         }
     }
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn preview(mode: &str, course: usize, seconds: Option<f32>) -> Self {
         let mut r = Self::new();
         r.course = course;
@@ -464,6 +461,16 @@ impl Rally {
             self.save_settings();
         }
         false
+    }
+
+    // Keep the preview's CPU drivers in charge while retaining the player HUD and cameras.
+    pub(crate) fn demo_step(&mut self) {
+        let before = ui::hud(&self.race);
+        self.race.players = 0;
+        self.step_race();
+        self.race.players = self.players;
+        self.race.cues.clear();
+        self.dirty |= before != ui::hud(&self.race);
     }
 
     fn step_race(&mut self) {

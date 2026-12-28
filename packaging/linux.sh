@@ -26,7 +26,7 @@ if [[ "${1:-}" == --snap ]]; then
     media="$root/store/snap"
     mkdir -p "$media"
     install -m644 packaging/COPYRIGHT.txt store/snap/{icon,banner}.png \
-        store/snap/{01-Ten-games,02-Volt-Vixen,03-Puddle-Dash,04-Reef-Sweep,05-Solitaire}.png "$media/"
+        store/snap/{01-Tiny-Arcade,02-Pocket-Rally,03-Marble-Drift,04-Pinball,05-Mini-Golf}.png "$media/"
     mkdir -p "$root/snap/gui"
     cp "$icon" "$root/snap/gui/tiny-arcade.png"
     sed -e 's|^Exec=.*|Exec=tiny-arcade|' -e 's|^Icon=.*|Icon=${SNAP}/meta/gui/tiny-arcade.png|' "$desktop" > "$root/snap/gui/tiny-arcade.desktop"
@@ -57,8 +57,9 @@ Priority: optional
 Homepage: https://github.com/matt123p/tiny-arcade
 Depends: libc6 (>= 2.39), libgcc-s1, libasound2t64, libudev1, libx11-6, libxcursor1, libxi6, libxrandr2, libxkbcommon0, libxkbcommon-x11-0, libwayland-client0, libvulkan1, libegl1
 Recommends: libopenxr-loader1
-Description: Tiny Arcade collection of thirteen games
- Play arcade games, Reef Sweep and Solitaire offline with optional seated VR.
+Description: Tiny Arcade collection of 16 games
+ Race toy cars, play mini-golf and pinball, or relax with Solitaire.
+ Play offline on the desktop or in seated VR with an OpenXR headset.
 EOF
 deb="$out/tinyarcade_${version}_${arch}.deb"
 dpkg-deb --root-owner-group --build "$root/deb" "$deb"

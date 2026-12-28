@@ -84,7 +84,7 @@ if (!$sdk) { throw "Missing Windows SDK MakeAppx" }
  <Resources><Resource Language="en-us"/></Resources>
  <Applications>
   <Application Id="TinyArcade" Executable="tinyarcade.exe" EntryPoint="Windows.FullTrustApplication">
-   <uap:VisualElements DisplayName="TinyARCADE" Description="Ten arcade and tabletop games" BackgroundColor="transparent" Square150x150Logo="Logo150.png" Square44x44Logo="Logo44.png"/>
+   <uap:VisualElements DisplayName="TinyARCADE" Description="16 offline games with optional seated VR via OpenXR" BackgroundColor="transparent" Square150x150Logo="Logo150.png" Square44x44Logo="Logo44.png"/>
   </Application>
  </Applications>
  <Capabilities><rescap:Capability Name="runFullTrust"/></Capabilities>

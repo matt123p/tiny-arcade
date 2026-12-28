@@ -25,6 +25,8 @@ fn sprite(c: &mut Canvas, x: f32, y: f32, d: f32, rows: &[&str]) {
                 b'M' => MINT,
                 b'B' => 0x318ddd,
                 b'V' => VIOLET,
+                b'K' => 0x10112e,
+                b'T' => 0x1bba9d,
                 _ => continue,
             };
             let r = rounded(
@@ -223,9 +225,27 @@ fn cover(w: u32, s: u32) -> Pixmap {
     let heart = [
         ".RR.RR.", "RPRRRRR", "RPRRRRR", "RRRRRRR", ".RRRRR.", "..RRR..", "...R...",
     ];
-    let coin = [
-        "..GGG..", ".GWGGO.", "GWGGGGO", "GWGOGGO", "GGGOGGO", "GGGOGGO", "GGGGGGO", ".GGGGO.",
-        "..OOO..",
+    let car = [
+        "....RRRRRR...",
+        "...RMWWKMBR..",
+        "..RMWBBKBBBR.",
+        ".PRRRRWWRRRRP",
+        "RGGWRRWWRRGGR",
+        "RRRKKKKKKKRRR",
+        "KKRWWWWWWWRKK",
+        "KKK.......KKK",
+    ];
+    let green = [
+        "....WRR....",
+        "....WRRRR..",
+        "....WRRRRRR",
+        "....WRRRR..",
+        "....WRR....",
+        "....W......",
+        "..MMWMMMM..",
+        ".MMKWKMMMW.",
+        "MMMMMMMMMMM",
+        ".TTTTTTTTT.",
     ];
     let ship = [
         "....W....",
@@ -241,18 +261,9 @@ fn cover(w: u32, s: u32) -> Pixmap {
     ];
     // Partner Center overlays its own title on the landscape image.
     if hero {
-        let bot = [
-            ".M.....M.",
-            "..M...M..",
-            ".MMMMMMM.",
-            "MMBBMBBMM",
-            "MMMMMMMMM",
-            ".MM...MM.",
-            "MM.....MM",
-        ];
         sprite(&mut c, x - 422., 209., 14., &heart);
-        sprite(&mut c, x + 433., 200., 13., &coin);
-        sprite(&mut c, x + 583., 438., 14., &bot);
+        sprite(&mut c, x + 433., 200., 13., &green);
+        sprite(&mut c, x + 573., 438., 14., &car);
         for (dx, col) in [(-16., PINK), (0., GOLD), (16., PINK)] {
             for i in 0..20 {
                 c.fill(
@@ -312,11 +323,11 @@ fn cover(w: u32, s: u32) -> Pixmap {
         }
     }
     let off = if sq { 378. } else { 266. };
-    sprite(&mut c, x - off, 477., if sq { 11. } else { 8. }, &heart);
-    sprite(&mut c, x + off, 466., if sq { 10. } else { 7. }, &coin);
+    sprite(&mut c, x - off, 477., if sq { 11. } else { 8. }, &car);
+    sprite(&mut c, x + off, 466., if sq { 10. } else { 7. }, &green);
     if sq {
         sprite(&mut c, x + 449., 659., 9., &ship);
-        sprite(&mut c, x - 434., 665., 7., &coin);
+        sprite(&mut c, x - 434., 665., 9., &heart);
     }
     for (dx, h, d, col) in [
         (-0.92, 358., 15., GOLD),

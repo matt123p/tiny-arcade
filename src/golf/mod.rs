@@ -263,7 +263,15 @@ impl Golf {
             && self.spin == Vec3::ZERO
             && self.delay <= 0.
     }
-    fn shoot(&mut self) {
+    pub(crate) fn demo(vr: bool) -> Self {
+        let mut game = Self::new();
+        game.rebounds = fastrand::Rng::with_seed(0);
+        game.save_records = false;
+        game.course = if vr { 3 } else { 0 };
+        game.begin(0);
+        game
+    }
+    pub(crate) fn shoot(&mut self) {
         if !self.ready() || self.walk || self.ticks_left == 0 || self.total() >= BALLS {
             return;
         }

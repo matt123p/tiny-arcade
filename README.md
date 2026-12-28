@@ -6,7 +6,7 @@ Race up to three friends in [Pocket Rally](#pocket-rally), roll through 36 cours
 
 **[Play now in your browser](https://matt123p.github.io/tiny-arcade/)** · [Build the desktop app](#build-and-run) · [Set up VR](#seated-vr-on-windows-and-linux)
 
-![Tiny Arcade launcher](docs/Launcher.png)
+[![Tiny Arcade launcher with all 16 games and the Enter VR button](docs/Launcher.png)](docs/Launcher.png)
 
 - **Play anywhere.** Jump straight in on a phone, tablet or computer with no install. The desktop app works offline, soundtrack included.
 - **Step inside the arcade.** In VR, play Solitaire at a desk overlooking the water or climb through eight changing landscapes in Acorn Ascent. Use motion controllers or stick with your gamepad.
@@ -17,7 +17,7 @@ Race up to three friends in [Pocket Rally](#pocket-rally), roll through 36 cours
 
 Click or tap a game to play. On a keyboard, use the arrow keys and press **Enter**. With a controller, choose a game and press **A**.
 
-Leave the launcher idle for 30 seconds to watch a demo. Each featured game plays for 10 seconds, then shows its high scores for 6 seconds before the next game starts. Any input returns you to the launcher. Demos leave your saves and scores untouched.
+Leave the launcher idle for 30 seconds to watch all 16 games in turn. Each game plays for 10 seconds. Games with a high-score table then show it for 6 seconds. Any input returns you to the launcher. Demos leave your saves and scores untouched.
 
 When you launch a game or return home, the screen fades to black and the music fades out. In VR, a puff of smoke clears the board before the fade. The next track starts while the view is black. Play resumes when the new screen has faded in.
 
@@ -39,13 +39,15 @@ The build label below the GitHub icon shows GitVersion’s full version for `mai
 
 ## Seated VR on Windows and Linux
 
-Watch the stars drift past in Nova Patrol or settle in for a game of Solitaire by the lake. These single-eye previews come straight from the VR renderer. Select a picture to see it at full size.
+Lean over the garden table to follow six toy cars, line up a shot through a tank sight or play Solitaire by the lake. These single-eye views come from the VR renderer. Select a picture to see it at full size.
 
-| Nova Patrol · In orbit | Solitaire · Lakeside desk |
+| Pocket Rally · Desktop Dash | Vector Siege · Tank sight |
 |:---:|:---:|
-| [![Nova Patrol’s floating playfield beside a blue ringed planet](docs/VRNovaPatrol.png)](docs/VRNovaPatrol.png) | [![A tilted Solitaire board and a coffee cup on a wooden desk overlooking the lake](docs/VRSolitaire.png)](docs/VRSolitaire.png) |
-| **Orchard Coil · Summer garden** | **Acorn Ascent · Moonlit forest** |
-| [![Orchard Coil’s fenced grid between apple trees, flowers and a rabbit](docs/VROrchardCoil.png)](docs/VROrchardCoil.png) | [![Acorn Ascent surrounded by pine trees and mountains under a crescent moon](docs/VRAcornAscent.png)](docs/VRAcornAscent.png) |
+| [![Six toy cars racing around a keyboard on a table in the garden](docs/VRRally.png)](docs/VRRally.png) | [![Sparks fly as a shot hits a wireframe tank in the circular sight](docs/VRGuardian.png)](docs/VRGuardian.png) |
+| **Pinball · Sunset Speedway** | **Mini-Golf · Coral Keys** |
+| [![The inclined Sunset Speedway table with its illuminated backglass and amber score display](docs/VRPinballSpeedway.png)](docs/VRPinballSpeedway.png) | [![Looking downhill from the tee towards two ducks between waterfalls](docs/VRDownhill.png)](docs/VRDownhill.png) |
+| **Solitaire · Lakeside desk** | **Marble Drift · Lava Rift** |
+| [![A tilted Solitaire board and a coffee cup on a wooden desk overlooking the lake](docs/VRSolitaire.png)](docs/VRSolitaire.png) | [![A blue marble crossing a narrow floating bridge beside an erupting volcano](docs/VRMarbleDrift.png)](docs/VRMarbleDrift.png) |
 
 Start your headset and choose its headphones as the default audio output. You need a Vulkan GPU, an active OpenXR runtime with `XR_KHR_vulkan_enable2`, and the OpenXR loader (`openxr_loader.dll` on Windows or `libopenxr_loader.so.1` on Linux). The home screen checks for a compatible headset in the background. Select **Enter VR** when it appears. If you connect your headset later, allow up to 15 seconds on the active home screen for detection.
 
@@ -59,19 +61,19 @@ cargo run --release --locked -- --vr
 
 Sit facing forward. Press **F8** to recenter at any time. Keep the desktop mirror in focus. You can use motion controllers, a mouse, a keyboard or a gamepad. If OpenXR setup fails, the console explains why and the game opens in desktop mode.
 
-- **Marble Drift** places a [floating 3D course](docs/VRMarbleDrift.png) in front of your seat. Lean to judge the edges of a bridge. Point and pull the right trigger to select a level, steer with the left stick and hold **A** to brake. The route strip sits above the track.
+- **Marble Drift** places a floating 3D course in front of your seat. Lean to judge the edges of a bridge. Point and pull the right trigger to select a level, steer with the left stick and hold **A** to brake. The route strip sits above the track.
 - **Vector Siege** puts the battlefield behind a circular tank sight. Lean to look through the scope. Turn the hull with the two thumbsticks to aim and squeeze the right trigger to fire.
 - **Mini-Golf** puts you on a full nine-hole course. Follow the paths between numbered tees, scout a bank shot or teleport back to the ball. The desktop mirror shows the current hole from above.
-- **Pocket Rally** sets up a [toy racetrack in the garden](docs/VRRally.png). Lean over the table or move around it. Flick the right motion-controller stick left or right to switch sides, or forward and back to step closer or farther away. Press the stick or **F8** to return to the starting view.
-- **Nova Patrol, Volt Vixen, Prism Break, Comet Quarry and Ember Ferry** float in themed environments. The music pans as you turn your head, and its volume drives the glow around the playfield.
+- **Pocket Rally** sets up a toy racetrack in the garden. Lean over the table or move around it. Flick the right motion-controller stick left or right to switch sides, or forward and back to step closer or farther away. Press the stick or **F8** to return to the starting view.
+- **Nova Patrol, Volt Vixen, Prism Break, Comet Quarry and Ember Ferry** float in themed environments. In Nova Patrol, the playfield hangs [beside a ringed planet](docs/VRNovaPatrol.png). The music pans as you turn your head, and its volume drives the glow around the playfield.
 - **Pinball** puts an inclined cabinet in front of you with metal rails, a spring plunger and solid flippers. Each table has its own [illustrated backglass](docs/Pinball.md#vr-backbox). Look between the speakers for the amber score, ball count and active bonus. With headphones, the music comes from those speakers and each impact comes from its position on the table as you lean or turn. Select a table with the right trigger. Hold A to pull the plunger and release it to launch. Use each trigger for its own flipper.
 - **Solitaire and Reef Sweep** sit on a tilted board on a wooden desk overlooking a lake. Watch clouds drift and birds fly past the windows as the water ripples below. A brief shower passes through about every 20 minutes.
-- **Orchard Coil** floats in a summer garden. Only the fenced playing grid appears on the board, with the trees and flowers around you.
-- **Acorn Ascent** changes the surrounding landscape with each of its eight levels, from Pine Switchbacks to Canopy Crown.
+- **Orchard Coil** floats in a [summer garden](docs/VROrchardCoil.png). Only the fenced playing grid appears on the board, with the trees and flowers around you.
+- **Acorn Ascent** changes the surrounding landscape with each of its eight levels, from Pine Switchbacks through [Moonlit Steps](docs/VRAcornAscent.png) to Canopy Crown.
 
 In Orchard Coil, the caterpillar’s rounded segments and the bevelled stones rise from the same grid, so you can judge collisions even when you lean to the side. Menus open in front of the playfield. Point at the floating controls and squeeze the right trigger to select one. Look for the four gold squares to return to the launcher. Prism Break keeps them on its separate right panel. The desktop mirror keeps the original mouse layout.
 
-Add a game flag such as `--vr --reef` to start directly. To inspect a single view without a headset, use `cargo run --locked -- --preview room.png --vr patrol`. Replace `patrol` with `solo 1 2.6`, `marble 3 0.8`, `flux 1 10.7`, `siege 1 0.85`, `volt`, `prism`, `pinball 4 2.6`, `quarry`, `ferry`, `solitaire`, `reef`, `climb` or `coil`.
+Add a game flag such as `--vr --reef` to start directly. To inspect a single view without a headset, use `cargo run --locked -- --preview room.png --vr patrol`. Replace `patrol` with `solo 1 2.6`, `marble 31 2.5`, `flux 1 10.7`, `siege 3 9.8`, `golf 2 1`, `volt`, `prism`, `pinball 1 12.2`, `quarry`, `ferry`, `solitaire`, `reef`, `climb` or `coil`.
 
 To preview a specific Acorn Ascent level, run `cargo run --locked -- --preview falls.png --vr ascent 3`. Use `--vr-left` or `--vr-right` in place of `--vr` in preview commands to inspect the two eye views.
 
@@ -364,7 +366,9 @@ Four gates per lap offer a choice of two powers. Take Turbo for a straight or Gr
 
 ## Pinball
 
-![Pinball table selection](docs/PinballTables.png)
+| Choose a table | Sunset Speedway · Desktop |
+|:---:|:---:|
+| [![The ten Pinball tables with Sunset Speedway selected](docs/PinballTables.png)](docs/PinballTables.png) | [![Sunset Speedway in play with the pit ramp and multiball instructions](docs/PinballSpeedway.png)](docs/PinballSpeedway.png) |
 
 Watch the [animated tables](docs/Pinball.md#animated-tables) react to your shots. Break the ice to start an avalanche or catch a ball on Sunset Speedway to light the brakes.
 
@@ -400,7 +404,7 @@ Move the paddle with the **mouse**, **← / →** or **A / D**. Follow the dotte
 
 | Desktop | VR scope, left eye |
 | --- | --- |
-| ![Wireframe tanks in the mountain arena](docs/VectorSiege.png) | ![The tank sight and radar in VR](docs/VRVectorSiege.png) |
+| [![Wireframe tanks in the mountain arena](docs/VectorSiege.png)](docs/VectorSiege.png) | [![The tank sight and radar in VR](docs/VRVectorSiege.png)](docs/VRVectorSiege.png) |
 
 Destroy the patrol, then take out the armored guardian. Watch the tracks, hull and guns fly into place. Shells pass through a tank until it finishes forming. A direct hit shatters a patrol tank into spinning lines.
 

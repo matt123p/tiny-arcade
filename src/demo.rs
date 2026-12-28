@@ -4,8 +4,10 @@ use crate::{
     canvas::{Canvas, rounded},
     climb::Climb,
     crossing::Crossing,
+    golf::Golf,
     launcher::{GOLD, INK, MINT, PAPER},
     prism::Prism,
+    racing::Rally,
     reef::Reef,
     render::{Gpu, Scene},
     shooter::Patrol,
@@ -48,7 +50,7 @@ impl Attract {
                 return;
             }
         }
-        self.current = Some(Box::new(Demo::new(self.next)));
+        self.current = Some(Box::new(Demo::new(self.next, View::default())));
         self.next = (self.next + 1) % ROTATION.len();
     }
     pub fn render(&mut self, gpu: &mut Gpu, w: u32, h: u32) -> Scene {
@@ -57,6 +59,8 @@ impl Attract {
 }
 
 enum Game {
+    Racing(Box<Rally>),
+    Golf(Box<Golf>),
     Pinball(crate::pinball::Pinball),
     Prism(Prism),
     Reef(Reef),
@@ -67,39 +71,52 @@ enum Game {
     Cards(Box<Play>),
 }
 
+#[derive(Default)]
+pub(crate) struct View {
+    pub split_screen: bool,
+    pub vr: bool,
+}
+
 // Start each excerpt after the serve, countdown or opening deal.
-type DemoEntry = (&'static str, u32, fn() -> Game);
+type DemoEntry = (&'static str, u32, fn(View) -> Game);
 const ROTATION: &[DemoEntry] = &[
-    ("Prism Break", 8, || Game::Prism(Prism::demo())),
-    ("Pinball", 12, || {
+    ("Prism Break", 8, |_| Game::Prism(Prism::demo())),
+    ("Pocket Rally", 0, |view| {
+        let mode = if view.split_screen { "duo" } else { "solo" };
+        Game::Racing(Box::new(Rally::preview(mode, 0, Some(1.1))))
+    }),
+    ("Pinball", 12, |_| {
         Game::Pinball(crate::pinball::Pinball::demo())
     }),
-    ("Vector Siege", 1, || {
+    ("Vector Siege", 1, |_| {
         Game::Cabinet(Cabinet::demo(Kind::Siege, 1))
     }),
-    ("Volt Vixen", 24, || {
+    ("Volt Vixen", 24, |_| {
         Game::Cabinet(Cabinet::demo(Kind::Volt, 2))
     }),
-    ("Acorn Ascent", 2, || Game::Climb(Climb::demo())),
-    ("Comet Quarry", 3, || {
+    ("Acorn Ascent", 2, |_| Game::Climb(Climb::demo())),
+    ("Comet Quarry", 3, |_| {
         Game::Cabinet(Cabinet::demo(Kind::Quarry, 1))
     }),
-    ("Orchard Coil", 4, || {
+    ("Orchard Coil", 4, |_| {
         Game::Cabinet(Cabinet::demo(Kind::Coil, 1))
     }),
-    ("Flux Fence", 1, || {
+    ("Mini-Golf", 0, |view| {
+        Game::Golf(Box::new(Golf::demo(view.vr)))
+    }),
+    ("Flux Fence", 1, |_| {
         Game::Cabinet(Cabinet::demo(Kind::Flux, 1))
     }),
-    ("Marble Drift", 1, || {
+    ("Marble Drift", 1, |_| {
         Game::Cabinet(Cabinet::demo(Kind::Marble, 1))
     }),
-    ("Nova Patrol", 3, || Game::Shooter(Patrol::demo())),
-    ("Puddle Dash", 1, || Game::Crossing(Crossing::demo())),
-    ("Ember Ferry", 2, || {
+    ("Nova Patrol", 3, |_| Game::Shooter(Patrol::demo())),
+    ("Puddle Dash", 1, |_| Game::Crossing(Crossing::demo())),
+    ("Ember Ferry", 2, |_| {
         Game::Cabinet(Cabinet::demo(Kind::Ferry, 1))
     }),
-    ("Reef Sweep", 6, || Game::Reef(Reef::demo())),
-    ("Solitaire", 9, || {
+    ("Reef Sweep", 6, |_| Game::Reef(Reef::demo())),
+    ("Solitaire", 9, |_| {
         Game::Cards(Box::new(Play::new(solitaire::play::FIRST)))
     }),
 ];
@@ -115,19 +132,19 @@ pub(crate) struct Demo {
 }
 
 impl Demo {
-    #[cfg(all(feature = "trailers", any(windows, target_os = "linux")))]
-    pub(crate) fn named(title: &str) -> Self {
+    #[cfg(all(feature = "trailers", not(target_arch = "wasm32")))]
+    pub(crate) fn named(title: &str, view: View) -> Self {
         let index = ROTATION
             .iter()
             .position(|shot| shot.0 == title)
             .unwrap_or_else(|| panic!("Unknown demo: {title}"));
-        Self::new(index)
+        Self::new(index, view)
     }
-    fn new(index: usize) -> Self {
+    fn new(index: usize, view: View) -> Self {
         let (title, seconds, start) = ROTATION[index];
         let mut demo = Self {
             title,
-            game: start(),
+            game: start(view),
             tick: 0,
             remaining: PLAY_TICKS,
             fraction: 0.,
@@ -141,6 +158,13 @@ impl Demo {
     }
     pub(crate) fn play(&mut self) {
         match &mut self.game {
+            Game::Racing(g) => g.demo_step(),
+            Game::Golf(g) => {
+                if self.tick.is_multiple_of(3 * HZ) {
+                    g.shoot();
+                }
+                g.tick(1. / HZ as f32, None);
+            }
             Game::Pinball(g) => g.demo_step(),
             Game::Prism(g) => g.demo_step(),
             Game::Reef(g) => g.demo_step(self.tick),
@@ -160,6 +184,7 @@ impl Demo {
     }
     fn table_visible(&self) -> bool {
         match &self.game {
+            Game::Racing(_) | Game::Golf(_) => false,
             Game::Pinball(g) => g.board.visible(),
             Game::Prism(g) => g.board.visible(),
             Game::Reef(g) => g.scores_visible(),
@@ -170,8 +195,10 @@ impl Demo {
             Game::Cards(g) => g.modal.is_some(),
         }
     }
-    fn show_scores(&mut self) {
+    fn show_scores(&mut self) -> bool {
         match &mut self.game {
+            // These games have no arcade high-score table.
+            Game::Racing(_) | Game::Golf(_) => return false,
             Game::Pinball(g) => g.board.open(),
             Game::Prism(g) => g.board.open(),
             Game::Reef(g) => g.scores().open(),
@@ -186,6 +213,7 @@ impl Demo {
         }
         self.scores = true;
         self.remaining = SCORE_TICKS;
+        true
     }
     fn advance(&mut self, dt: f32) -> bool {
         self.fraction += dt * HZ as f32;
@@ -195,22 +223,22 @@ impl Demo {
                 self.play();
             }
             self.remaining -= 1;
-            if self.remaining == 0 || (!self.scores && self.table_visible()) {
-                if self.scores {
-                    return true;
-                }
-                self.show_scores();
+            let finished = self.remaining == 0 || (!self.scores && self.table_visible());
+            if finished && (self.scores || !self.show_scores()) {
+                return true;
             }
         }
         false
     }
-    pub(crate) fn gameplay(&mut self, gpu: &mut Gpu, w: u32, h: u32) -> Scene {
+    pub(crate) fn gameplay(&mut self, gpu: &mut Gpu, w: u32, h: u32, vr: bool) -> Scene {
         match &mut self.game {
-            Game::Pinball(g) => g.render(gpu, w, h),
+            Game::Racing(g) => g.render_view(gpu, w, h, vr),
+            Game::Golf(g) => g.render(gpu, w, h, vr),
+            Game::Pinball(g) => g.render_view(gpu, w, h, vr),
             Game::Prism(g) => g.render(gpu, w, h),
             Game::Reef(g) => g.render(gpu, w, h),
             Game::Shooter(g) => g.render(gpu, w, h),
-            Game::Cabinet(g) => g.render(gpu, w, h),
+            Game::Cabinet(g) => g.render_view(gpu, w, h, vr),
             Game::Climb(g) => g.render(gpu, w, h),
             Game::Crossing(g) => g.render(gpu, w, h),
             Game::Cards(g) => {
@@ -225,7 +253,7 @@ impl Demo {
         }
     }
     fn render(&mut self, gpu: &mut Gpu, w: u32, h: u32) -> Scene {
-        let mut scene = self.gameplay(gpu, w, h);
+        let mut scene = self.gameplay(gpu, w, h, false);
         if self.banner_prompts != Some(gpu.prompts) {
             self.banner_prompts = Some(gpu.prompts);
             let mut c = Canvas::new(WIDTH, HEIGHT, 2);
@@ -273,16 +301,25 @@ mod tests {
         assert_eq!(a.current.unwrap().title, ROTATION[1].0);
     }
     #[test]
-    fn gameplay_is_already_running_and_precedes_its_own_table() {
+    fn every_game_plays_and_only_games_with_tables_show_scores() {
+        assert_eq!(ROTATION.len(), crate::Arcade::GAMES.len());
         for i in 0..ROTATION.len() {
-            let mut d = Demo::new(i);
+            let mut d = Demo::new(i, View::default());
+            let has_table = !matches!(d.game, Game::Racing(_) | Game::Golf(_));
             for t in 0..PLAY_TICKS {
                 let visible = d.table_visible();
                 assert!(!visible, "{} ended early at {}", d.title, t);
-                assert!(!d.advance(1. / HZ as f32));
+                assert_eq!(
+                    d.advance(1. / HZ as f32),
+                    !has_table && t + 1 == PLAY_TICKS,
+                    "{}",
+                    d.title
+                );
             }
-            assert!(d.scores && d.table_visible(), "{}", d.title);
-            assert!(d.advance(6.));
+            assert_eq!(d.scores && d.table_visible(), has_table, "{}", d.title);
+            if has_table {
+                assert!(d.advance(6.));
+            }
         }
     }
 
@@ -292,12 +329,14 @@ mod tests {
         let mut gpu =
             futures_lite::future::block_on(Gpu::new(&wgpu::Instance::default(), None, 600, 400));
         for i in 0..ROTATION.len() {
-            let mut d = Demo::new(i);
+            let mut d = Demo::new(i, View::default());
             for _ in 0..3 {
                 let scene = d.render(&mut gpu, 600, 400);
                 assert!(scene.fits_vertex_buffer());
                 gpu.screenshot(scene, 600, 400);
-                d.advance(5.);
+                if d.advance(5.) {
+                    break;
+                }
             }
         }
     }

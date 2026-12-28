@@ -115,22 +115,26 @@ Run `cargo run --locked --release --example store-art` from the repository root.
 
 Upload one resolution per cover slot and all three tiles. The poster uses the pixel dimensions listed by Partner Center despite its 9:16 label. Edit [the generator](../examples/store-art.rs) to change the background, sprites and layout. [The cabinet, palette and marquee](../src/brand.rs) are shared with the launcher. Rebuild after editing Rust code.
 
-#### Generate Microsoft Store trailers
+#### Generate Microsoft Store trailers and screenshots
 
 Run `.\packaging\generate-trailers.ps1` from PowerShell. This builds the Windows generator, restores the standard GUI game executable and exports both trailers to `target/packages/trailers`. Double-click `target/TinyARCADE-Trailers.exe` to repeat the export without recompiling. Keep it in this checkout so it can locate the music. Subsequent runs replace files with matching names.
 
 The generator needs a graphics adapter and FFmpeg with libx264 and AAC. No headset or running VR session is needed. Set `FFMPEG` to the full encoder path, place a portable build under `target/ffmpeg/<version>/bin/ffmpeg.exe`, or put FFmpeg on PATH. For a single run you can pass `-FFmpegPath` to the script.
 
-For a quick layout check, use `.\packaging\generate-trailers.ps1 -Proof`. This saves one frame per shot to `target/trailer-proof` without running FFmpeg. On Linux, use `cargo run --locked --release --features trailers -- --trailers` and optionally append `--proof`.
+For a quick layout check, use `.\packaging\generate-trailers.ps1 -Proof`. This saves one frame per shot for both trailers and the Mac and Snap preview to `target/trailer-proof` without running FFmpeg. On Linux, use `TINYARCADE_PRODUCTION=1 cargo run --locked --release --features trailers -- --trailers` and optionally append `--proof`.
+
+Both exports also save screenshots of the launcher and all 16 games without the trailer captions. Choose from `desktop/` (1500 × 1000) and `vr/` (1920 × 1080) inside the export folder. The desktop trailer shows two-player split-screen racing. The VR trailer shows the same circuit on a garden table.
+
+Use `vr/00-VR-Support.png` as the lead VR image for Windows or the OpenXR-capable Linux build. It combines Pocket Rally, Volt Vixen, Solitaire and Mini-Golf in one image. The Mac App Store and Snap exports omit it.
 
 | Suggested Store title | Files | Duration | Local soundtrack |
 | --- | --- | --- | --- |
-| TinyARCADE – Ten games in action | `TinyARCADE-Gameplay.*` | 36 seconds | Darkness Road by MintoDog |
-| TinyARCADE – Seated VR | `TinyARCADE-VR.*` | 40 seconds | Vintage Menu by iamoneabe |
+| TinyARCADE – 16 games in action | `TinyARCADE-Gameplay.*` | 54 seconds | Darkness Road by MintoDog |
+| TinyARCADE – Seated VR | `TinyARCADE-VR.*` | 54 seconds | Vintage Menu by iamoneabe |
 
 For each [Partner Center trailer](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/screenshots-and-images#trailers), upload the MP4, its matching 1920 × 1080 PNG thumbnail and the English WebVTT closed captions. Both videos include on-screen text and stereo music. Both use excerpts with fades from the [credited CC0 recordings](../CREDITS.md).
 
-Edit the shot lists, text, timing, music and camera moves in [src/trailers.rs](../src/trailers.rs), then rerun the script. The exporter advances [the launcher demos](../src/demo.rs) at 120 simulation steps per second and records 30 frames per second. VR uses the headset renderer with a scripted single-eye view. The Solitaire shot accelerates the weather cycle to show rain.
+Edit the shot lists, text, timing, music and camera moves in [src/trailers.rs](../src/trailers.rs), then rerun the script. The exporter runs all 16 [launcher demos](../src/demo.rs) at 120 simulation steps per second and records 30 frames per second. VR uses the headset renderer with a scripted single-eye view. Each camera move is framed for the game, including the tank sight, floating marble course and inclined pinball cabinet. The Solitaire shot accelerates the weather cycle to show rain.
 
 #### Test the MSIX locally
 
@@ -176,13 +180,20 @@ bash packaging/linux.sh --snap
 
 ## Store media
 
-Generated media stays in the ignored `store/` directory. Keep [the source notice](../packaging/COPYRIGHT.txt) with the generators. Each export includes a copy as `COPYRIGHT.txt`.
+Generated listing images and previews stay in the ignored `store/` directory. Microsoft Store trailers and gameplay screenshots go under `target/packages/trailers/`. Keep [the source notice](../packaging/COPYRIGHT.txt) with the generators. Each export includes a copy as `COPYRIGHT.txt`.
 
 ### Snap Store and Mac App Store
 
-Run `.\packaging\generate-trailers.ps1 -Listings` on Windows with a graphics adapter and FFmpeg. On Linux run `cargo run --locked --release --example store-art -- --listings` followed by `TINYARCADE_PRODUCTION=1 cargo run --locked --release --features trailers -- --trailers --listings`. Both commands run from the repository root.
+Run `.\packaging\generate-trailers.ps1 -Listings` on Windows with a graphics adapter and FFmpeg. On macOS or Linux, run these commands from the repository root with FFmpeg on PATH.
+
+```sh
+cargo run --locked --release --example store-art -- --listings
+TINYARCADE_PRODUCTION=1 cargo run --locked --release --features trailers -- --trailers --listings
+```
+
+For a quick review, replace the final `--listings` with `--proof`. macOS renders the desktop cuts. Windows and Linux also render the VR cut.
 
 * `store/snap` contains a 512 × 512 icon, a 1920 × 640 banner and five 1500 × 1000 screenshots. For the [Snap Store listing](https://snapcraft.io/about/listing), host the MP4 on YouTube or Vimeo and add its URL.
 * `store/mac` contains ten 2560 × 1600 [screenshots](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/) and a reference copy of the 1024 × 1024 icon. The Mac build supplies the application icon. Upload the MP4 as the [app preview](https://developer.apple.com/help/app-store-connect/reference/app-information/app-preview-specifications/).
 
-Both sets use the same 30-second desktop gameplay cut with the local CC0 recording of Darkness Road. The preview PNG and English WebVTT are companion files. Only the numbered PNGs are screenshots.
+Both sets use the same 30-second desktop preview of all 16 games. Each game gets 56 or 57 frames at 30 fps, and the captions follow the cuts. It uses the local CC0 recording of Darkness Road. The preview PNG and English WebVTT are companion files. Only the numbered PNGs are screenshots.

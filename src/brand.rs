@@ -29,36 +29,39 @@ pub fn marquee(c: &mut Canvas, letters: std::ops::Range<usize>) {
         [127, 96, 96, 126, 96, 96, 127],
     ];
     for i in letters {
-        let letter = LETTERS[i];
         let x = 374. + 44. * i as f32 + if i >= 4 { 18. } else { 0. };
-        let (top, mid, base, shadow) = if i < 4 {
-            (0xfff9cf, 0xffdf72, 0xffb340, 0xba4268)
-        } else {
-            (0xe6fff9, 0x70ffe1, 0x35d7ea, 0x5556ce)
-        };
-        for (dy, expand) in [(8., 2.), (5., 0.), (0., 0.)] {
-            for (row, bits) in letter.iter().enumerate() {
-                let color = if expand > 0. {
-                    0x080720
-                } else if dy > 0. {
-                    shadow
-                } else {
-                    [top, mid, mid, mid, base, base, base][row]
-                };
-                for col in 0..7 {
-                    if bits & (64 >> col) != 0 {
-                        c.fill(
-                            &rounded(
-                                x + col as f32 * 5.5 - expand,
-                                41. + row as f32 * 8. + dy - expand,
-                                5.5 + 2. * expand,
-                                8. + 2. * expand,
-                                0.,
-                            ),
-                            color,
-                            255,
-                        );
-                    }
+        marquee_glyph(c, LETTERS[i], x, 41., i < 4);
+    }
+}
+
+pub fn marquee_glyph(c: &mut Canvas, letter: [u8; 7], x: f32, y: f32, gold: bool) {
+    let (top, mid, base, shadow) = if gold {
+        (0xfff9cf, 0xffdf72, 0xffb340, 0xba4268)
+    } else {
+        (0xe6fff9, 0x70ffe1, 0x35d7ea, 0x5556ce)
+    };
+    for (dy, expand) in [(8., 2.), (5., 0.), (0., 0.)] {
+        for (row, bits) in letter.iter().enumerate() {
+            let color = if expand > 0. {
+                0x080720
+            } else if dy > 0. {
+                shadow
+            } else {
+                [top, mid, mid, mid, base, base, base][row]
+            };
+            for col in 0..7 {
+                if bits & (64 >> col) != 0 {
+                    c.fill(
+                        &rounded(
+                            x + col as f32 * 5.5 - expand,
+                            y + row as f32 * 8. + dy - expand,
+                            5.5 + 2. * expand,
+                            8. + 2. * expand,
+                            0.,
+                        ),
+                        color,
+                        255,
+                    );
                 }
             }
         }
