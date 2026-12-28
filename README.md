@@ -305,7 +305,7 @@ Reveal every safe tile to clear the reef. The first reveal and its immediate nei
 
 ![Comet Quarry with glowing rock outlines and loose diamond-shaped gems](docs/CometQuarry.png)
 
-On touchscreens, hold **←** or **→** to turn. Hold **Boost** on the right to thrust and **Fire** to shoot. You can turn while firing or boosting.
+On touchscreens, move the left joystick sideways to turn. Hold **Boost** on the right to thrust and **Fire** to shoot. You can turn while firing or boosting.
 
 Press **Space** to launch. Turn with **← / →**, thrust with **↑**, brake with **↓** and hold **Space** to fire. WASD works too. You keep drifting after you release thrust. The ship, shots and rocks wrap around the edges.
 
@@ -315,7 +315,7 @@ Break every rock to clear the belt. The jagged outlines mark solid rocks. Large 
 
 ![Ember Ferry flying between the orange edges of a wireframe cavern](docs/EmberFerry.png)
 
-On touchscreens, hold **←** or **→** to tilt the ferry. Tap **Boost** on the right to lift or soften a landing. Hold **Fire** to shoot.
+On touchscreens, move the left joystick sideways to tilt the ferry. Tap **Boost** on the right to lift or soften a landing. Hold **Fire** to shoot.
 
 Press **Space** to start. Tilt with **← / →**, then tap **↑** to thrust in that direction. Release the tilt control to level out. Hold **↓** to brake. WASD also works. Hold **Space** to fire downwards and steer to angle the shots.
 

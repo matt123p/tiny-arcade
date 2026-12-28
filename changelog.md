@@ -24,7 +24,7 @@ Windows may show a publisher warning for the unsigned installer. Linux packages 
 - Pause and result screens show your high scores, fastest clears, golf scorecard or race standings. **Resume** or **Retry** is on the left and **Quit Game** is on the right. In Pinball, **Retry** keeps you on the same table.
 - Use the four gold squares at the top left to return to the launcher and keep your game. Pocket Rally now lets you leave a race and resume it later.
 - Saving initials highlights your score on the result screen. In Reef Sweep, choose **View board** to inspect the finished puzzle.
-- Comet Quarry and Ember Ferry put one turn button on each side of the screen. **Boost** and **Fire** sit beside the right turn button.
+- Comet Quarry and Ember Ferry use a horizontal joystick on the left, with **Boost** above **Fire** on the right.
 - In Prism Break, the slider now takes half the thumb travel to move the paddle across the court. Tap **Serve** to launch. Touches inside the court leave the paddle and ball alone.
 
 ### Android

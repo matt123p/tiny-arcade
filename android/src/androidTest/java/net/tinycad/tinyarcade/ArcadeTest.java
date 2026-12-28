@@ -103,13 +103,19 @@ public class ArcadeTest {
                 } else if (layout.equals("flight")) {
                     await(app, "(() => {" +
                         "const box = selector => document.querySelector(selector).getBoundingClientRect();" +
-                        "const l = box('[aria-label=\"Rotate left\"]'), r = box('[aria-label=\"Rotate right\"]');" +
+                        "const stick = box('#stick'), knob = box('#stick span');" +
                         "const boost = box('[data-action=second]'), fire = box('[data-action=main]');" +
-                        "return l.width > 0 && r.width > 0 && l.right < innerWidth/2 && r.left > innerWidth/2" +
-                        " && [...document.querySelectorAll('#stick .turn')].map(b => b.textContent).join('') === '←→'" +
-                        " && r.right < boost.left && r.right < fire.left && boost.bottom < fire.top" +
+                        "return knob.width > 0 && stick.right < innerWidth/2" +
+                        " && boost.left > innerWidth/2 && fire.left > innerWidth/2 && boost.bottom < fire.top" +
                         " && [...document.querySelectorAll('#actions button')].filter(b => b.offsetWidth > 0)" +
                         ".map(b => b.textContent).join() === 'Boost,Fire'; })()");
+                    // Diagonal touches must turn and release without thrusting or braking.
+                    evaluate(app, "window.turns = [];" +
+                        "for (const type of ['keydown','keyup']) document.querySelector('canvas')" +
+                        ".addEventListener(type, e => turns.push(type + e.code), true);");
+                    tap(app, "#stick", 0.15, 0.24);
+                    tap(app, "#stick", 0.85, 0.76);
+                    await(app, "turns.join() === 'keydownArrowLeft,keyupArrowLeft,keydownArrowRight,keyupArrowRight'");
                 }
 
                 String paused = "paused";

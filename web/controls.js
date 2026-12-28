@@ -166,7 +166,7 @@ export function installControls(canvas, setInputDevices, rallyDevices, prismSlid
     pad.dataset.layout = mode;
     if (mode === 'prism') showPaddle(.5);
     stick.classList.toggle('twin', mode === 'siege');
-    stick.setAttribute('aria-label', mode === 'siege' ? 'Independent tank treads' : mode === 'flight' ? 'Rotate' : 'Joystick');
+    stick.setAttribute('aria-label', mode === 'siege' ? 'Independent tank treads' : mode === 'flight' ? 'Left/right joystick' : 'Joystick');
     if (mode === 'pinball') mapping[5] = mapping[7] = codes[2];
     buttons.forEach((button, i) => {
       // Puddle Dash uses the on-canvas Start button and only needs movement during play.
@@ -268,15 +268,6 @@ export function installControls(canvas, setInputDevices, rallyDevices, prismSlid
   }
   buttons.forEach((button, i) => bindButton(button, () => codes[i]));
 
-  for (const [symbol, direction] of [['←', 'Left'], ['→', 'Right']]) {
-    const turn = document.createElement('button');
-    turn.className = 'turn';
-    turn.setAttribute('aria-label', 'Rotate ' + direction.toLowerCase());
-    turn.textContent = symbol;
-    bindButton(turn, () => 'Arrow' + direction);
-    stick.append(turn);
-  }
-
   function showPaddle(value) {
     value = Math.round(clamp(value, 0, 1) * 1000) / 1000;
     if (value === paddleValue) return;
@@ -313,10 +304,16 @@ export function installControls(canvas, setInputDevices, rallyDevices, prismSlid
     return keys;
   }
 
+  // Flight reserves thrust for Boost. Ignore vertical drift even when
+  // calibrating the stick so a diagonal swipe steers like a horizontal one.
+  function stickDeltaY(e) {
+    return mode === 'flight' ? 0 : e.clientY - originY;
+  }
+
   function move(e) {
     if (e.pointerId !== stickId) return;
     const dx = e.clientX - originX;
-    const dy = e.clientY - originY;
+    const dy = stickDeltaY(e);
     const distance = Math.max(radius, Math.hypot(dx,dy));
     // Keep the logical center within one throw, even on long swipes.
     // The visible base stays put so it never covers the playfield.
@@ -359,14 +356,14 @@ export function installControls(canvas, setInputDevices, rallyDevices, prismSlid
     });
   }
   stick.addEventListener('pointerdown', e => {
-    if (mode === 'siege' || mode === 'flight' || stickId !== undefined) return;
+    if (mode === 'siege' || stickId !== undefined) return;
     capture(stick,e);
     const box = stick.getBoundingClientRect();
     radius = box.width * .25;
     originX = box.left + box.width / 2;
     originY = box.top + box.height / 2;
     // Calibrate on the knob. Keep outer-ring taps immediately directional.
-    if (Math.hypot(e.clientX - originX, e.clientY - originY) <= radius) {
+    if (Math.hypot(e.clientX - originX, stickDeltaY(e)) <= radius) {
       originX = e.clientX;
       originY = e.clientY;
     }

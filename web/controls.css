@@ -140,22 +140,19 @@ body.pad-on canvas { width: min(100vw, calc(150dvh - var(--deck) * 1.5 - 105px))
   border: 3px solid #ffda80; box-shadow: 0 0 0 2px #101f37;
 }
 
-/* Split controls straddle the playfield without intercepting taps on it. */
-#stick .tread, #stick .turn, #paddle, #stick.twin svg, #stick.twin span,
-[data-layout=flight] #stick svg, [data-layout=flight] #stick span,
+/* The tread slots straddle the playfield without intercepting taps on it. */
+#stick .tread, #paddle, #stick.twin svg, #stick.twin span,
 [data-layout=prism] #stick { display: none; }
-#stick.twin, [data-layout=flight] #stick {
+#stick.twin {
   display: flex;
   justify-content: space-between;
   right: max(var(--edge), env(safe-area-inset-right));
   width: auto;
+  height: calc(var(--size) * .88);
   background: none;
   border: none;
   box-shadow: none;
   pointer-events: none;
-}
-#stick.twin {
-  height: calc(var(--size) * .88);
 }
 #stick.twin .tread {
   display: grid;
@@ -188,18 +185,14 @@ body.pad-on canvas { width: min(100vw, calc(150dvh - var(--deck) * 1.5 - 105px))
   --flight-key: max(44px, calc(var(--size) * .46));
   --flight-gap: max(8px, calc(var(--size) * .08));
 }
-[data-layout=flight] #stick {
-  align-items: center;
-  /* Leave the outer right column for Boost and Fire. */
-  margin-right: calc(var(--flight-key) + var(--flight-gap));
+[data-layout=flight] #stick .vertical { display: none; }
+[data-layout=flight] #actions button {
+  width: var(--flight-key);
+  left: auto;
+  right: calc((var(--size) - var(--flight-key)) / 2);
 }
-[data-layout=flight] #stick .turn {
-  display: block; position: static; width: var(--flight-key); aspect-ratio: .72;
-  color: #69eed7; font: bold calc(var(--size) * .32) system-ui;
-}
-[data-layout=flight] #actions button { width: var(--flight-key); }
 [data-layout=flight] #actions [data-action=second] {
-  left: auto; right: 0; bottom: calc(var(--flight-key) + var(--flight-gap));
+  bottom: calc(var(--flight-key) + var(--flight-gap));
 }
 
 /* Prism Break uses an absolute position, independent of touches on the court. */

@@ -762,7 +762,7 @@ impl Cabinet {
                 gpu.prompts.choose(
                     "← → Turn    ↑ Thrust    ↓ Brake    Space Fire",
                     "Stick to turn, thrust and brake    ·    A to fire",
-                    "Turn with the arrows    ·    Hold Boost to thrust    ·    Hold Fire to shoot",
+                    "Turn with the joystick    ·    Hold Boost to thrust    ·    Hold Fire to shoot",
                 ),
                 "ROCKS",
                 q.rocks.len(),
@@ -779,7 +779,7 @@ impl Cabinet {
                 gpu.prompts.choose(
                     "← → Tilt    ↑ Lift    ↓ Brake    Space Fire",
                     "Stick to tilt, lift and brake    ·    A to fire",
-                    "Tilt with the arrows    ·    Tap Boost to lift    ·    Hold Fire to shoot",
+                    "Tilt with the joystick    ·    Tap Boost to lift    ·    Hold Fire to shoot",
                 ),
                 "PODS",
                 f.pods.len(),
