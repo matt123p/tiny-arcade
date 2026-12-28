@@ -415,9 +415,9 @@ impl Cabinet {
     }
     fn choice_at_pointer(&self) -> Option<usize> {
         if self.choosing_level() {
-            stage_ui::Choice::at(self.mouse, marble::LEVELS.len())
+            stage_ui::Choice::at(self.mouse, marble::LEVELS.len(), self.over())
         } else if self.choosing_controls() {
-            stage_ui::Choice::at(self.mouse, 2)
+            stage_ui::Choice::at(self.mouse, 2, self.over())
         } else {
             None
         }
@@ -437,10 +437,14 @@ impl Cabinet {
         }
     }
     fn selector(&self) -> i8 {
-        stage_ui::track_button(self.mouse)
+        if self.paused() || self.over() {
+            0
+        } else {
+            stage_ui::track_button(self.mouse)
+        }
     }
     pub fn interactive(&self) -> bool {
-        if self.board.visible() {
+        if self.board.visible() && !crate::launcher::HOME.hit(self.mouse) {
             return self.board.interactive(self.mouse);
         }
         self.over_draw_button()
@@ -469,7 +473,7 @@ impl Cabinet {
         self.click()
     }
     pub fn click(&mut self) -> bool {
-        if self.board.visible() {
+        if self.board.visible() && !crate::launcher::HOME.hit(self.mouse) {
             self.board.click(self.mouse);
             return false;
         }
@@ -1026,7 +1030,7 @@ impl Cabinet {
             s.layers.marble = Some(r.mesh(self.time, self.hit));
         }
         s.mask_sides();
-        s.layers.popup = if self.board.visible() || self.phase == Phase::Paused {
+        s.layers.popup = if self.board.visible() || self.paused() || self.over() {
             Some(crate::leaderboard::PANEL)
         } else if self.phase != Phase::Playing {
             Some([306., 299., 588., if choice.is_some() { 316. } else { 215. }])
@@ -1197,11 +1201,11 @@ mod tests {
             c.pointer(vec2(600., 462.));
             assert!(!c.click());
             assert_eq!(c.phase, Phase::Over);
-            c.pointer(vec2(498., 462.));
+            c.pointer(vec2(480., 669.));
             assert!(c.interactive() && !c.click());
             assert_eq!((c.phase, c.events.points), (Phase::Playing, 0));
             c.phase = Phase::Over;
-            c.pointer(vec2(702., 462.));
+            c.pointer(vec2(720., 669.));
             assert!(c.interactive() && c.click());
             assert_eq!(c.phase, Phase::Ready);
         }
@@ -1293,8 +1297,11 @@ mod tests {
             let track = c.track;
             press(&mut c, BracketLeft);
             assert_eq!(c.track, track);
-            c.pointer(vec2(36., 48.));
-            assert!(!c.click());
+            let home = crate::launcher::HOME.0;
+            c.pointer(home);
+            assert!(c.interactive() && c.click());
+            c.show(home);
+            assert!(c.paused() && c.board.visible());
             press(&mut c, Escape);
             assert!(c.paused() && !c.board.visible());
             c.tick(1., None);

@@ -80,12 +80,18 @@ public class ArcadeTest {
                     " || document.querySelector('#back').textContent === 'Back'");
                 SystemClock.sleep(1200); // Let the incoming scene finish fading in.
                 if (layout.equals("prism")) {
-                    tap(app, "#paddle", 0.8, 0.5);
+                    await(app, "(() => {" +
+                        "const slider = document.querySelector('#paddle').getBoundingClientRect();" +
+                        "return slider.width >= innerWidth * 0.25 && slider.width <= innerWidth * 0.30" +
+                        " && slider.right < innerWidth/2; })()");
                     String readout = "Number(document.querySelector('#paddle').getAttribute('aria-valuenow'))";
-                    await(app, readout + " > 75");
+                    tap(app, "#paddle", 0.05, 0.5);
+                    await(app, readout + " < 10");
+                    tap(app, "#paddle", 0.95, 0.5);
+                    await(app, readout + " > 90");
                     tap(app, "canvas", 0.18, 0.52);
                     SystemClock.sleep(500);
-                    await(app, readout + " > 75");
+                    await(app, readout + " > 90");
                     // A court tap must leave the ball ready to serve.
                     await(app, "document.querySelector('#back').offsetWidth === 0");
                 } else if (layout.equals("siege")) {
@@ -95,10 +101,15 @@ public class ArcadeTest {
                         "return l.width > 0 && l.right < innerWidth/2 && r.left > innerWidth/2" +
                         " && fire.bottom < r.top && fire.left < r.right && fire.right > r.left; })()");
                 } else if (layout.equals("flight")) {
-                    await(app, "[...document.querySelectorAll('.turn')].filter(b => b.offsetWidth > 0" +
-                        " && b.getBoundingClientRect().right < innerWidth/2).length === 2" +
-                        " && [...document.querySelectorAll('#actions button')].filter(b => b.offsetWidth > 0" +
-                        " && b.getBoundingClientRect().left > innerWidth/2).map(b => b.textContent).join() === 'Boost,Fire'");
+                    await(app, "(() => {" +
+                        "const box = selector => document.querySelector(selector).getBoundingClientRect();" +
+                        "const l = box('[aria-label=\"Rotate left\"]'), r = box('[aria-label=\"Rotate right\"]');" +
+                        "const boost = box('[data-action=second]'), fire = box('[data-action=main]');" +
+                        "return l.width > 0 && r.width > 0 && l.right < innerWidth/2 && r.left > innerWidth/2" +
+                        " && [...document.querySelectorAll('#stick .turn')].map(b => b.textContent).join('') === '←→'" +
+                        " && r.right < boost.left && r.right < fire.left && boost.bottom < fire.top" +
+                        " && [...document.querySelectorAll('#actions button')].filter(b => b.offsetWidth > 0)" +
+                        ".map(b => b.textContent).join() === 'Boost,Fire'; })()");
                 }
 
                 String paused = "paused";
@@ -144,11 +155,15 @@ public class ArcadeTest {
                     tap(app, "#back", 0.5, 0.5);
                 }
                 await(app, mode + " === '" + paused + "'");
-                if (layout.equals("garage")) {
-                    tap(app, "canvas", 0.5, 577.0 / 800);
-                } else {
-                    tap(app, "canvas", 720.0 / 1200, 669.0 / 800);
-                }
+                // Home preserves the paused game. The same top-left tap must
+                // work on every screen, including Prism's narrower margin.
+                tap(app, "canvas", 32.0 / 1200, 38.0 / 800);
+                await(app, mode + " === 'launcher'");
+                SystemClock.sleep(900);
+                tap(app, "canvas", (i % 8 + 0.5) / 8, i < 8 ? 0.33 : 0.64);
+                await(app, mode + " === '" + paused + "'");
+                SystemClock.sleep(900);
+                tap(app, "canvas", 720.0 / 1200, 669.0 / 800);
                 await(app, mode + " === 'launcher'");
             }
         }

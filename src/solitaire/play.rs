@@ -487,7 +487,7 @@ impl Play {
             (_, Quit) => return,
             (None, _) | (_, Confirm | Cancel) => {}
             (Some(Modal::Won | Modal::Scores(_)), Scores(_))
-            | (Some(Modal::Won | Modal::Paused), Arcade) => {}
+            | (Some(Modal::Won | Modal::Paused | Modal::Scores(_)), Arcade) => {}
             (
                 Some(Modal::Settings(_)),
                 Settings | Modes | PickTheme(_) | Motion | Choose(_) | Defaults,
@@ -959,7 +959,7 @@ mod tests {
     fn win_panel_can_quit_to_the_arcade() {
         let mut g = Play::new(FIRST);
         g.modal = Some(Modal::Won);
-        click(&mut g, vec2(756., 487.));
+        click(&mut g, vec2(720., 669.));
         assert!(g.return_to_arcade && g.modal.is_none());
     }
 
@@ -1125,7 +1125,7 @@ mod tests {
         assert_eq!(g.win_rank, Some(1));
         let result = g.result();
         assert_eq!(result.points(), g.score());
-        click(&mut g, vec2(501., 487.));
+        click(&mut g, vec2(600., crate::pause::EXTRA));
         assert_eq!(g.modal, Some(Modal::Scores(false)));
         g.tick(5.);
         click(&mut g, vec2(600., 692.));

@@ -174,11 +174,10 @@ impl Reef {
     }
 
     pub(super) fn header(&self, gpu: &Gpu) {
-        let panel = self.paused() || self.scores_visible();
+        let panel = self.paused() || self.over() || self.scores_visible();
         let mut c = Canvas::new(1200, if panel { 800 } else { 148 }, 2);
         let f = &gpu.fonts;
         c.fill(&rounded(0., 0., 1200., 148., 0.), SEA, 255);
-        HOME.draw(&mut c, false);
         c.text(&f.serif, "Reef Sweep", 179., 48., 30., PAPER, -1.);
         for (action, x, w) in self.buttons() {
             let (title, selected) = match action {
@@ -196,6 +195,7 @@ impl Reef {
                     self.paused(),
                 ),
                 Action::Sound => (if self.muted { "FX off" } else { "FX on" }, false),
+                Action::Review => ("Results", true),
                 Action::Quit => ("Quit", false),
                 Action::Restart if matches!(self.board.phase, Phase::Lost(_) | Phase::Won) => {
                     ("Retry", true)
@@ -299,15 +299,36 @@ impl Reef {
         );
         // A modal temporarily replaces the sprite atlas. Restore it when play resumes.
         if panel {
+            let menu = match self.board.phase {
+                Phase::Won => crate::pause::Menu::Finished("REEF CLEARED!"),
+                Phase::Lost(_) => crate::pause::Menu::Finished("MINE HIT"),
+                _ => crate::pause::Menu::Paused,
+            };
+            let round = crate::leaderboard::Round {
+                menu,
+                summary: format!("Time  {}     ·     Best  {best}", clock(self.shown)),
+                hot: crate::pause::button(self.mouse, false, true),
+                compact: self.over(),
+            };
             self.scores[self.level].draw(
                 &mut c,
                 f,
                 &format!("REEF SWEEP   ·   {}", LEVELS[self.level].to_uppercase()),
                 "",
-                self.paused(),
+                Some(round),
                 gpu.prompts,
             );
+            if self.over() && !self.scores_visible() {
+                crate::pause::secondary(
+                    &mut c,
+                    f,
+                    600.,
+                    "View board",
+                    self.target() == Some(Action::Review),
+                );
+            }
         }
+        HOME.draw(&mut c, HOME.hit(self.mouse));
         gpu.overlay(&c.img);
     }
 

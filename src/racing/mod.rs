@@ -32,6 +32,7 @@ enum Stage {
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Action {
+    Arcade,
     Home,
     Count(usize),
     Devices,
@@ -283,6 +284,9 @@ impl Rally {
         }
     }
     pub fn key(&mut self, key: KeyCode, down: bool) -> bool {
+        if down && key == F1 {
+            return self.act(Action::Arcade);
+        }
         if let Some(index) = self.browsing {
             if !down {
                 return false;
@@ -387,6 +391,11 @@ impl Rally {
             return false;
         }
         match act {
+            Arcade => {
+                // The gold icon suspends a race. Quit Game discards it.
+                self.focus_lost();
+                return true;
+            }
             Home => {
                 self.browsing = None;
                 self.stage = Stage::Garage;
@@ -759,8 +768,24 @@ mod tests {
             assert!(signal > 2500, "only {signal} lit pixels at {time}s");
         }
         r.stage = Stage::Results;
-        assert!(click(&mut r, 150., 727.));
+        assert!(click(&mut r, 720., 669.));
         assert_eq!(r.stage, Stage::Garage);
+    }
+
+    #[test]
+    fn home_suspends_the_race_and_keeps_the_podium_available() {
+        let mut r = Rally::preview("solo", 2, Some(7.));
+        let time = r.race.time;
+        let p = crate::launcher::HOME.0;
+        assert!(click(&mut r, p.x, p.y));
+        assert!(r.paused());
+        r.show();
+        assert!(!click(&mut r, 480., 669.));
+        assert!(r.driving());
+        assert_eq!(r.race.time, time);
+        let mut podium = Rally::preview("results", 2, None);
+        assert!(click(&mut podium, p.x, p.y));
+        assert_eq!(podium.stage, Stage::Results);
     }
 
     #[test]
@@ -768,7 +793,7 @@ mod tests {
         let mut r = Rally::new();
         r.key(Space, true);
         r.key(Escape, true);
-        assert!(click(&mut r, 600., 577.));
+        assert!(click(&mut r, 720., 669.));
         assert_eq!(r.stage, Stage::Garage);
     }
 
@@ -1348,7 +1373,7 @@ mod tests {
             r.key(Escape, true);
             assert_eq!(r.stage, Stage::Driving);
             click(&mut r, 1120., 39.);
-            click(&mut r, 600., 455.);
+            click(&mut r, 600., crate::pause::EXTRA);
             assert_eq!(r.stage, Stage::Garage);
             assert!(!click(&mut r, 140., 68.));
             assert!(click(&mut r, 36., 48.));
@@ -1403,7 +1428,7 @@ mod tests {
         assert_eq!(r.stage, Stage::Finish);
         click(&mut r, 1120., 39.);
         assert_eq!(r.stage, Stage::Results);
-        click(&mut r, 344., 716.);
+        click(&mut r, 480., 739.);
         assert_eq!(r.stage, Stage::Garage);
         assert_eq!(r.course, 6);
 
@@ -1413,7 +1438,7 @@ mod tests {
             r.key(key, false);
             assert_eq!(r.stage, Stage::Results);
             assert!(r.race.complete());
-            click(&mut r, 574., 716.);
+            click(&mut r, 480., 669.);
             assert_eq!(r.stage, Stage::Driving);
             assert_eq!(r.course, 0);
             assert_eq!(r.race.time, -3.);
@@ -1428,7 +1453,7 @@ mod tests {
         }
         r.stage = Stage::Results;
         r.upload_track = false;
-        click(&mut r, 832., 742.);
+        click(&mut r, 720., 739.);
         assert_eq!(r.course, 0);
         assert_eq!(r.stage, Stage::Driving);
         assert!(r.upload_track);

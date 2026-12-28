@@ -85,7 +85,7 @@ impl Climb {
         stage_ui::button(self.mouse, self.game.phase)
     }
     pub fn interactive(&self) -> bool {
-        if self.board.visible() {
+        if self.board.visible() && !crate::launcher::HOME.hit(self.mouse) {
             return self.board.interactive(self.mouse);
         }
         self.button().is_some()
@@ -95,7 +95,7 @@ impl Climb {
         self.board.open();
     }
     pub fn click(&mut self) -> bool {
-        if self.board.visible() {
+        if self.board.visible() && !crate::launcher::HOME.hit(self.mouse) {
             self.board.click(self.mouse);
             return false;
         }
@@ -202,7 +202,7 @@ impl Climb {
         let mut s = Scene::arcade(w, h, true);
         visuals::field(&mut s, g);
         s.layers.ascent = Some(levels::stage_index(g.stage));
-        s.layers.popup = if self.board.visible() || g.phase == Phase::Paused {
+        s.layers.popup = if self.board.visible() || matches!(g.phase, Phase::Paused | Phase::Over) {
             Some(crate::leaderboard::PANEL)
         } else if g.phase != Phase::Playing {
             Some([306., 299., 588., 215.])

@@ -2,6 +2,7 @@
 use crate::{
     canvas::{Canvas, Fonts, rounded},
     launcher::{GOLD, MINT, MUTED, PAPER, hit},
+    pause::{self, Menu},
     storage,
 };
 use glam::Vec2;
@@ -55,7 +56,7 @@ impl Row {
 enum View {
     #[default]
     Closed,
-    Table(Option<usize>),
+    Table,
     Initials {
         row: Row,
         cursor: usize,
@@ -64,8 +65,31 @@ enum View {
 
 pub const PANEL: [f32; 4] = [292., 74., 616., 652.];
 
+pub struct Round {
+    pub menu: Menu,
+    pub summary: String,
+    pub hot: Option<bool>,
+    pub compact: bool,
+}
+
+impl Round {
+    pub fn scored(paused: bool, score: u32, stage: &str, level: u32, hot: Option<bool>) -> Self {
+        Self {
+            menu: if paused {
+                Menu::Paused
+            } else {
+                Menu::Finished("GAME OVER")
+            },
+            summary: format!("{stage} {level}     ·     {score} points"),
+            hot,
+            compact: false,
+        }
+    }
+}
+
 #[derive(Default)]
 pub struct Board {
+    highlight: Option<usize>,
     rows: Vec<Row>,
     fastest: bool,
     view: View,
@@ -150,6 +174,7 @@ impl Board {
         self.finish_with_time(points, stage, None);
     }
     pub fn finish_with_time(&mut self, points: u32, stage: u32, seconds: Option<u32>) {
+        self.highlight = None;
         if points > 0 && self.rank(points) < LIMIT {
             self.view = View::Initials {
                 row: Row {
@@ -163,21 +188,23 @@ impl Board {
             self.dirty = true;
         }
     }
+    pub fn clear_highlight(&mut self) {
+        self.highlight = None;
+    }
     pub fn open(&mut self) {
-        self.view = View::Table(None);
+        self.view = View::Table;
         self.dirty = true;
     }
     pub fn visible(&self) -> bool {
         !matches!(self.view, View::Closed)
     }
     fn confirm(&mut self) {
-        self.view = if let View::Initials { ref row, .. } = self.view {
+        // The result panel already contains the table. Saving or skipping
+        // initials should return directly to its Retry and Quit buttons.
+        if let View::Initials { row, .. } = std::mem::take(&mut self.view) {
             self.pending_save = Some(row.initials);
-            let index = self.insert(row.clone());
-            View::Table(Some(index))
-        } else {
-            View::Closed
-        };
+            self.highlight = Some(self.insert(row));
+        }
         self.dirty = true;
     }
     fn cycle(&mut self, i: usize, delta: u8) {
@@ -211,7 +238,7 @@ impl Board {
                         }
                     }
                 }
-                View::Table(_) if matches!(code, KeyL | Space) => self.confirm(),
+                View::Table if matches!(code, KeyL | Space) => self.confirm(),
                 _ => {}
             },
         }
@@ -219,7 +246,7 @@ impl Board {
     pub fn interactive(&self, p: Vec2) -> bool {
         match self.view {
             View::Closed => false,
-            View::Table(_) => hit(p, 600., 669., 202., 46.),
+            View::Table => hit(p, 600., 669., 202., 46.),
             View::Initials { .. } => {
                 hit(p, 600., 555., 208., 48.)
                     || hit(p, 600., 615., 128., 32.)
@@ -257,31 +284,28 @@ impl Board {
         f: &Fonts,
         title: &str,
         stage: &str,
-        paused: bool,
+        round: Option<Round>,
         prompts: crate::prompts::Prompts,
     ) {
-        let paused = paused && !self.visible();
         const DARK: u32 = 0x0c1531;
         let text = &f.sans;
         let button = |c: &mut Canvas, y, label: &str| {
             c.fill(&rounded(498., y - 23., 204., 46., 14.), MINT, 255);
             c.text(text, label, 600., y, 17., DARK, 0.);
         };
-        if !paused && !self.visible() {
+        let entry = matches!(self.view, View::Initials { .. });
+        if self.visible() {
+            c.fill(&rounded(0., 0., 1200., 800., 0.), 0x070920, 187);
+            let top = if entry { 145. } else { 78. };
+            let rect = rounded(296., top, 608., 800. - 2. * top, 29.);
+            c.fill(&rect, DARK, 255);
+            c.stroke(&rect, 2., MINT, 176);
+            c.text(text, title, 600., top + 36., 15., MINT, 2.);
+        } else if let Some(r) = &round {
+            r.menu.draw(c, f, title, &r.summary);
+        } else {
             return;
         }
-        c.fill(&rounded(0., 0., 1200., 800., 0.), 0x070920, 187);
-        let entry = matches!(self.view, View::Initials { .. });
-        let top = if entry { 145. } else { 78. };
-        let rect = rounded(296., top, 608., 800. - 2. * top, 29.);
-        c.fill(&rect, DARK, 255);
-        c.stroke(&rect, 2., MINT, 176);
-        let caption = if paused {
-            format!("PAUSED   ·   {title}")
-        } else {
-            title.to_owned()
-        };
-        c.text(text, &caption, 600., top + 36., 15., MINT, 3.0);
         match &self.view {
             View::Initials { row, cursor } => {
                 c.text(text, "NEW HIGH SCORE", 600., 225., 32., PAPER, 2.);
@@ -377,96 +401,68 @@ impl Board {
                     0.,
                 );
             }
-            View::Closed if !paused => {}
-            _ => {
-                let selected = if let View::Table(i) = self.view {
-                    i
+            View::Closed | View::Table => {
+                let round = round.filter(|_| !self.visible());
+                let compact = round.as_ref().is_some_and(|r| r.compact);
+                let selected = round.as_ref().and_then(|r| match r.menu {
+                    Menu::Finished(_) => self.highlight,
+                    Menu::Paused => None,
+                });
+                let title = if self.fastest {
+                    "FASTEST TIMES"
                 } else {
-                    None
+                    "HIGH SCORES"
                 };
-                c.text(
-                    text,
-                    if self.fastest {
-                        "FASTEST TIMES"
-                    } else {
-                        "HIGH SCORES"
-                    },
-                    600.,
-                    157.,
-                    33.,
-                    PAPER,
-                    3.,
-                );
-                let (rank, name, level) = if self.fastest {
-                    (400., 600., 0.)
+                if round.is_none() {
+                    c.text(text, title, 600., 171., 33., PAPER, 2.);
+                }
+                let caption = if round.is_some() { title } else { "TOP TEN" };
+                let rows = self.rows.iter().enumerate();
+                if self.fastest {
+                    pause::table(
+                        c,
+                        f,
+                        caption,
+                        [(400., "RANK"), (600., "NAME"), (790., "TIME")],
+                        rows.map(|(i, r)| {
+                            [
+                                format!("{:02}", i + 1),
+                                r.name().into(),
+                                crate::canvas::timer(r.points),
+                            ]
+                        }),
+                        selected,
+                        compact,
+                    );
                 } else {
-                    (372., 468., 564.)
-                };
-                let time = 664.;
-                for (x, s) in [
-                    (rank, "RANK"),
-                    (name, "NAME"),
-                    (level, stage),
-                    (790., if self.fastest { "TIME" } else { "SCORE" }),
-                ] {
-                    if x == 0. {
-                        continue;
-                    }
-                    c.text(text, s, x, 211., 13., MINT, 2.);
+                    pause::table(
+                        c,
+                        f,
+                        caption,
+                        [
+                            (370., "RANK"),
+                            (464., "NAME"),
+                            (562., stage),
+                            (668., "TIME"),
+                            (795., "SCORE"),
+                        ],
+                        rows.map(|(i, r)| {
+                            [
+                                format!("{:02}", i + 1),
+                                r.name().into(),
+                                format!("{:02}", r.stage),
+                                r.seconds
+                                    .map(crate::canvas::timer)
+                                    .unwrap_or_else(|| "—".into()),
+                                format!("{:06}", r.points),
+                            ]
+                        }),
+                        selected,
+                        compact,
+                    );
                 }
-                if !self.fastest {
-                    c.text(text, "TIME", time, 211., 13., MINT, 2.);
-                }
-                for i in 0..LIMIT {
-                    let y = 249. + 39. * i as f32;
-                    let hot = Some(i) == selected;
-                    if hot || i % 2 == 0 {
-                        c.fill(
-                            &rounded(331., y - 18., 538., 36., 9.),
-                            if hot { 0x1a655f } else { 0x172648 },
-                            255,
-                        );
-                    }
-                    let col = if i < 3 { GOLD } else { PAPER };
-                    c.text(text, &format!("{:02}", i + 1), rank, y, 17., col, 1.);
-                    if !self.fastest {
-                        let duration = self
-                            .rows
-                            .get(i)
-                            .and_then(|r| r.seconds)
-                            .map(crate::canvas::timer)
-                            .unwrap_or_else(|| "—".into());
-                        let tint = if i < self.rows.len() { col } else { 0x536889 };
-                        c.text(text, &duration, time, y, 17., tint, 0.);
-                    }
-                    if let Some(r) = self.rows.get(i) {
-                        c.text(text, r.name(), name, y, 20., col, 3.);
-                        if self.fastest {
-                            c.text(text, &crate::canvas::timer(r.points), 790., y, 18., col, 1.);
-                            continue;
-                        }
-                        c.text(text, &format!("{:02}", r.stage), level, y, 18., col, 1.);
-                        c.text(text, &format!("{:06}", r.points), 790., y, 18., col, 1.);
-                    } else {
-                        for x in [name, level, 790.] {
-                            if x == 0. {
-                                continue;
-                            }
-                            c.text(text, "—", x, y, 16., 0x536889, 0.);
-                        }
-                    }
-                }
-                if paused {
-                    use crate::pause::{QUIT, RESUME, WIDTH};
-                    for ((x, y), label, bg, fg) in [
-                        (RESUME, "Resume", MINT, DARK),
-                        (QUIT, "Quit Game", 0x49243e, 0xffc4bd),
-                    ] {
-                        let rect = rounded(x - WIDTH / 2., y - 23., WIDTH, 46., 14.);
-                        c.fill(&rect, bg, 255);
-                        c.stroke(&rect, 1., fg, 155);
-                        c.text(text, label, x, y, 18., fg, 0.);
-                    }
+                if let Some(round) = round {
+                    round.menu.actions(c, f, round.hot);
                 } else {
                     button(
                         c,
@@ -485,6 +481,39 @@ mod tests {
     use glam::vec2;
     use winit::keyboard::NamedKey;
     const ENTER: Key = Key::Named(NamedKey::Enter);
+
+    #[test]
+    fn pause_and_results_share_the_table_even_if_the_run_did_not_rank() {
+        let f = Fonts::new();
+        let table = |board: &Board, paused| {
+            let mut c = Canvas::new(1200, 800, 1);
+            let round = Round::scored(paused, 0, "Stage", 1, None);
+            board.draw(
+                &mut c,
+                &f,
+                "TEST",
+                "STAGE",
+                Some(round),
+                crate::prompts::Prompts::Touch,
+            );
+            c.img.data()[220 * 1200 * 4..620 * 1200 * 4].to_vec()
+        };
+        let mut board = Board::default();
+        let empty = table(&board, true);
+        assert_eq!(empty, table(&board, false));
+        board.finish(500, 1);
+        board.confirm();
+        assert!(!board.visible());
+        let saved = table(&board, false);
+        let paused = table(&board, true);
+        assert_ne!(empty, paused);
+        assert_ne!(saved, paused); // Only the new result is highlighted.
+        board.finish(0, 1);
+        assert_eq!(paused, table(&board, false));
+        board.finish(625, 2);
+        board.key(KeyCode::Escape, &ENTER);
+        assert_eq!(paused, table(&board, false));
+    }
 
     #[test]
     fn fastest_times_limit_to_ten_and_keep_earlier_ties() {
@@ -520,7 +549,8 @@ mod tests {
         }
         assert!(b.pending_save.is_none());
         b.key(KeyCode::Enter, &ENTER);
-        assert!(matches!(b.view, View::Table(Some(0))));
+        assert!(!b.visible());
+        assert_eq!(b.highlight, Some(0));
         assert_eq!(b.encode(), "LMP 480 3\n");
         assert_eq!(b.pending_save, Some(*b"LMP"));
         b.key(KeyCode::Enter, &ENTER);

@@ -1,6 +1,10 @@
 use super::pinball::{ANIMAL_POINTS, HIT_POINTS, LAMP_POINTS, PAD_POINTS, SPRING_POINTS};
 use super::{Action, Device, Rally, Stage, TRACKS, desk, finish, race::*};
-use crate::{canvas::*, launcher::*};
+use crate::{
+    canvas::*,
+    launcher::*,
+    pause::{self, Menu, QUIT, RESUME, WIDTH},
+};
 use Action::*;
 use glam::Vec2;
 use tiny_skia::Pixmap;
@@ -12,8 +16,8 @@ fn podium_visible(r: &Rally) -> bool {
 }
 
 fn button_height(r: &Rally, action: Action) -> f32 {
-    if podium_visible(r) {
-        72.
+    if podium_visible(r) && matches!(action, Garage | NextRace) {
+        58.
     } else if matches!(action, Back(_) | Ready(_)) && r.players > 1 {
         34.
     } else if matches!(action, Vehicle(..)) {
@@ -96,19 +100,19 @@ fn buttons(r: &Rally) -> Vec<Button> {
         Stage::Driving => add(Pause, 1120., 39., 116., "Pause"),
         Stage::Pause => {
             if r.missing_pad().is_none() {
-                add(Pause, 600., 333., 280., "Resume");
-                add(Start, 600., 394., 280., "Restart race");
+                add(Pause, RESUME.0, RESUME.1, WIDTH, "Resume");
+                add(Start, 420., pause::EXTRA, 166., "Restart race");
             }
-            add(Garage, 600., 455., 280., "Garage");
-            add(Sound, 600., 516., 280., sound);
-            add(Home, 600., 577., 280., "Quit Game");
+            add(Garage, 600., pause::EXTRA, 166., "Garage");
+            add(Sound, 780., pause::EXTRA, 166., sound);
+            add(Home, QUIT.0, QUIT.1, WIDTH, "Quit Game");
         }
         Stage::Finish if r.time < finish::PODIUM => add(Skip, 1120., 39., 116., "Skip"),
         Stage::Finish | Stage::Results => {
-            add(Home, 150., 727., 144., "Quit");
-            add(Garage, 344., 727., 220., "Exit to garage");
-            add(Start, 574., 727., 212., "Replay race");
-            add(NextRace, 832., 727., 268., "Next race");
+            add(Start, RESUME.0, RESUME.1, WIDTH, "Retry");
+            add(Home, QUIT.0, QUIT.1, WIDTH, "Quit Game");
+            add(Garage, RESUME.0, 739., WIDTH, "Garage");
+            add(NextRace, QUIT.0, 739., WIDTH, "Next race");
         }
     }
     out
@@ -125,11 +129,11 @@ pub(super) fn pause_step(r: &Rally, direction: isize) -> Action {
 }
 
 pub(super) fn at(r: &Rally, p: Vec2) -> Option<Action> {
+    if HOME.hit(p) {
+        return Some(Arcade);
+    }
     if r.stage == Stage::Finish && r.time >= finish::PODIUM {
         return None;
-    }
-    if r.stage == Stage::Garage && HOME.hit(p) {
-        return Some(Home);
     }
     if r.garage() {
         if r.browsing.is_some() {
@@ -184,7 +188,6 @@ fn route(c: &mut Canvas, course: &super::race::Track, center: Vec2, colour: u32)
 
 fn courses(c: &mut Canvas, r: &Rally, f: &Fonts, focus: usize) {
     background(c);
-    HOME.draw(c, r.hover == Some(Home));
     c.text(&f.serif, "Choose a course", 600., 68., 46., PAPER, -1.);
     c.text(
         &f.sans,
@@ -258,7 +261,6 @@ fn courses(c: &mut Canvas, r: &Rally, f: &Fonts, focus: usize) {
 
 fn garage(c: &mut Canvas, r: &Rally, f: &Fonts) {
     background(c);
-    HOME.draw(c, r.hover == Some(Home));
     for x in [316., 788.] {
         checker(c, x, 50., 8, 3, 12., GOLD);
     }
@@ -436,6 +438,11 @@ fn map_point(course: &super::race::Track, pos: Vec2) -> Vec2 {
     Vec2::new(1095., 143.) + (pos / course.location.scale() - Vec2::new(600., 415.)) * 0.15
 }
 
+// Reserve the top left for Home and share the remaining strip between six drivers.
+fn rank_x(rank: usize) -> f32 {
+    79. + 144. * rank as f32
+}
+
 // Draw moving HUD details as small meshes. The text and circuit outline
 // stay on the cached overlay even while the pack is moving.
 pub(super) fn instruments(scene: &mut crate::render::Scene, r: &Rally) {
@@ -463,7 +470,7 @@ pub(super) fn instruments(scene: &mut crate::render::Scene, r: &Rally) {
             continue;
         }
         if let Some(power) = d.power() {
-            let start = Vec2::new(98. + rank as f32 * 156., 69.);
+            let start = Vec2::new(rank_x(rank) + 79., 69.);
             let end = start + Vec2::X * (52. * d.remaining / power.duration());
             streak(scene, start, end, 3., 950., color(power.color(), 1.));
         }
@@ -538,14 +545,14 @@ fn racing(c: &mut Canvas, r: &Rally, f: &Fonts) {
     } = hud(race);
     c.fill(&rounded(0., 0., 1200., 79., 0.), INK, 255);
     for (rank, &i) in order.iter().enumerate() {
-        let x = 14. + 156. * rank as f32;
+        let x = rank_x(rank);
         c.text(&f.sans, &(rank + 1).to_string(), x, 39., 19., MUTED, 0.);
-        c.fill(&rounded(x + 13., 10., 64., 30., 10.), PAINT[i], 255);
-        c.text(&f.sans, &driver(i, race), x + 45., 25., 16., INK, 0.);
+        c.fill(&rounded(x + 11., 10., 60., 30., 10.), PAINT[i], 255);
+        c.text(&f.sans, &driver(i, race), x + 41., 25., 16., INK, 0.);
         c.text(
             &f.sans,
             &format!("{} pts", scores[i]),
-            x + 45.,
+            x + 41.,
             58.,
             16.,
             GOLD,
@@ -560,14 +567,14 @@ fn racing(c: &mut Canvas, r: &Rally, f: &Fonts) {
         c.text(
             &f.sans,
             &label,
-            x + 110.,
+            x + 105.,
             if active.is_some() { 27. } else { 39. },
-            15.,
+            14.,
             PAPER,
             0.,
         );
         if let Some(power) = active {
-            c.text(&f.sans, power.name(), x + 110., 52., 14., power.color(), 0.);
+            c.text(&f.sans, power.name(), x + 105., 52., 14., power.color(), 0.);
         }
     }
     // Keep the start signal in the timing strip, clear of every player's car.
@@ -716,42 +723,58 @@ fn racing(c: &mut Canvas, r: &Rally, f: &Fonts) {
     match r.stage {
         Stage::Finish => finish::banner(c, r, f),
         Stage::Pause => {
-            c.fill(&rounded(0., 0., 1200., 800., 0.), 0x040b1e, 167);
-            let panel = rounded(280., 168., 640., 525., 28.);
-            c.fill(&panel, INK, 255);
-            c.stroke(&panel, 2., GOLD, 220);
-            checker(c, 555., 199., 10, 2, 9., GOLD);
-            c.text(&f.serif, "Race paused", 600., 263., 34., PAPER, 0.);
-            c.text(
-                    &f.sans,
-                    &format!("Lights +{LAMP_POINTS}  ·  Hits +{HIT_POINTS}  ·  Pads +{PAD_POINTS}  ·  Bumpers +{SPRING_POINTS}  ·  Animals +{ANIMAL_POINTS}"),
-                    600.,
-                    633.,
-                    15.,
-                    GOLD,
-                    0.,
-                );
+            let course = TRACKS[r.course].name;
+            let summary = format!("{course}     ·     {}", timer(seconds.max(0) as u32));
+            Menu::Paused.draw(c, f, "Pocket Rally", &summary);
+            pause::table(
+                c,
+                f,
+                "STANDINGS",
+                [
+                    (363., "RANK"),
+                    (455., "DRIVER"),
+                    (587., "TOY"),
+                    (721., "LAP"),
+                    (823., "POINTS"),
+                ],
+                order.into_iter().enumerate().map(|(rank, i)| {
+                    [
+                        format!("{:02}", rank + 1),
+                        driver(i, race),
+                        NAMES[race.drivers[i].model].into(),
+                        if laps[i] == 0 {
+                            "Done".into()
+                        } else {
+                            format!("{} / {LAPS}", laps[i])
+                        },
+                        scores[i].to_string(),
+                    ]
+                }),
+                None,
+                false,
+            );
             if let Some(id) = r.missing_pad() {
                 c.text(
                     &f.sans,
-                    &format!("Reconnect joystick {}", id + 1),
+                    &format!("Reconnect controller {} to resume", id + 1),
                     600.,
-                    346.,
-                    24.,
-                    MINT,
+                    520.,
+                    19.,
+                    GOLD,
                     0.,
                 );
                 c.text(
                     &f.sans,
-                    "Or return to the garage to change devices",
+                    "Or choose Garage to change devices",
                     600.,
-                    388.,
+                    545.,
                     16.,
                     PAPER,
                     0.,
                 );
             } else {
-                c.text(&f.sans, "Esc to resume", 600., 664., 14., MUTED, 0.);
+                c.text(&f.sans, &format!("Lights +{LAMP_POINTS}  ·  Hits +{HIT_POINTS}  ·  Pads +{PAD_POINTS}  ·  Bumpers +{SPRING_POINTS}  ·  Animals +{ANIMAL_POINTS}"),
+                     600., 530., 15., GOLD, 0.);
             }
         }
         _ => {}
@@ -769,10 +792,26 @@ pub(super) fn draw(r: &Rally, f: &Fonts) -> Pixmap {
     } else {
         racing(&mut c, r, f)
     }
+    HOME.draw(&mut c, r.hover == Some(Arcade));
     for Button(action, x, y, w, text) in buttons(r) {
         let hot = r.hover == Some(action);
+        let focused = r.paused() && r.pause_focus == action;
+        if r.paused() && matches!(action, Pause | Home)
+            || podium_visible(r) && matches!(action, Start | Home)
+        {
+            pause::action(&mut c, f, (x, y), &text, action == Home, hot);
+            if focused {
+                c.line(
+                    &[(x - 48., y + 18.), (x + 48., y + 18.)],
+                    3.,
+                    if action == Home && !hot { GOLD } else { INK },
+                    255,
+                );
+            }
+            continue;
+        }
         let selected = action == Count(r.players) || matches!(action, Back(_));
-        let main = matches!(action, Ready(_) | NextRace) || r.paused() && action == r.pause_focus;
+        let main = matches!(action, Ready(_) | NextRace) || focused;
         let h = button_height(r, action);
         let shape = rounded(x - w / 2., y - h / 2., w, h, 13.);
         c.fill(
@@ -813,10 +852,8 @@ pub(super) fn draw(r: &Rally, f: &Fonts) -> Pixmap {
         );
         if podium_visible(r) {
             let hint = match action {
-                Home => "Q".to_owned(),
                 Garage => "Esc".to_owned(),
-                Start => "R".to_owned(),
-                NextRace => format!("Return   ·   {}", TRACKS[r.next_course()].name),
+                NextRace => TRACKS[r.next_course()].name.to_owned(),
                 _ => unreachable!(),
             };
             c.text(

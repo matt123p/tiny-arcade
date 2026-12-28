@@ -51,9 +51,8 @@ impl Golf {
         for (y, h) in [(0., 93.), (707., 93.)] {
             c.fill(&rounded(0., y, 1200., h, 0.), NIGHT, 239)
         }
-        HOME.draw(&mut c, HOME.hit(self.mouse));
         use KeyCode::*;
-        if self.phase != Phase::Paused {
+        if !self.paused() && !self.over() {
             button(
                 &mut c,
                 1118.,
@@ -127,89 +126,100 @@ impl Golf {
                 }
             }
             Phase::Paused | Phase::Result => {
-                c.text(&f.serif, course.name, 600., 48., 36., PAPER, 0.);
-                c.fill(&rounded(107., 146., 986., 444., 30.), INK, 246);
-                c.text(
-                    &f.serif,
-                    if self.paused() {
-                        "Paused"
-                    } else if self.failed {
-                        if self.ticks_left == 0 {
-                            "Time’s up"
-                        } else {
-                            "Out of balls"
-                        }
-                    } else {
-                        "Round complete"
-                    },
-                    600.,
-                    217.,
-                    52.,
-                    PAPER,
-                    0.,
-                );
-                for i in 0..9 {
-                    let x = 200. + i as f32 * 100.;
-                    c.text(&f.sans, &format!("{:02}", i + 1), x, 304., 21., GOLD, 0.);
-                    c.text(
-                        &f.sans,
-                        &format!("Par {}", Hole::new(self.course, i).par),
-                        x,
-                        351.,
-                        18.,
-                        MUTED,
-                        0.,
-                    );
-                    let s = self.score[i];
-                    c.text(
-                        &f.sans,
-                        &if s > 0 { s.to_string() } else { "–".into() },
-                        x,
-                        406.,
-                        30.,
-                        PAPER,
-                        0.,
-                    );
-                }
-                let par: u16 = (0..9).map(|n| Hole::new(self.course, n).par).sum();
-                c.text(
-                    &f.sans,
-                    &format!("{} strokes     /     Par {par}", self.total()),
-                    600.,
-                    482.,
-                    28.,
-                    MINT,
-                    0.,
-                );
-                if self.paused() {
-                    button(&mut c, 475., 543., 196., 44., "R   Restart round", KeyR);
-                    button(&mut c, 725., 543., 196., 44., "C   Courses", KeyC);
-                    button(&mut c, 480., 669., 210., 46., "Resume", Enter);
-                    button(&mut c, 720., 669., 210., 46., "Quit game", KeyQ);
+                let menu = if self.paused() {
+                    pause::Menu::Paused
+                } else if !self.failed {
+                    pause::Menu::Finished("ROUND COMPLETE")
+                } else if self.ticks_left == 0 {
+                    pause::Menu::Finished("TIME’S UP")
                 } else {
-                    c.text(
-                        &f.sans,
-                        &if self.failed {
-                            format!(
-                                "{} of 9 holes finished",
-                                self.n + usize::from(self.ball == self.hole.cup)
-                            )
-                        } else if self.best[self.course] == 0 {
-                            "No record yet".into()
+                    pause::Menu::Finished("OUT OF BALLS")
+                };
+                let best = match self.best[self.course] {
+                    0 => "—".into(),
+                    strokes => strokes.to_string(),
+                };
+                let pars = std::array::from_fn::<_, 9, _>(|i| Hole::new(self.course, i).par);
+                let par: u16 = pars.iter().sum();
+                let summary = format!(
+                    "{} strokes     ·     Par {par}     ·     Best round  {best}",
+                    self.total()
+                );
+                menu.draw(
+                    &mut c,
+                    f,
+                    &format!("Mini-Golf   ·   {}", course.name),
+                    &summary,
+                );
+                pause::table(
+                    &mut c,
+                    f,
+                    "SCORECARD",
+                    [
+                        (390., "HOLE"),
+                        (522., "PAR"),
+                        (660., "STROKES"),
+                        (802., "+ / −"),
+                    ],
+                    pars.into_iter().enumerate().map(|(i, par)| {
+                        let strokes = self.score[i];
+                        let done = i < self.n || (i == self.n && self.ball == self.hole.cup);
+                        let diff = if done {
+                            format!("{:+}", i32::from(strokes) - i32::from(par))
                         } else {
-                            format!("Best round    {}", self.best[self.course])
-                        },
-                        600.,
-                        543.,
-                        21.,
-                        GOLD,
-                        0.,
+                            "—".into()
+                        };
+                        [
+                            format!("{:02}", i + 1),
+                            par.to_string(),
+                            if strokes > 0 {
+                                strokes.to_string()
+                            } else {
+                                "—".into()
+                            },
+                            diff,
+                        ]
+                    }),
+                    Some(self.n),
+                    true,
+                );
+                let status = if self.paused() {
+                    format!(
+                        "{} balls left   ·   {}",
+                        BALLS.saturating_sub(self.total()),
+                        crate::canvas::timer(self.seconds())
+                    )
+                } else {
+                    format!(
+                        "{} of 9 holes finished",
+                        self.n + usize::from(self.ball == self.hole.cup)
+                    )
+                };
+                c.text(&f.sans, &status, 600., 548., 17., GOLD, 0.);
+                let target = self.target();
+                if self.paused() {
+                    pause::secondary(
+                        &mut c,
+                        f,
+                        pause::RESUME.0,
+                        "Restart round",
+                        target == Some(KeyR),
                     );
-                    button(&mut c, 408., 671., 174., 54., "Retry", KeyR);
-                    button(&mut c, 600., 671., 174., 48., "Courses", KeyC);
-                    button(&mut c, 792., 671., 174., 48., "Quit", KeyQ);
                 }
+                pause::secondary(
+                    &mut c,
+                    f,
+                    if self.paused() { pause::QUIT.0 } else { 600. },
+                    "Courses",
+                    target == Some(KeyC),
+                );
+                menu.actions(&mut c, f, pause::button(self.mouse, false, true));
             }
+        }
+        HOME.draw(&mut c, HOME.hit(self.mouse));
+        if self.paused() || self.over() {
+            gpu.circuit(&c.img);
+            return;
         }
         let tip = if self.phase == Phase::Sunk {
             if self.score[self.n] == 1 {

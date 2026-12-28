@@ -29,11 +29,11 @@ Click the GitHub icon on the home screen to open the [source repository](https:/
 
 Scores, initials and saved games stay on your device. Read the [privacy policy](https://matt123p.github.io/tiny-arcade/privacy.html) for details and instructions on clearing your data.
 
-Press **Esc** during play to pause and see the game’s high scores or your Mini-Golf scorecard. Choose **Resume** to keep playing or **Quit Game** to end the run or deal and return to the launcher. High scores and settings are kept.
+Press **Esc** during play to pause. Pause and result screens show your current score and local high scores. Reef Sweep shows fastest clears, Mini-Golf shows your scorecard and course best, and Pocket Rally shows the race standings. Choose **Resume** on the left to keep playing or **Quit Game** on the right to end the run and return to the launcher.
 
-Click the **four gold squares** to return to the launcher. Look at the top left, or at the bottom of the side panel in Prism Break.
+Click the **four gold squares** at the top left to return to the launcher and keep your game. Select the same game again to pick up where you left off.
 
-When you lose a life in an arcade game, the action pauses briefly to show what happened. The last hit stays visible a little longer before the game shows your result or asks for initials. On the game-over panel, choose **Retry** to start again or **Quit** to return to the launcher.
+When you lose a life in an arcade game, the action pauses briefly to show what happened. The last hit stays visible a little longer before the game shows your result or asks for initials. On the result screen, choose **Retry** to play again or **Quit Game** to return to the launcher.
 
 In the desktop build, press **F3** anywhere to show or hide the FPS counter and its rolling 30-second chart. The overlay starts off and samples rendered frames every quarter second.
 
@@ -73,7 +73,7 @@ Sit facing forward. Press **F8** to recenter at any time. Keep the desktop mirro
 - **Orchard Coil** floats in a [summer garden](docs/VROrchardCoil.png). Only the fenced playing grid appears on the board, with the trees and flowers around you.
 - **Acorn Ascent** changes the surrounding landscape with each of its eight levels, from Pine Switchbacks through [Moonlit Steps](docs/VRAcornAscent.png) to Canopy Crown.
 
-In Orchard Coil, the caterpillar’s rounded segments and the bevelled stones rise from the same grid, so you can judge collisions even when you lean to the side. Menus open in front of the playfield. Point at the floating controls and squeeze the right trigger to select one. Look for the four gold squares to return to the launcher. Prism Break keeps them on its separate right panel. The desktop mirror keeps the original mouse layout.
+In Orchard Coil, the caterpillar’s rounded segments and the bevelled stones rise from the same grid, so you can judge collisions even when you lean to the side. Menus open in front of the playfield. Point at the floating controls and squeeze the right trigger to select one. Look for the four gold squares at the top left to return to the launcher. The desktop mirror keeps the original mouse layout.
 
 Add a game flag such as `--vr --reef` to start directly. To inspect a single view without a headset, use `cargo run --locked -- --preview room.png --vr patrol`. Replace `patrol` with `solo 1 2.6`, `marble 31 2.5`, `flux 1 10.7`, `siege 3 9.8`, `golf 2 1`, `volt`, `prism`, `pinball 1 12.2`, `quarry`, `ferry`, `solitaire`, `reef`, `climb` or `coil`.
 
@@ -299,13 +299,13 @@ Reveal every safe tile to clear the reef. The first reveal and its immediate nei
 - Click to reveal a tile. Right-click to place or remove a flag, or click **Reveal mode** to switch to **Flag mode**. With the keyboard, use the arrows, **Space** to reveal and **F** to flag.
 - Click an open number when its flag count matches to reveal the other neighbors. A misplaced flag can expose a mine.
 - **P** pauses and hides the board. **Esc** pauses during play. Press it again to return to the arcade. **R** or **New board** starts fresh.
-- The timer starts on the first reveal. Shallows, Lagoon and Trench each have a separate top ten for the fastest clears. Click **Best** or press **L** to see the current table. Earlier entries win ties. Your personal best in `reef-times.txt` is kept even if you skip entering initials.
+- The timer starts on the first reveal. Shallows, Lagoon and Trench each have a separate top ten for the fastest clears. Click **Best** or press **L** to see the current table. Earlier entries win ties. Choose **View board** after a win or loss to inspect the tiles, then **Results** to return to the table. Your personal best in `reef-times.txt` is kept even if you skip entering initials.
 
 ## Comet Quarry
 
 ![Comet Quarry with glowing rock outlines and loose diamond-shaped gems](docs/CometQuarry.png)
 
-On touchscreens, hold the curved arrows on the left to turn. Hold **Boost** on the right to thrust and **Fire** to shoot. You can turn while firing or boosting.
+On touchscreens, hold **←** or **→** to turn. Hold **Boost** on the right to thrust and **Fire** to shoot. You can turn while firing or boosting.
 
 Press **Space** to launch. Turn with **← / →**, thrust with **↑**, brake with **↓** and hold **Space** to fire. WASD works too. You keep drifting after you release thrust. The ship, shots and rocks wrap around the edges.
 
@@ -315,7 +315,7 @@ Break every rock to clear the belt. The jagged outlines mark solid rocks. Large 
 
 ![Ember Ferry flying between the orange edges of a wireframe cavern](docs/EmberFerry.png)
 
-On touchscreens, use the two arrows on the left to tilt the ferry. Tap **Boost** on the right to lift or soften a landing. Hold **Fire** to shoot.
+On touchscreens, hold **←** or **→** to tilt the ferry. Tap **Boost** on the right to lift or soften a landing. Hold **Fire** to shoot.
 
 Press **Space** to start. Tilt with **← / →**, then tap **↑** to thrust in that direction. Release the tilt control to level out. Hold **↓** to brake. WASD also works. Hold **Space** to fire downwards and steer to angle the shots.
 
@@ -420,7 +420,7 @@ Choose one of [ten tables](docs/Pinball.md#the-lineup) with the arrow keys and E
 
 ![Prism Break on the Aurora court](docs/PrismBreak.png)
 
-On touchscreens, slide the handle below the court to position the paddle and tap **Serve** to launch. Touches inside the court leave the paddle and ball alone.
+On touchscreens, use the short slider below the left side of the court to move the paddle from wall to wall. Tap **Serve** to launch. Touches inside the court leave the paddle and ball alone.
 
 Move the paddle with the **mouse**, **← / →** or **A / D**. Follow the dotted guide and **click** or press **Space** to serve. Hit near the middle of the paddle for a steep return or use either end to send the ball across the court.
 
@@ -546,9 +546,9 @@ Rescue the chick at the red flag across eight woodland stages. The route changes
 
 ## Arcade high scores
 
-Nova Patrol, Acorn Ascent, Puddle Dash, Volt Vixen, Prism Break, Comet Quarry, Ember Ferry, Marble Drift, Flux Fence and Orchard Coil each keep a local top ten. Press **L** to open the table, or click **Best** where available. Opening it during play pauses the run. Press **Esc** to close the table, then **P** to resume.
+Nova Patrol, Acorn Ascent, Puddle Dash, Volt Vixen, Prism Break, Comet Quarry, Ember Ferry, Vector Siege, Marble Drift, Flux Fence and Orchard Coil each keep a local top ten. Pinball keeps a separate table for each playfield. Press **L** to open the table, or click **Best** where available. Opening it during play pauses the run. Press **Esc** to close the table, then **P** to resume.
 
-At game over, a qualifying score brings up the last initials you saved in any arcade game. Press **Return** to reuse them or type three letters to replace them. To edit one letter, use **← / →** to select it and **↑ / ↓** to cycle through A–Z. You can also click the arrows. Press **Return** to save or **Esc** to skip without changing the default. The table highlights your entry and shows your wave or stage. Earlier scores win ties.
+At game over, a qualifying score brings up the last initials you saved in any arcade game. Press **Return** to reuse them or type three letters to replace them. To edit one letter, use **← / →** to select it and **↑ / ↓** to cycle through A–Z. You can also click the arrows. Press **Return** to save or **Esc** to skip without changing the default. Saving or skipping returns you to the result screen. The table highlights your saved entry. Earlier scores win ties.
 
 High-score tables show game time in minutes and seconds. Action games count active play across all stages and lives, excluding pauses, countdowns and life-loss animations. Older scores without a recorded time show a dash and keep their rank.
 
@@ -647,7 +647,7 @@ On normal exit, the game saves the rules, deal, moves, elapsed seconds, deck, an
 
 ### High scores
 
-Click the trophy beside the score or press **L** to see your ten best wins for **Draw One** and **Draw Three**. The other rule settings share those tables. After a win, click **High scores** to see your new entry highlighted. **Back** or **Esc** returns to the win screen or your paused deal.
+Click the trophy beside the score or press **L** to see your ten best wins for **Draw One** and **Draw Three**. The other rule settings share those tables. After a win, the results highlight your qualifying entry. Choose **All scores** to compare both draw modes. **Back** or **Esc** returns to the win screen or your paused deal.
 
 Each revealed card adds 5 points and each card in a foundation is worth 10. A win earns 625 points plus 1 point for every full second left on a ten-minute target. For example, a win in 4 minutes earns 985 points. Higher scores rank first, followed by fewer moves and then faster times.
 

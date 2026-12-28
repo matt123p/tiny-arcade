@@ -140,21 +140,21 @@ body.pad-on canvas { width: min(100vw, calc(150dvh - var(--deck) * 1.5 - 105px))
   border: 3px solid #ffda80; box-shadow: 0 0 0 2px #101f37;
 }
 
-/* The tread slots straddle the playfield without intercepting taps on it. */
+/* Split controls straddle the playfield without intercepting taps on it. */
 #stick .tread, #stick .turn, #paddle, #stick.twin svg, #stick.twin span,
 [data-layout=flight] #stick svg, [data-layout=flight] #stick span,
 [data-layout=prism] #stick { display: none; }
 #stick.twin, [data-layout=flight] #stick {
   display: flex;
   justify-content: space-between;
+  right: max(var(--edge), env(safe-area-inset-right));
+  width: auto;
   background: none;
   border: none;
   box-shadow: none;
   pointer-events: none;
 }
 #stick.twin {
-  right: max(var(--edge), env(safe-area-inset-right));
-  width: auto;
   height: calc(var(--size) * .88);
 }
 #stick.twin .tread {
@@ -184,20 +184,28 @@ body.pad-on canvas { width: min(100vw, calc(150dvh - var(--deck) * 1.5 - 105px))
 [data-layout=siege] #actions [data-action=main] {
   bottom: 96%; right: 18%; width: 64%; aspect-ratio: 2; border-radius: 22px;
 }
-[data-layout=flight] #stick { align-items: center; }
+[data-layout=flight] {
+  --flight-key: max(44px, calc(var(--size) * .46));
+  --flight-gap: max(8px, calc(var(--size) * .08));
+}
+[data-layout=flight] #stick {
+  align-items: center;
+  /* Leave the outer right column for Boost and Fire. */
+  margin-right: calc(var(--flight-key) + var(--flight-gap));
+}
 [data-layout=flight] #stick .turn {
-  display: block; position: static; width: 47%; aspect-ratio: .72;
+  display: block; position: static; width: var(--flight-key); aspect-ratio: .72;
   color: #69eed7; font: bold calc(var(--size) * .32) system-ui;
 }
+[data-layout=flight] #actions button { width: var(--flight-key); }
 [data-layout=flight] #actions [data-action=second] {
-  width: 62%; aspect-ratio: 1.5; bottom: 59%; left: 30%;
+  left: auto; right: 0; bottom: calc(var(--flight-key) + var(--flight-gap));
 }
-[data-layout=flight] #actions [data-action=main] { right: 3%; width: 53%; }
 
 /* Prism Break uses an absolute position, independent of touches on the court. */
 .paddle-on #paddle {
   display: flex; position: absolute; align-items: center;
-  left: 11%; right: 36%; bottom: 15%; height: 64px;
+  left: 11%; width: 26.5%; bottom: 15%; height: 64px;
   touch-action: none; pointer-events: auto; cursor: ew-resize;
 }
 #paddle::before {
@@ -223,7 +231,7 @@ body.pad-on canvas { width: min(100vw, calc(150dvh - var(--deck) * 1.5 - 105px))
     width: min(calc(100vw - 2 * var(--rail)), calc(150dvh - 111px));
     transform: translateY(-37px);
   }
-  .paddle-on #paddle { left: 15%; right: 27%; bottom: 6px; }
+  .paddle-on #paddle { left: 15%; width: 29%; bottom: 6px; }
   .paddle-on #actions { width: 17%; bottom: 6px; right: 4%; }
 }
 

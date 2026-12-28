@@ -170,19 +170,9 @@ fn buttons(p: &Play) -> Vec<Control> {
     if let Some(m) = p.modal {
         return match m {
             Modal::Settings(r) => settings_buttons(p, r),
-            Modal::Paused => {
-                use crate::pause::{QUIT, RESUME, WIDTH};
-                vec![
-                    Control(Confirm, RESUME.0, RESUME.1, WIDTH, "Resume"),
-                    Control(Quit, QUIT.0, QUIT.1, WIDTH, "Quit Game"),
-                ]
-            }
+            // The shared pause/result panel owns its actions and hit bounds.
+            Modal::Paused | Modal::Won => vec![],
             Modal::Help => vec![Control(Confirm, 600., 594., 166., "Got it")],
-            Modal::Won => vec![
-                Control(scores, 450., 487., 160., "High scores"),
-                Control(Confirm, 613., 487., 144., "Play again"),
-                Control(Quit, 756., 487., 120., "Quit"),
-            ],
             Modal::Scores(_) => vec![
                 Control(Scores(false), 512., 191., 162., "Draw One"),
                 Control(Scores(true), 688., 191., 162., "Draw Three"),
@@ -223,12 +213,29 @@ fn buttons(p: &Play) -> Vec<Control> {
 }
 
 pub(super) fn home_visible(p: &Play) -> bool {
-    matches!(p.modal, None | Some(Modal::Won | Modal::Paused))
+    matches!(
+        p.modal,
+        None | Some(Modal::Won | Modal::Paused | Modal::Scores(_))
+    )
 }
 
 pub fn button_at(p: &Play, xy: Vec2) -> Option<Button> {
     if home_visible(p) && HOME.hit(xy) {
         return Some(Arcade);
+    }
+    if matches!(p.modal, Some(Modal::Won | Modal::Paused)) {
+        if p.modal == Some(Modal::Won)
+            && crate::launcher::hit(
+                xy,
+                600.,
+                crate::pause::EXTRA,
+                crate::pause::WIDTH,
+                crate::pause::HEIGHT,
+            )
+        {
+            return Some(Scores(p.board.rules.draw_three));
+        }
+        return crate::pause::button(xy, Confirm, Quit);
     }
     buttons(p).into_iter().find_map(|Control(b, x, y, w, _)| {
         let h = if matches!(b, PickTheme(_)) { 66. } else { 23. };
@@ -589,9 +596,6 @@ fn high_scores(c: &mut Canvas, p: &Play, f: &Fonts, draw_three: bool) {
             c.text(&f.sans, entry.theme.name(), columns[4], y, 17., color, 0.);
         }
     }
-    if p.paused() {
-        return;
-    }
     c.text(
         &f.sans,
         "Top 10 wins   ·   1 bonus point per second under 10 minutes",
@@ -608,13 +612,68 @@ pub(super) fn modal_size(p: &Play, m: Modal) -> (f32, f32) {
         Modal::Settings(_) if p.modes_open => (780., 720.),
         Modal::Settings(_) => (710., 600.),
         Modal::Help => (610., 494.),
-        Modal::Won => (510., 298.),
-        Modal::Scores(_) | Modal::Paused => (690., 680.),
+        Modal::Paused | Modal::Won => (608., 644.),
+        Modal::Scores(_) => (690., 680.),
         _ => (484., 224.),
     }
 }
 
 fn modal(c: &mut Canvas, p: &Play, f: &Fonts, m: Modal, prompts: crate::prompts::Prompts) {
+    if matches!(m, Modal::Paused | Modal::Won) {
+        use crate::pause::{self, Menu};
+        let three = p.board.rules.draw_three;
+        let won = m == Modal::Won;
+        let menu = if won {
+            Menu::Finished("YOU WON!")
+        } else {
+            Menu::Paused
+        };
+        let title = if three {
+            "Solitaire   ·   Draw Three"
+        } else {
+            "Solitaire   ·   Draw One"
+        };
+        let summary = format!(
+            "{} moves   ·   {}   ·   {} points",
+            p.moves(),
+            timer(p.elapsed as u32),
+            p.score()
+        );
+        menu.draw(c, f, title, &summary);
+        pause::table(
+            c,
+            f,
+            "HIGH SCORES",
+            [
+                (369., "RANK"),
+                (462., "MOVES"),
+                (573., "TIME"),
+                (687., "DESIGN"),
+                (810., "SCORE"),
+            ],
+            p.scores.entries(three).iter().enumerate().map(|(i, e)| {
+                [
+                    format!("{:02}", i + 1),
+                    e.moves.to_string(),
+                    timer(e.seconds),
+                    e.theme.name().into(),
+                    e.points().to_string(),
+                ]
+            }),
+            p.win_rank.map(|r| r - 1),
+            won,
+        );
+        if won {
+            pause::secondary(c, f, 600., "All scores", matches!(p.hover, Some(Scores(_))));
+        }
+        let hot = match p.hover {
+            Some(Confirm) => Some(false),
+            Some(Quit) => Some(true),
+            _ => None,
+        };
+        menu.actions(c, f, hot);
+        return;
+    }
     c.fill(&rounded(0., 0., 1200., 800., 0.), 0x010e1b, 165);
     let (w, h) = modal_size(p, m);
     let top = 400. - h * 0.5;
@@ -626,9 +685,8 @@ fn modal(c: &mut Canvas, p: &Play, f: &Fonts, m: Modal, prompts: crate::prompts:
     }
     let title = match m {
         Modal::Settings(_) => "Game settings",
-        Modal::Paused => "Paused",
+        Modal::Paused | Modal::Won => unreachable!(),
         Modal::Help => "How to play",
-        Modal::Won => "You won!",
         Modal::Scores(_) => "High scores",
         Modal::Restart => "Restart this deal?",
         Modal::New => "Start a new deal?",
@@ -640,23 +698,7 @@ fn modal(c: &mut Canvas, p: &Play, f: &Fonts, m: Modal, prompts: crate::prompts:
     };
     c.text(&f.serif, title, 600., title_y, 29., WHITE, -0.3);
     match m {
-        Modal::Paused => {
-            let three = p.board.rules.draw_three;
-            c.text(
-                &f.sans,
-                if three {
-                    "High scores   ·   Draw Three"
-                } else {
-                    "High scores   ·   Draw One"
-                },
-                600.,
-                192.,
-                21.,
-                GOLD,
-                0.,
-            );
-            high_scores(c, p, f, three);
-        }
+        Modal::Paused | Modal::Won => unreachable!(),
         Modal::Scores(draw_three) => high_scores(c, p, f, draw_three),
         Modal::Settings(draft) if p.modes_open => {
             let note = if draft != p.board.rules {
@@ -765,28 +807,6 @@ fn modal(c: &mut Canvas, p: &Play, f: &Fonts, m: Modal, prompts: crate::prompts:
                 c.text(&f.sans, a, 600., y + 24., 16., WHITE, 0.);
                 c.text(&f.sans, b, 600., y + 45., 16., WHITE, 0.);
             }
-        }
-        Modal::Won => {
-            c.text(
-                &f.sans,
-                &format!(
-                    "{} moves   ·   {}   ·   {} points",
-                    p.moves(),
-                    timer(p.elapsed as u32),
-                    p.score()
-                ),
-                600.,
-                374.,
-                19.,
-                GOLD,
-                0.,
-            );
-            let note = match p.win_rank {
-                Some(1) => "New high score!".to_owned(),
-                Some(rank) => format!("You placed #{rank} in the top 10!"),
-                None => "All four suits complete!".to_owned(),
-            };
-            c.text(&f.sans, &note, 600., 417., 18., 0x89f3d1, 0.);
         }
         Modal::New | Modal::Restart => {
             c.text(

@@ -268,7 +268,7 @@ export function installControls(canvas, setInputDevices, rallyDevices, prismSlid
   }
   buttons.forEach((button, i) => bindButton(button, () => codes[i]));
 
-  for (const [symbol, direction] of [['↶', 'Left'], ['↷', 'Right']]) {
+  for (const [symbol, direction] of [['←', 'Left'], ['→', 'Right']]) {
     const turn = document.createElement('button');
     turn.className = 'turn';
     turn.setAttribute('aria-label', 'Rotate ' + direction.toLowerCase());

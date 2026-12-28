@@ -38,6 +38,8 @@ pub(super) struct Layout {
     palette: [[f32; 4]; 4],
     panels: [Panel; 4], // popup, home, header or side panel, footer
 }
+const PRISM_COURT: [f32; 4] = [0., 0., 930., 800.];
+
 impl Layout {
     pub fn pinball(self) -> bool {
         self.cursor[3] == 2.
@@ -148,7 +150,7 @@ impl Layout {
         }
         let lift = if desk { 0.033 } else { 0.092 };
         if screen == Screen::Prism {
-            l.body = [0., 0., 930., 800.];
+            l.body = PRISM_COURT;
             l.panels[2] = Panel::new([930., 0., 270., 800.], 1092., 400., lift, 0.96);
             return l;
         }
@@ -233,7 +235,9 @@ impl Layout {
         };
         if self.tabletop() {
             let p = point(0.)?;
-            return ((p.x - 1120.).abs() <= 58. && (p.y - 39.).abs() <= 23.).then_some((p, true));
+            return (crate::launcher::HOME.hit(p)
+                || crate::launcher::hit(p, 1120., 39., 116., 46.))
+            .then_some((p, true));
         }
         for (index, panel) in self.panels.into_iter().enumerate() {
             if let Some(p) = point(panel.placement[2]).and_then(|p| panel.map(p)) {
@@ -248,7 +252,9 @@ impl Layout {
         }
         let [x, y, w, h] = self.body;
         let p = point(0.)?;
-        (p.cmpge(vec2(x, y)).all() && p.cmple(vec2(x + w, y + h)).all()).then_some((p, false))
+        // Prism keeps Home in the court margin, outside the detachable sidebar.
+        let control = self.body == PRISM_COURT && crate::prism::HOME.hit(p);
+        (p.cmpge(vec2(x, y)).all() && p.cmple(vec2(x + w, y + h)).all()).then_some((p, control))
     }
 }
 
@@ -278,6 +284,19 @@ mod tests {
             let mut reef = crate::reef::Reef::preview(level);
             reef.pointer(aim(Screen::Reef, vec2(600., 447.)));
             assert!(reef.interactive());
+        }
+    }
+
+    #[test]
+    fn prism_home_is_a_control_but_the_court_is_not() {
+        let layout = Layout::new(Screen::Prism, &Layers::default(), Vec2::ZERO);
+        let (center, _, down) = layout.axes();
+        for (p, expected) in [(crate::prism::HOME.0, true), (vec2(472., 400.), false)] {
+            let target =
+                center + (Vec3::X * (p.x - 600.) + down * (p.y - 400.)) * layout.center[3] / 1200.;
+            let (hit, control) = layout.hit(Vec3::ZERO, target).unwrap();
+            assert!(p.abs_diff_eq(hit, 0.02));
+            assert_eq!(control, expected);
         }
     }
 

@@ -21,9 +21,11 @@ Windows may show a publisher warning for the unsigned installer. Linux packages 
 ### Touch controls and game menus
 
 - **Pause** no longer exits a game. The touch button appears only when you can pause. Choose **Resume** to keep playing or **Quit Game** to return to the launcher.
-- At game over, choose **Retry** or **Quit**. In Pinball, **Retry** keeps you on the same table.
-- In Comet Quarry and Ember Ferry, use the arrows on the left to turn and **Boost** and **Fire** on the right.
-- In Prism Break, move the paddle with the slider below the court and tap **Serve** to launch. Touches inside the court leave the paddle and ball alone.
+- Pause and result screens show your high scores, fastest clears, golf scorecard or race standings. **Resume** or **Retry** is on the left and **Quit Game** is on the right. In Pinball, **Retry** keeps you on the same table.
+- Use the four gold squares at the top left to return to the launcher and keep your game. Pocket Rally now lets you leave a race and resume it later.
+- Saving initials highlights your score on the result screen. In Reef Sweep, choose **View board** to inspect the finished puzzle.
+- Comet Quarry and Ember Ferry put one turn button on each side of the screen. **Boost** and **Fire** sit beside the right turn button.
+- In Prism Break, the slider now takes half the thumb travel to move the paddle across the court. Tap **Serve** to launch. Touches inside the court leave the paddle and ball alone.
 
 ### Android
 
@@ -43,6 +45,7 @@ Windows may show a publisher warning for the unsigned installer. Linux packages 
 
 ### Pocket Rally
 
+- Fixed a crash that could happen when quitting a paused race on a touchscreen.
 - The countdown and **GO!** now appear in the race clock so you can see your car on the starting grid.
 - Race six toy cars over three laps with up to four local players. Two drivers can share a keyboard. Add controllers for three or four players in split screen.
 - All ten circuits now look like places cleared for a toy race. Follow hand-drawn arrows and sticky notes past the [breakfast plates](docs/RallyBreakfast.png), across the snooker felt and around the bedroom rug.

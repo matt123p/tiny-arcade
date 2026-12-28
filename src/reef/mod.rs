@@ -22,6 +22,7 @@ const LEVELS: [&str; 3] = ["Shallows", "Lagoon", "Trench"];
 #[derive(PartialEq, Clone, Copy)]
 enum Action {
     Home,
+    Review,
     Scores,
     Level(usize),
     Restart,
@@ -61,6 +62,7 @@ pub struct Reef {
     best: [u64; 3],
     scores: [crate::leaderboard::Board; 3],
     showing_scores: bool,
+    reviewing: bool,
     elapsed: Duration,
     started: Option<Instant>,
     mouse: Vec2,
@@ -87,6 +89,7 @@ impl Reef {
             best: [0; 3],
             scores: TABLES.map(crate::leaderboard::Board::fastest_times),
             showing_scores: false,
+            reviewing: false,
             elapsed: Duration::ZERO,
             started: None,
             mouse: Vec2::splat(-1.),
@@ -181,6 +184,8 @@ impl Reef {
     fn set_board(&mut self, level: usize, seed: u64) {
         self.upload |= level != self.level;
         self.level = level;
+        self.reviewing = false;
+        self.scores().clear_highlight();
         self.board = Board::new(level, seed);
         self.flips = vec![None; self.board.cells.len()];
         self.bursts.clear();
@@ -213,6 +218,9 @@ impl Reef {
 
     pub(crate) fn quit(&mut self) {
         self.reset(self.level);
+    }
+    pub fn over(&self) -> bool {
+        !self.reviewing && matches!(self.board.phase, Phase::Lost(_) | Phase::Won)
     }
     pub fn paused(&self) -> bool {
         self.board.phase == Phase::Paused
@@ -312,7 +320,9 @@ impl Reef {
     fn buttons(&self) -> impl Iterator<Item = (Action, f32, f32)> {
         let over = matches!(self.board.phase, Phase::Lost(_) | Phase::Won);
         BUTTONS.into_iter().map(move |(action, x, w)| {
-            let action = if over && action == Action::Pause {
+            let action = if self.reviewing && action == Action::Mode {
+                Action::Review
+            } else if over && action == Action::Pause {
                 Action::Quit
             } else {
                 action
@@ -332,6 +342,21 @@ impl Reef {
         if HOME.hit(self.mouse) {
             return Some(Action::Home);
         }
+        if self.paused() {
+            return crate::pause::button(self.mouse, Action::Pause, Action::Quit);
+        }
+        if self.over() {
+            if hit(
+                self.mouse,
+                600.,
+                crate::pause::EXTRA,
+                crate::pause::WIDTH,
+                crate::pause::HEIGHT,
+            ) {
+                return Some(Action::Review);
+            }
+            return crate::pause::button(self.mouse, Action::Restart, Action::Quit);
+        }
         for (action, x, w) in self.buttons() {
             if self.enabled(action) && hit(self.mouse, x, 48., w, 46.) {
                 return Some(action);
@@ -339,9 +364,6 @@ impl Reef {
         }
         if !self.paused() && hit(self.mouse, 901., 118., 170., 42.) {
             return Some(Action::Scores);
-        }
-        if self.paused() {
-            return crate::pause::button(self.mouse, Action::Pause, Action::Quit);
         }
         if !self.board.active() {
             return None;
@@ -356,21 +378,25 @@ impl Reef {
     }
 
     pub fn pointer(&mut self, p: Vec2) {
+        let previous = self.target();
         self.mouse = p;
+        if self.paused() || self.over() || HOME.hit(p) || previous == Some(Action::Home) {
+            self.dirty |= previous != self.target();
+        }
         self.cursor = match self.target() {
             Some(Action::Tile(i)) => Some(i),
             _ => None,
         };
     }
     pub fn interactive(&self) -> bool {
-        if self.scores_visible() {
+        if self.scores_visible() && !HOME.hit(self.mouse) {
             return self.scores[self.level].interactive(self.mouse);
         }
         self.target().is_some()
     }
 
     pub fn click(&mut self, right: bool) -> bool {
-        if self.scores_visible() {
+        if self.scores_visible() && !HOME.hit(self.mouse) {
             if !right {
                 self.scores[self.level].click(self.mouse);
             }
@@ -382,6 +408,10 @@ impl Reef {
             Some(Action::Home) => {
                 self.pause();
                 return true;
+            }
+            Some(Action::Review) => {
+                self.reviewing = !self.reviewing;
+                self.dirty = true;
             }
             Some(Action::Scores) => {
                 self.pause();
@@ -414,6 +444,10 @@ impl Reef {
             Escape | F1 => {
                 self.pause();
                 return true;
+            }
+            KeyC if self.over() || self.reviewing => {
+                self.reviewing = !self.reviewing;
+                self.dirty = true;
             }
             KeyL => {
                 self.pause();
@@ -470,7 +504,7 @@ impl Reef {
             self.prompts = gpu.prompts;
             self.upload = true;
         }
-        let panel = self.paused() || self.scores_visible();
+        let panel = self.paused() || self.over() || self.scores_visible();
         let changed = std::mem::take(&mut self.scores().dirty);
         if panel {
             if !self.showing_scores || changed || self.upload || self.dirty {
@@ -600,11 +634,16 @@ mod tests {
     fn finished_boards_offer_retry_and_quit() {
         let mut r = Reef::preview(1);
         r.board.phase = Phase::Lost(0);
-        r.pointer(vec2(1022., 48.));
+        assert!(r.over());
+        r.pointer(vec2(600., crate::pause::EXTRA));
+        assert!(!r.click(false) && r.reviewing && !r.over());
+        r.pointer(vec2(753., 48.));
+        assert!(!r.click(false) && r.over());
+        r.pointer(vec2(480., 669.));
         assert!(!r.click(false));
         assert_eq!(r.board.phase, Phase::Ready);
         r.board.phase = Phase::Won;
-        r.pointer(vec2(890., 48.));
+        r.pointer(vec2(720., 669.));
         assert!(r.click(false));
         assert_eq!(r.board.phase, Phase::Ready);
     }

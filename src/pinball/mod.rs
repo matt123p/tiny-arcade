@@ -35,11 +35,11 @@ mod tests {
         p.select(5);
         p.key(Enter, true);
         p.g.phase = Phase::Over;
-        p.mouse = vec2(478., 562.);
+        p.mouse = vec2(480., 669.);
         assert!(!p.click(false, true));
         assert_eq!((p.g.id, p.g.phase, p.menu), (5, Phase::Ready, false));
         p.g.phase = Phase::Over;
-        p.mouse = vec2(682., 562.);
+        p.mouse = vec2(720., 669.);
         assert!(p.click(false, true));
         assert!(p.menu);
     }
@@ -437,13 +437,13 @@ impl Pinball {
         })
     }
     pub fn interactive(&self) -> bool {
-        if self.board.visible() {
+        if self.board.visible() && !HOME.hit(self.mouse) {
             return self.board.interactive(self.mouse);
         }
         HOME.hit(self.mouse)
             || if self.menu {
                 self.hovered().is_some()
-            } else if self.paused {
+            } else if self.paused || self.over() {
                 crate::pause::button(self.mouse, (), ()).is_some()
             } else {
                 true
@@ -456,12 +456,12 @@ impl Pinball {
             self.pointer[button] = None;
             return false;
         }
-        if self.board.visible() {
+        if self.board.visible() && !HOME.hit(self.mouse) {
             self.board.click(p);
         } else if HOME.hit(p) {
             self.pause();
             return true;
-        } else if self.paused {
+        } else if self.paused || self.over() {
             match crate::pause::button(p, false, true) {
                 Some(true) => {
                     self.quit();
@@ -483,15 +483,6 @@ impl Pinball {
             self.scores();
         } else if hit(p, 1015., 684., 268., 48.) {
             crate::storage::toggle_mute(MUTE, &mut self.muted);
-        } else if self.over() {
-            match crate::pause::EndButtons::PINBALL.button(p, false, true) {
-                Some(true) => {
-                    self.quit();
-                    return true;
-                }
-                Some(false) => self.action(),
-                None => {}
-            }
         } else if hit(p, 1015., 744., 268., 48.) {
             self.pause();
         } else if matches!(self.g.phase, Phase::Ready | Phase::Live) {
@@ -671,8 +662,8 @@ impl Pinball {
             muted: self.muted,
             prompts: gpu.prompts,
             hot: HOME.hit(self.mouse),
-            end_hover: if self.over() {
-                crate::pause::EndButtons::PINBALL.button(self.mouse, false, true)
+            end_hover: if self.paused || self.over() {
+                crate::pause::button(self.mouse, false, true)
             } else {
                 None
             },

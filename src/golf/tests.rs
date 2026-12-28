@@ -13,15 +13,15 @@ fn play(course: usize, hole: usize) -> Golf {
 fn round_result_allows_retry_courses_and_quit() {
     let mut g = play(3, 1);
     g.enter(Phase::Result);
-    g.pointer(vec2(408., 671.));
+    g.pointer(vec2(480., 669.));
     assert!(!g.press(true));
     assert_eq!((g.course, g.n, g.phase), (3, 0, Phase::Play));
     g.enter(Phase::Result);
-    g.pointer(vec2(600., 671.));
+    g.pointer(vec2(600., pause::EXTRA));
     assert!(!g.press(true));
     assert_eq!(g.phase, Phase::Choose);
     g.enter(Phase::Result);
-    g.pointer(vec2(792., 671.));
+    g.pointer(vec2(720., 669.));
     assert!(g.press(true));
     assert_eq!(g.phase, Phase::Choose);
 }

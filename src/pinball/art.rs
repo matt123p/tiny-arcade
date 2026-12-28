@@ -462,7 +462,6 @@ pub(super) fn overlay(f: &Fonts, p: &Pinball, h: &Hud) -> Pixmap {
     let font = &f.sans;
     let g = &p.g;
     let t = &TABLES[g.id];
-    HOME.draw(&mut c, h.hot);
     let music = p.music();
     let credit = format!("{}   ·   {}", music.title(), music.artist());
     if p.menu {
@@ -632,13 +631,7 @@ pub(super) fn overlay(f: &Fonts, p: &Pinball, h: &Hud) -> Pixmap {
             c.stroke(&r, 1.5, t.neon, 180);
             c.text(font, label, 1015., y, 18., PAPER, 0.);
         }
-        if p.over() {
-            let panel = rounded(370., 475., 420., 128., 16.);
-            c.fill(&panel, DARK, 250);
-            c.stroke(&panel, 2., t.gold, 255);
-            c.text(font, &status, 580., 507., 25., t.gold, 1.);
-            crate::pause::EndButtons::PINBALL.draw(&mut c, f, h.prompts, t.gold, h.end_hover);
-        } else if g.phase != Phase::Live {
+        if !p.over() && !p.paused && g.phase != Phase::Live {
             let r = rounded(425., 507., 310., 87., 16.);
             c.fill(&r, DARK, 246);
             c.stroke(&r, 2., t.gold, 255);
@@ -657,7 +650,11 @@ pub(super) fn overlay(f: &Fonts, p: &Pinball, h: &Hud) -> Pixmap {
             c.text(font, msg, 580., 571., 17., PAPER, 0.);
         }
     }
+    let round = (p.paused || p.over()).then(|| {
+        crate::leaderboard::Round::scored(p.paused, h.score, "Round", g.rounds + 1, h.end_hover)
+    });
     p.board
-        .draw(&mut c, f, p.title(), "ROUND", p.paused, h.prompts);
+        .draw(&mut c, f, p.title(), "ROUND", round, h.prompts);
+    HOME.draw(&mut c, h.hot);
     c.img
 }

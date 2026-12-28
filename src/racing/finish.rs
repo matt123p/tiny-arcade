@@ -191,8 +191,8 @@ pub fn podium(c: &mut Canvas, r: &Rally, f: &Fonts) {
         }
     }
     if best > 0 {
-        c.star(508., 656., 10., GOLD);
-        c.text(font, "Most pinball points", 617., 656., 16., MUTED, 0.2);
+        c.star(857., 43., 9., GOLD);
+        c.text(font, "Most pinball points", 949., 43., 15., MUTED, 0.);
     }
 }
 
@@ -245,11 +245,13 @@ pub fn scene(s: &mut Scene, r: &Rally) {
             0.75 + 0.25 * enter + 0.075 * ease((t - 0.28) / 0.2) * (1. - ease((t - 0.48) / 0.22));
         let shift = -215. * (1. - enter) + 180. * out;
         flags(s, t, fade, shift, zoom);
-        s.overlay_piece([0., 0., 1200., 84.], Vec2::ZERO, 1., 1. - out);
+        s.overlay_piece([0., 0., 68., 84.], Vec2::ZERO, 1., 1.);
+        s.overlay_piece([68., 0., 1132., 84.], Vec2::ZERO, 1., 1. - out);
         s.overlay_piece([0., 750., 1200., 50.], Vec2::ZERO, 1., 1. - out);
         s.overlay_piece([260., 275., 680., 288.], vec2(shift, 0.), zoom, fade);
         return;
     }
+    s.overlay_piece([0., 0., 68., 84.], Vec2::ZERO, 1., 1.);
     let u = t - PODIUM;
     let race = &r.race;
     let order = race.order();
@@ -288,6 +290,5 @@ pub fn scene(s: &mut Scene, r: &Rally) {
     for rank in 0..super::race::RACERS {
         draw(s, 425. + rank as f32 * 35., 35., 0.69 + rank as f32 * 0.09);
     }
-    draw(s, 635., 46., 1.26);
-    draw(s, 684., 90., READY - PODIUM - 0.30);
+    draw(s, 635., 140., READY - PODIUM - 0.30);
 }

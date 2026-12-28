@@ -22,19 +22,22 @@ pub struct Choice {
     pub shortcut: &'static str,
 }
 impl Choice {
-    const Y: f32 = 547.;
+    fn y(over: bool) -> f32 {
+        if over { 586. } else { 547. }
+    }
     fn buttons(count: usize) -> impl Iterator<Item = (f32, f32)> {
         let pitch = 436. / count as f32;
         (0..count).map(move |i| (382. + (i as f32 + 0.5) * pitch, pitch - 12.))
     }
-    pub fn at(p: Vec2, count: usize) -> Option<usize> {
-        Self::buttons(count).position(|(x, w)| hit(p, x, Self::Y, w, 48.))
+    pub fn at(p: Vec2, count: usize, over: bool) -> Option<usize> {
+        Self::buttons(count).position(|(x, w)| hit(p, x, Self::y(over), w, 48.))
     }
-    fn draw(self, c: &mut Canvas, f: &Fonts) {
+    fn draw(self, c: &mut Canvas, f: &Fonts, over: bool) {
+        let y = Self::y(over);
         for (i, (x, w)) in Self::buttons(self.labels.len()).enumerate() {
             let active = i == self.selected;
             let hot = self.hover == Some(i);
-            let rect = rounded(x - w * 0.5, Self::Y - 24., w, 48., 12.);
+            let rect = rounded(x - w * 0.5, y - 24., w, 48., 12.);
             c.fill(
                 &rect,
                 match (active, hot) {
@@ -50,13 +53,13 @@ impl Choice {
                 &f.sans,
                 self.labels[i],
                 x,
-                Self::Y,
+                y,
                 18.,
                 if active { INK } else { PAPER },
                 0.,
             );
         }
-        c.text(&f.sans, self.shortcut, 600., 591., 15., PAPER, 0.);
+        c.text(&f.sans, self.shortcut, 600., y + 42., 15., PAPER, 0.);
     }
 }
 pub enum Style {
@@ -112,16 +115,14 @@ pub struct Hud {
 pub fn button(p: Vec2, phase: Phase) -> Option<Button> {
     if HOME.hit(p) {
         Some(Button::Arcade)
+    } else if matches!(phase, Phase::Paused | Phase::Over) {
+        crate::pause::button(p, Button::Start, Button::Quit)
     } else if hit(p, 442., 42., 158., 66.) {
         Some(Button::Scores)
     } else if hit(p, 1005., 42., 110., 42.) {
         Some(Button::Sound)
     } else if phase == Phase::Playing && hit(p, 1126., 42., 100., 42.) {
         Some(Button::Pause)
-    } else if phase == Phase::Paused {
-        crate::pause::button(p, Button::Start, Button::Quit)
-    } else if phase == Phase::Over {
-        crate::pause::EndButtons::STAGE.button(p, Button::Start, Button::Quit)
     } else if phase == Phase::Ready && hit(p, 600., 462., 232., 50.) {
         Some(Button::Start)
     } else {
@@ -139,7 +140,6 @@ pub fn track_button(p: Vec2) -> i8 {
 fn header(c: &mut Canvas, f: &Fonts, h: &Hud, board: &Board, style: &Style, bg: u32) {
     let font = &f.sans;
     c.fill(&rounded(0., 0., 1200., 84., 0.), bg, 255);
-    HOME.draw(c, h.hover == Some(Button::Arcade));
     for (b, x, w, label) in [
         (
             Button::Sound,
@@ -354,6 +354,7 @@ pub fn overlay(f: &Fonts, h: &Hud, board: &Board, style: Style) -> Pixmap {
     let font = &f.sans;
     header(&mut c, f, h, board, &style, bg);
     if compact {
+        HOME.draw(&mut c, h.hover == Some(Button::Arcade));
         return c.img;
     }
     c.fill(&rounded(0., 750., 1200., 50., 0.), bg, 255);
@@ -425,25 +426,18 @@ pub fn overlay(f: &Fonts, h: &Hud, board: &Board, style: Style) -> Pixmap {
         PAPER,
         0.,
     );
-    if matches!(h.phase, Phase::Ready | Phase::Over) {
+    let choice = match style {
+        Style::Cabinet { choice, .. } => choice,
+        _ => None,
+    };
+    if h.phase == Phase::Ready {
         c.fill(&rounded(0., 84., 1200., 666., 0.), bg, 60);
-        if h.phase == Phase::Ready {
-            let track = match style {
-                Style::Cabinet { track, .. } => track,
-                Style::Climb(_) => Theme::Acorn,
-                Style::Crossing(..) => Theme::Puddle,
-            };
-            let x = if matches!(style, Style::Cabinet { .. }) {
-                center
-            } else {
-                600.
-            };
-            music_credit(&mut c, f, track, x, 762.);
-        }
-        let choice = match style {
-            Style::Cabinet { choice, .. } => choice,
-            _ => None,
+        let track = match style {
+            Style::Cabinet { track, .. } => track,
+            Style::Climb(_) => Theme::Acorn,
+            Style::Crossing(..) => Theme::Puddle,
         };
+        music_credit(&mut c, f, track, center, 762.);
         let panel = rounded(
             310.,
             303.,
@@ -453,67 +447,64 @@ pub fn overlay(f: &Fonts, h: &Hud, board: &Board, style: Style) -> Pixmap {
         );
         c.fill(&panel, bg, 250);
         c.stroke(&panel, 2.5, GOLD, 255);
-        let (title, desc) = match h.phase {
-            Phase::Ready => (name, desc),
-            Phase::Over
-                if matches!(
-                    style,
-                    Style::Cabinet {
-                        course: Some(_),
-                        count: 1..,
-                        ..
-                    }
-                ) =>
-            {
-                (
-                    "All courses clear!",
-                    "Time remaining has been added to your score.",
-                )
-            }
-            Phase::Over => ("Game over", tip),
-            Phase::Playing | Phase::Paused => unreachable!(),
-        };
-        c.text(&f.serif, title, 600., 354., 41., PAPER, -1.);
-        if matches!(style, Style::Cabinet { .. }) && h.phase == Phase::Ready {
+        c.text(&f.serif, name, 600., 354., 41., PAPER, -1.);
+        if matches!(style, Style::Cabinet { .. }) {
             c.text(font, desc, 600., 393., 17., PAPER, 0.);
             c.text(font, tip, 600., 417., 15., MUTED, 0.);
         } else {
             c.text(font, desc, 600., 406., 17., MUTED, 0.);
         }
-        if h.phase == Phase::Over {
-            let hot = match h.hover {
-                Some(Button::Start) => Some(false),
-                Some(Button::Quit) => Some(true),
-                _ => None,
-            };
-            crate::pause::EndButtons::STAGE.draw(&mut c, f, h.prompts, GOLD, hot);
-        } else {
-            c.fill(
-                &rounded(484., 437., 232., 50., 16.),
-                if h.hover == Some(Button::Start) {
-                    PAPER
-                } else {
-                    GOLD
-                },
-                255,
-            );
-            c.text(font, &h.prompts.action("Start"), 600., 462., 19., bg, 0.);
-        }
-        if let Some(choice) = choice {
-            choice.draw(&mut c, f);
-        }
-    } else if let Some(notice) = h.notice {
+        c.fill(
+            &rounded(484., 437., 232., 50., 16.),
+            if h.hover == Some(Button::Start) {
+                PAPER
+            } else {
+                GOLD
+            },
+            255,
+        );
+        c.text(font, &h.prompts.action("Start"), 600., 462., 19., bg, 0.);
+    } else if h.phase == Phase::Playing
+        && let Some(notice) = h.notice
+    {
         c.fill(&rounded(377., 357., 446., 86., 21.), bg, 247);
         c.text(&f.serif, notice, 600., 400., 36., GOLD, 0.);
     }
-    board.draw(
-        &mut c,
-        f,
-        &name.to_uppercase(),
-        "STAGE",
-        h.phase == Phase::Paused,
-        h.prompts,
-    );
+    let round = matches!(h.phase, Phase::Paused | Phase::Over).then(|| {
+        let hot = match h.hover {
+            Some(Button::Start) => Some(false),
+            Some(Button::Quit) => Some(true),
+            _ => None,
+        };
+        let mut round = crate::leaderboard::Round::scored(
+            h.phase == Phase::Paused,
+            h.score,
+            "Stage",
+            h.stage,
+            hot,
+        );
+        if h.phase == Phase::Over
+            && matches!(
+                style,
+                Style::Cabinet {
+                    course: Some(_),
+                    count: 1..,
+                    ..
+                }
+            )
+        {
+            round.menu = crate::pause::Menu::Finished("ALL COURSES CLEAR!");
+        }
+        round.compact = choice.is_some();
+        round
+    });
+    board.draw(&mut c, f, &name.to_uppercase(), "STAGE", round, h.prompts);
+    if !board.visible()
+        && let Some(choice) = choice
+    {
+        choice.draw(&mut c, f, h.phase == Phase::Over);
+    }
+    HOME.draw(&mut c, h.hover == Some(Button::Arcade));
     c.img
 }
 

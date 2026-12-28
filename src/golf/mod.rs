@@ -164,6 +164,9 @@ impl Golf {
             "golf"
         }
     }
+    pub fn over(&self) -> bool {
+        self.phase == Phase::Result
+    }
     pub fn paused(&self) -> bool {
         self.phase == Phase::Paused
     }
@@ -711,24 +714,26 @@ impl Golf {
         if launcher::HOME.hit(p) {
             return Some(F1);
         }
-        if self.phase == Phase::Paused {
-            if launcher::hit(p, 475., 543., 196., 44.) {
+        if self.paused() || self.over() {
+            if self.paused()
+                && launcher::hit(
+                    p,
+                    pause::RESUME.0,
+                    pause::EXTRA,
+                    pause::WIDTH,
+                    pause::HEIGHT,
+                )
+            {
                 return Some(KeyR);
             }
-            if launcher::hit(p, 725., 543., 196., 44.) {
+            let courses = if self.paused() { pause::QUIT.0 } else { 600. };
+            if launcher::hit(p, courses, pause::EXTRA, pause::WIDTH, pause::HEIGHT) {
                 return Some(KeyC);
             }
             return pause::button(p, Enter, KeyQ);
         }
         if launcher::hit(p, 1118., 48., 118., 44.) {
             return Some(KeyM);
-        }
-        if self.phase == Phase::Result {
-            for (x, key, height) in [(408., KeyR, 54.), (600., KeyC, 48.), (792., KeyQ, 48.)] {
-                if launcher::hit(p, x, 671., 174., height) {
-                    return Some(key);
-                }
-            }
         }
         if self.phase == Phase::Choose {
             if launcher::hit(p, 600., 671., 272., 58.) {

@@ -38,7 +38,8 @@ const MUTE_FILE: &str = "prism-mute.txt";
 const TABLE: &str = "prism-scores.txt";
 const PANEL: f32 = 1055.;
 // Keep the paddle's pointer area clear.
-const HOME: HomeButton = HomeButton(Vec2::new(PANEL, 719.));
+// Tuck Home into the margin outside the moving ball's court.
+pub(crate) const HOME: HomeButton = HomeButton(Vec2::new(26., 26.));
 
 #[derive(Clone, Copy, PartialEq)]
 enum Button {
@@ -157,6 +158,7 @@ impl Prism {
         if !self.board.visible()
             && matches!(self.game.phase, Phase::Ready | Phase::Playing)
             && !touch
+            && !HOME.hit(p)
             && p.x <= RIGHT + 20.
         {
             self.game.target = Some(p.x);
@@ -167,18 +169,16 @@ impl Prism {
         let p = self.mouse;
         if HOME.hit(p) {
             Some(Home)
+        } else if self.paused() {
+            crate::pause::button(p, Pause, Quit)
+        } else if self.over() {
+            crate::pause::button(p, Action, Quit)
         } else if hit(p, PANEL, 264., 192., 46.) {
             Some(Scores)
         } else if hit(p, 1106., 659., 90., 42.) {
             Some(Sound)
-        } else if hit(p, 1004., 659., 90., 42.)
-            && matches!(self.game.phase, Phase::Playing | Phase::Paused)
-        {
+        } else if hit(p, 1004., 659., 90., 42.) && self.game.phase == Phase::Playing {
             Some(Pause)
-        } else if self.paused() {
-            crate::pause::button(p, Pause, Quit)
-        } else if self.over() {
-            crate::pause::EndButtons::PRISM.button(p, Action, Quit)
         } else if self.game.phase == Phase::Ready
             && hit(p, MID, (TOP + FLOOR) * 0.5, RIGHT - LEFT, FLOOR - TOP)
         {
@@ -188,7 +188,7 @@ impl Prism {
         }
     }
     pub fn interactive(&self) -> bool {
-        if self.board.visible() {
+        if self.board.visible() && !HOME.hit(self.mouse) {
             self.board.interactive(self.mouse)
         } else {
             self.button().is_some()
@@ -212,7 +212,7 @@ impl Prism {
         self.game.action();
     }
     pub fn click(&mut self, touch: bool) -> bool {
-        if self.board.visible() {
+        if self.board.visible() && !HOME.hit(self.mouse) {
             self.board.click(self.mouse);
             return false;
         }
@@ -335,14 +335,10 @@ impl Prism {
             .prism(w, h, Vec2::new(LEFT, TOP), Vec2::new(RIGHT, FLOOR));
         visuals::field(&mut s, g);
         s.mask_sides();
-        s.layers.popup = if self.board.visible() || g.phase == Phase::Paused {
+        s.layers.popup = if self.board.visible() || self.paused() || self.over() {
             Some(crate::leaderboard::PANEL)
-        } else if g.phase != Phase::Playing {
-            Some(if g.phase == Phase::Ready {
-                [305., 490., 334., 96.]
-            } else {
-                [249., 315., 446., 183.]
-            })
+        } else if g.phase == Phase::Ready {
+            Some([305., 490., 334., 96.])
         } else {
             None
         };
@@ -527,7 +523,6 @@ fn overlay(f: &Fonts, h: &Hud, board: &Board) -> tiny_skia::Pixmap {
         42.,
         if h.muted { "FX off" } else { "FX on" },
     );
-    HOME.draw(&mut c, h.hover == Some(Button::Home));
     c.text(
         font,
         &format!(
@@ -565,65 +560,49 @@ fn overlay(f: &Fonts, h: &Hud, board: &Board) -> tiny_skia::Pixmap {
         );
         c.text(font, controls, MID, 783., 14., DIM, 0.3);
     }
-    if !board.visible() {
-        match h.phase {
-            Phase::Ready => {
-                let notice = if h.clear_bonus > 0 {
-                    Some(format!("Court clear   +{}", h.clear_bonus))
-                } else if h.lives < 3 {
-                    Some(if h.lives == 1 {
-                        "Last ball".into()
-                    } else {
-                        "Two balls left".into()
-                    })
-                } else {
-                    None
-                };
-                let extra = if notice.is_some() { 38. } else { 0. };
-                let box_rect = rounded(MID - 161., 534. - extra, 322., 46. + extra, 23.);
-                c.fill(&box_rect, INK, 243);
-                c.stroke(&box_rect, 1.5, ICE, 230);
-                if let Some(text) = notice {
-                    c.text(font, &text, MID, 522., 22., ICE, 0.3);
-                }
-                c.text(
-                    font,
-                    h.prompts.choose(
-                        "Click or press Space to serve",
-                        "Serve   ·   A",
-                        "Tap Serve below",
-                    ),
-                    MID,
-                    557.,
-                    18.,
-                    WHITE,
-                    0.1,
-                );
-            }
-            Phase::Over => {
-                c.fill(&rounded(LEFT, TOP, RIGHT - LEFT, FLOOR - TOP, 0.), INK, 152);
-                let panel = rounded(MID - 217., 321., 434., 171., 20.);
-                c.fill(&panel, INK, 251);
-                c.stroke(&panel, 2., ICE, 255);
-                c.text(font, "GAME OVER", MID, 370., 34., WHITE, 2.);
-                let hot = match h.hover {
-                    Some(Button::Action) => Some(false),
-                    Some(Button::Quit) => Some(true),
-                    _ => None,
-                };
-                crate::pause::EndButtons::PRISM.draw(&mut c, f, h.prompts, ICE, hot);
-            }
-            Phase::Playing | Phase::Paused => {}
+    if !board.visible() && h.phase == Phase::Ready {
+        let notice = if h.clear_bonus > 0 {
+            Some(format!("Court clear   +{}", h.clear_bonus))
+        } else if h.lives < 3 {
+            Some(if h.lives == 1 {
+                "Last ball".into()
+            } else {
+                "Two balls left".into()
+            })
+        } else {
+            None
+        };
+        let extra = if notice.is_some() { 38. } else { 0. };
+        let box_rect = rounded(MID - 161., 534. - extra, 322., 46. + extra, 23.);
+        c.fill(&box_rect, INK, 243);
+        c.stroke(&box_rect, 1.5, ICE, 230);
+        if let Some(text) = notice {
+            c.text(font, &text, MID, 522., 22., ICE, 0.3);
         }
+        c.text(
+            font,
+            h.prompts.choose(
+                "Click or press Space to serve",
+                "Serve   ·   A",
+                "Tap Serve below",
+            ),
+            MID,
+            557.,
+            18.,
+            WHITE,
+            0.1,
+        );
     }
-    board.draw(
-        &mut c,
-        f,
-        "PRISM BREAK",
-        "COURT",
-        h.phase == Phase::Paused,
-        h.prompts,
-    );
+    let round = matches!(h.phase, Phase::Paused | Phase::Over).then(|| {
+        let hot = match h.hover {
+            Some(Button::Action | Button::Pause) => Some(false),
+            Some(Button::Quit) => Some(true),
+            _ => None,
+        };
+        crate::leaderboard::Round::scored(h.phase == Phase::Paused, h.score, "Court", h.stage, hot)
+    });
+    board.draw(&mut c, f, "PRISM BREAK", "COURT", round, h.prompts);
+    HOME.draw(&mut c, h.hover == Some(Button::Home));
     c.img
 }
 
@@ -658,7 +637,7 @@ mod tests {
         assert_ne!(p.lights.selection(), second);
         let restart = p.lights.selection();
         p.game.phase = Phase::Over;
-        p.pointer(vec2(MID - 102., 438.), false);
+        p.pointer(vec2(480., 669.), false);
         p.click(false);
         assert_ne!(p.lights.selection(), restart);
     }
@@ -690,7 +669,7 @@ mod tests {
         p.slide(0.);
         assert_eq!(p.game.target, None);
         p.game.phase = Phase::Over;
-        p.pointer(vec2(MID + 102., 438.), true);
+        p.pointer(vec2(720., 669.), true);
         assert!(p.click(true));
         assert_eq!(p.game.phase, Phase::Ready);
     }

@@ -605,6 +605,9 @@ mod tests {
             let pause = Vec3::new(520. * width / 1200., y + 361. * width / 1200., z);
             let (p, control) = layout.hit(eye, pause - eye).unwrap();
             assert!(control && p.distance(Vec2::new(1120., 39.)) < 0.01);
+            let home = Vec3::new(-564. * width / 1200., y + 352. * width / 1200., z);
+            let (p, control) = layout.hit(eye, home - eye).unwrap();
+            assert!(control && crate::launcher::HOME.hit(p));
             assert!(layout.hit(eye, Vec3::NEG_Y).is_none());
             preview.frame(
                 &gpu,

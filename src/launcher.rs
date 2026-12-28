@@ -799,7 +799,7 @@ mod tests {
         }
     }
     #[test]
-    fn home_pauses_play_and_respects_modal_input() {
+    fn home_pauses_play_and_preserves_pending_scores() {
         let home = vec2(36., 48.);
         let mut patrol = shooter::Patrol::preview("battle", 1, None);
         patrol.pointer(vec2(120., 45.));
@@ -819,12 +819,12 @@ mod tests {
         prism.key(KeyCode::Space, true);
         prism.pointer(vec2(1120., 719.), false);
         assert!(!prism.interactive());
-        prism.pointer(vec2(1055., 719.), false);
+        prism.pointer(home, false);
         assert!(prism.interactive() && prism.click(false) && prism.paused());
 
         let mut initials = shooter::Patrol::preview("initials", 1, None);
         initials.pointer(home);
-        assert!(!initials.mouse(true));
+        assert!(initials.interactive() && initials.mouse(true));
         assert!(initials.board.visible());
 
         let mut cards = solitaire::preview(&[]);

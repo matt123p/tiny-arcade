@@ -155,16 +155,14 @@ impl Patrol {
         let p = self.mouse;
         if crate::launcher::HOME.hit(p) {
             Some(Button::Arcade)
+        } else if self.paused() || self.over() {
+            crate::pause::button(p, Button::Start, Button::Quit)
         } else if hit(p, 446., 43., 158., 70.) {
             Some(Button::Scores)
         } else if hit(p, 1010., 45., 110., 42.) {
             Some(Button::Mute)
         } else if self.game.phase == Phase::Playing && hit(p, 1129., 45., 92., 42.) {
             Some(Button::Pause)
-        } else if self.paused() {
-            crate::pause::button(p, Button::Start, Button::Quit)
-        } else if self.over() {
-            crate::pause::EndButtons::NOVA.button(p, Button::Start, Button::Quit)
         } else if self.game.phase == Phase::Ready && hit(p, 600., 505., 252., 50.) {
             Some(Button::Start)
         } else {
@@ -172,7 +170,7 @@ impl Patrol {
         }
     }
     pub fn interactive(&self) -> bool {
-        if self.board.visible() {
+        if self.board.visible() && !crate::launcher::HOME.hit(self.mouse) {
             return self.board.interactive(self.mouse);
         }
         self.button().is_some()
@@ -188,7 +186,7 @@ impl Patrol {
             self.game.controls.target = None;
             return false;
         }
-        if self.board.visible() {
+        if self.board.visible() && !crate::launcher::HOME.hit(self.mouse) {
             self.board.click(self.mouse);
             return false;
         }
@@ -321,7 +319,7 @@ impl Patrol {
         }
         let mut s = self.lights.nova(w, h);
         visuals::field(&mut s, g);
-        s.layers.popup = if self.board.visible() || g.phase == Phase::Paused {
+        s.layers.popup = if self.board.visible() || matches!(g.phase, Phase::Paused | Phase::Over) {
             Some(crate::leaderboard::PANEL)
         } else if g.phase != Phase::Playing {
             Some([302., 378., 596., 178.])
@@ -406,7 +404,7 @@ mod tests {
         assert_ne!(p.lights.selection(), second);
         let restart = p.lights.selection();
         p.game.phase = Phase::Over;
-        p.pointer(vec2(498., 505.));
+        p.pointer(vec2(480., 669.));
         p.mouse(true);
         assert_ne!(p.lights.selection(), restart);
     }

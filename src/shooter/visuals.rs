@@ -359,7 +359,6 @@ pub(super) fn overlay(f: &Fonts, h: &Hud, best: u32, board: &crate::leaderboard:
         c.poly(&[(x, 43.), (x + 14., 67.), (x, 62.), (x - 14., 67.)], color);
         c.poly(&[(x, 49.), (x + 3., 59.), (x - 3., 59.)], INK);
     }
-    crate::launcher::HOME.draw(&mut c, h.hover == Some(Button::Arcade));
     for (button, x, w, text) in [
         (
             Button::Mute,
@@ -379,28 +378,12 @@ pub(super) fn overlay(f: &Fonts, h: &Hud, best: u32, board: &crate::leaderboard:
         c.text(&f.sans, text, x, 45., 16., WHITE, 0.);
     }
 
-    if matches!(h.phase, Phase::Ready | Phase::Over) {
-        if h.phase != Phase::Ready {
-            c.fill(&rounded(0., 86., 1200., 665., 0.), INK, 128);
-        }
+    if h.phase == Phase::Ready {
         let panel = rounded(306., 382., 588., 170., 24.);
         c.fill(&panel, 0x101335, 249);
         c.stroke(&panel, 1.7, 0x9f8bff, 210);
-        let (title, desc) = match h.phase {
-            Phase::Ready => (
-                "NOVA PATROL",
-                "Defend the pink line. Catch gold diamonds for triple fire.",
-            ),
-            Phase::Over => (
-                "GAME OVER",
-                if h.lives == 0 {
-                    "Your last ship was destroyed."
-                } else {
-                    "The fleet crossed the line."
-                },
-            ),
-            Phase::Playing | Phase::Paused => unreachable!(),
-        };
+        let title = "NOVA PATROL";
+        let desc = "Defend the pink line. Catch gold diamonds for triple fire.";
         let t = c.t;
         c.t = t
             .pre_translate(600., 419.)
@@ -410,34 +393,25 @@ pub(super) fn overlay(f: &Fonts, h: &Hud, best: u32, board: &crate::leaderboard:
         }
         c.t = t;
         c.text(&f.sans, desc, 600., 461., 17., 0xc8d4ff, 0.);
-        if h.phase == Phase::Over {
-            let hot = match h.hover {
-                Some(Button::Start) => Some(false),
-                Some(Button::Quit) => Some(true),
-                _ => None,
-            };
-            crate::pause::EndButtons::NOVA.draw(&mut c, f, h.prompts, ICE, hot);
-        } else {
-            c.fill(
-                &rounded(474., 480., 252., 50., 15.),
-                if h.hover == Some(Button::Start) {
-                    WHITE
-                } else {
-                    ICE
-                },
-                255,
-            );
-            c.text(
-                &f.sans,
-                &h.prompts.action("Launch"),
-                600.,
-                505.,
-                18.,
-                INK,
-                0.,
-            );
-        }
-    } else if h.clear {
+        c.fill(
+            &rounded(474., 480., 252., 50., 15.),
+            if h.hover == Some(Button::Start) {
+                WHITE
+            } else {
+                ICE
+            },
+            255,
+        );
+        c.text(
+            &f.sans,
+            &h.prompts.action("Launch"),
+            600.,
+            505.,
+            18.,
+            INK,
+            0.,
+        );
+    } else if h.clear && h.phase == Phase::Playing {
         c.text(
             &f.sans,
             &format!("WAVE CLEAR   +{}", 500 * h.wave),
@@ -462,13 +436,29 @@ pub(super) fn overlay(f: &Fonts, h: &Hud, best: u32, board: &crate::leaderboard:
         );
         c.text(&f.sans, controls, 600., 776., 15., 0xd4d7ff, 0.);
     }
-    board.draw(
-        &mut c,
-        f,
-        "NOVA PATROL",
-        "WAVE",
-        h.phase == Phase::Paused,
-        h.prompts,
-    );
+    let round = matches!(h.phase, Phase::Paused | Phase::Over).then(|| {
+        let hot = match h.hover {
+            Some(Button::Start) => Some(false),
+            Some(Button::Quit) => Some(true),
+            _ => None,
+        };
+        let mut round = crate::leaderboard::Round::scored(
+            h.phase == Phase::Paused,
+            h.score,
+            "Wave",
+            h.wave,
+            hot,
+        );
+        if h.phase == Phase::Over {
+            round.summary.push_str(if h.lives == 0 {
+                "     ·     Last ship lost"
+            } else {
+                "     ·     Fleet crossed the line"
+            });
+        }
+        round
+    });
+    board.draw(&mut c, f, "NOVA PATROL", "WAVE", round, h.prompts);
+    crate::launcher::HOME.draw(&mut c, h.hover == Some(Button::Arcade));
     c.img
 }

@@ -81,10 +81,9 @@ pub struct Scene {
     // A tabletop keeps solid models separate from the artwork under their feet.
     pub model_mesh: Option<Vec<WorldVertex>>,
     // Split views share the same world vertices. The HUD follows in screen space.
-    pixels: Vec2,
     world_end: u32,
     cameras: Vec<[f32; 3]>,
-    clips: Vec<[u32; 4]>,
+    clips: Vec<[Vec2; 2]>,
     vertices: Vec<Vertex>,
     level_depth: bool,
     stereo_mm: f32,
@@ -111,7 +110,6 @@ impl Scene {
             stereo_mm: 0.,
             playfield_lights: vec![],
             extent: extent(w, h),
-            pixels: vec2(w as f32, h as f32),
             world_end: 0,
             cameras: vec![[0., 0., 1.]],
             clips: Vec::new(),
@@ -213,7 +211,6 @@ impl Scene {
             stereo_mm: 0.,
             playfield_lights: vec![],
             extent: extent(w, h),
-            pixels: vec2(w as f32, h as f32),
             world_end: 0,
             cameras: vec![[0., 0., 1.]],
             clips: Vec::new(),
@@ -513,16 +510,22 @@ impl Scene {
         let origin = vec2(600., 400.);
         let offset = ((center - origin) - (focus - origin) * zoom) * vec2(2., -2.) / self.extent;
         self.cameras.push([offset.x, offset.y, zoom]);
-        let pixels = self.pixels;
-        let screen = |p: Vec2| {
-            ((0.5 + (p - origin) / self.extent) * pixels)
-                .round()
-                .clamp(Vec2::ZERO, pixels)
-        };
-        let min = screen(center - size * 0.5);
-        let span = screen(center + size * 0.5) - min;
+        // The touch controls can resize the canvas while a transition is
+        // still drawing the previous scene. Keep its clips in viewport units.
+        let screen =
+            |p: Vec2| (Vec2::splat(0.5) + (p - origin) / self.extent).clamp(Vec2::ZERO, Vec2::ONE);
         self.clips
-            .push([min.x as u32, min.y as u32, span.x as u32, span.y as u32]);
+            .push([screen(center - size * 0.5), screen(center + size * 0.5)]);
+    }
+
+    fn pixel_clips(&self, [w, h]: [u32; 2]) -> impl Iterator<Item = [u32; 4]> {
+        let pixels = vec2(w as f32, h as f32);
+        self.clips.iter().map(move |&[min, max]| {
+            // Round shared edges before subtracting so adjacent views meet.
+            let start = (min * pixels).round().as_uvec2();
+            let span = (max * pixels).round().as_uvec2() - start;
+            [start.x, start.y, span.x, span.y]
+        })
     }
 
     /// Reuse part of the painted background as a flat, translucent decal.
@@ -794,6 +797,7 @@ pub struct Gpu {
     loaded: Option<Theme>,
     cameras: gpu::Buffer,
     buffer: gpu::Buffer,
+    target_size: [u32; 2],
     color: gpu::TextureView,
     depth: gpu::TextureView,
     pub format: gpu::TextureFormat,
@@ -1046,6 +1050,7 @@ impl Gpu {
             loaded: None,
             cameras,
             buffer,
+            target_size: [w, h],
             color,
             depth,
             format,
@@ -1078,6 +1083,7 @@ impl Gpu {
     }
     pub fn resize_targets(&mut self, w: u32, h: u32) {
         (self.color, self.depth) = targets(&self.device, w, h, self.format);
+        self.target_size = [w, h];
     }
 
     // Back pairs stay resident so a gallery selection can animate immediately.
@@ -1268,7 +1274,7 @@ impl Gpu {
             pass.set_vertex_buffer(0, self.buffer.slice(..));
             // VR can draw the HUD in a separate pass. Apply the cameras only to the world.
             if range.start < scene.world_end {
-                for (i, &[x, y, w, h]) in scene.clips.iter().enumerate() {
+                for (i, [x, y, w, h]) in scene.pixel_clips(self.target_size).enumerate() {
                     if w == 0 || h == 0 {
                         continue;
                     }
@@ -1276,7 +1282,7 @@ impl Gpu {
                     pass.set_vertex_buffer(1, self.cameras.slice((i as u64 + 1) * 12..));
                     pass.draw(range.start..scene.world_end.min(range.end), 0..1);
                 }
-                pass.set_scissor_rect(0, 0, scene.pixels.x as u32, scene.pixels.y as u32);
+                pass.set_scissor_rect(0, 0, self.target_size[0], self.target_size[1]);
             }
             if range.end > scene.world_end {
                 pass.set_vertex_buffer(1, self.cameras.slice(..));
@@ -1395,6 +1401,22 @@ mod tests {
     }
 
     #[test]
+    fn cached_race_clips_fit_after_the_touch_controls_resize() {
+        let mut scene = Scene::arcade(960, 640, true);
+        for x in [300., 900.] {
+            scene.camera(vec2(x, 416.), vec2(600., 675.), Vec2::ZERO, 1.);
+        }
+        for [w, h] in [[960, 640], [870, 580], [639, 426]] {
+            let mut views = scene.pixel_clips([w, h]);
+            let [left, top, width, height] = views.next().unwrap();
+            let [right, y, remaining, rows] = views.next().unwrap();
+            assert_eq!((left, width, right + remaining), (0, right, w));
+            assert_eq!((top, height), (y, rows));
+            assert!(width > 0 && height > 0 && top + height <= h);
+        }
+    }
+
+    #[test]
     #[ignore = "needs a graphics adapter"]
     fn rally_views_are_clipped_and_share_the_world_mesh() {
         let gpu =
@@ -1406,9 +1428,10 @@ mod tests {
             assert_eq!(scene.cameras.len(), count + 1);
             assert!(scene.fits_vertex_buffer());
             assert!(scene.world_end > 0 && scene.world_end < scene.vertices.len() as u32);
-            for (i, &[x, y, w, h]) in scene.clips.iter().enumerate() {
+            let clips: Vec<_> = scene.pixel_clips([1200, 800]).collect();
+            for (i, &[x, y, w, h]) in clips.iter().enumerate() {
                 assert!(w > 0 && h > 0 && x + w <= 1200 && y + h <= 800);
-                for &[a, b, c, d] in &scene.clips[..i] {
+                for &[a, b, c, d] in &clips[..i] {
                     assert!(x >= a + c || a >= x + w || y >= b + d || b >= y + h);
                 }
             }
