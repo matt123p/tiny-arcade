@@ -235,7 +235,8 @@ A glancing hit on a rail or bumper puts sidespin on the ball. That spin can chan
 
 Ease off near the flag to let the ball roll over the rim and drop into the cup. A fast ball can roll straight over the cup, and a putt that catches the edge needs to arrive more slowly than one down the middle. Hard banks can come off the rail a little faster or slower each time. A soft bank gives you a more predictable rebound.
 
-- **Mouse or touch** — Drag from the ball toward your target. Drag farther for more power. Release to putt, or drag back to the ball to cancel.
+- **Touch** — Start anywhere on the playfield and [pull back to aim](docs/GolfTouch.png). The ball travels opposite your pull. Pull farther for more power, then lift your finger to putt. Slide back to your starting point to cancel.
+- **Mouse** — Drag from the ball toward your target. Drag farther for more power. Release to putt, or drag back to the ball to cancel.
 - **Keyboard or gamepad** — Choose a course with left or right and press Enter or A. Aim with left and right, adjust power with up and down, then press Space or A to putt. The yellow dots and power bar grow with shot strength.
 - **VR** — Use the left stick to aim and adjust power. The dotted guide follows the ramp and the bar beside the putter shows shot strength. Squeeze the right trigger to putt. Once the ball settles, the view briefly fades and you land beside it in a ring of sparks. Hold the left trigger, point at the ground and release to teleport to the cyan marker. Hold X and use the stick to walk. Press Y to return to the ball. On Index, use left A and left B for walking and returning. The red flag marks your current hole.
 - **Scorecard** — Press Esc, Start or right B to pause. Choose Resume, restart the round with R, or return to the course picker with C. M toggles effects.

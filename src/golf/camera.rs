@@ -54,7 +54,7 @@ impl Follow {
     // and passing animals. Only change the destination here. Flight is clocked
     // by the simulation, and aiming always uses the actual eye position.
     pub(super) fn check_view(g: &mut Golf, world: &world::World) {
-        if g.top || g.vr || g.drag || g.phase != Phase::Play {
+        if g.top || g.vr || g.drag.is_some() || g.phase != Phase::Play {
             return;
         }
         if g.in_tunnel() || g.in_portal() || g.delay > 0. {
@@ -115,7 +115,7 @@ impl Follow {
     }
 
     pub(super) fn advance(g: &mut Golf) {
-        if g.drag {
+        if g.drag.is_some() {
             return;
         }
         let target = Self::target(g);

@@ -105,7 +105,6 @@ struct Arcade {
     fullscreen_pressed: bool,
     fullscreen: Option<bool>,
     mouse: Vec2,
-    #[cfg(target_arch = "wasm32")]
     touch_id: Option<u64>,
     #[cfg(target_arch = "wasm32")]
     control_mode: &'static str,
@@ -182,7 +181,6 @@ impl Arcade {
             fullscreen_pressed: false,
             fullscreen: None,
             mouse: Vec2::splat(-500.),
-            #[cfg(target_arch = "wasm32")]
             touch_id: None,
             #[cfg(target_arch = "wasm32")]
             control_mode: "",
@@ -586,7 +584,13 @@ impl Arcade {
                     self.rally.pointer(self.mouse);
                 }
             }
-            Screen::Golf if !right && self.golf.click(down) => self.switch(Screen::Launcher),
+            Screen::Golf if !right => {
+                if !down {
+                    self.golf.release();
+                } else if self.golf.press(self.touch_id.is_some()) {
+                    self.switch(Screen::Launcher);
+                }
+            }
             Screen::Reef if down && self.reef.click(right) => self.switch(Screen::Launcher),
             Screen::Pinball if self.pinball.click(right, down) => self.switch(Screen::Launcher),
             Screen::Prism if !right && down && self.prism.click() => self.switch(Screen::Launcher),
@@ -1224,6 +1228,7 @@ impl ApplicationHandler<Ready> for App {
                     }
                 }
                 if !focus && t.screen == Screen::Golf {
+                    t.touch_id = None;
                     t.golf.pause()
                 }
                 if !focus && t.screen == Screen::Reef {
@@ -1246,6 +1251,12 @@ impl ApplicationHandler<Ready> for App {
                 }
             }
             WindowEvent::Resized(size) if size.width > 0 && size.height > 0 => t.configure(),
+            // Some touchscreens also send mouse events for the same finger.
+            WindowEvent::CursorMoved { .. } | WindowEvent::MouseInput { .. }
+                if t.screen == Screen::Golf && t.touch_id.is_some() =>
+            {
+                return;
+            }
             WindowEvent::CursorMoved { position, .. } => {
                 #[cfg(not(target_arch = "wasm32"))]
                 {
@@ -1253,8 +1264,11 @@ impl ApplicationHandler<Ready> for App {
                 }
                 t.move_pointer(position);
             }
-            #[cfg(target_arch = "wasm32")]
-            WindowEvent::Touch(touch) => {
+            WindowEvent::Touch(touch)
+                if cfg!(target_arch = "wasm32")
+                    || t.screen == Screen::Golf
+                    || t.touch_id.is_some() =>
+            {
                 use winit::event::TouchPhase::*;
                 // Only one finger owns the playfield. The joystick and action
                 // buttons capture their own pointers outside the canvas.
@@ -1265,6 +1279,9 @@ impl ApplicationHandler<Ready> for App {
                     return;
                 }
                 if touch.phase == Cancelled {
+                    if t.screen == Screen::Golf {
+                        t.golf.cancel_drag();
+                    }
                     t.pointer(Vec2::splat(-500.));
                 } else {
                     t.move_pointer(touch.location);

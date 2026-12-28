@@ -35,6 +35,16 @@ enum Phase {
     Sunk,
     Result,
 }
+// Logical screen pixels. Even the overhead tee has room for a full pull.
+const DEAD_ZONE: f32 = 12.;
+const FULL_PULL: f32 = 160.;
+
+#[derive(Clone, Copy)]
+enum Drag {
+    Mouse,
+    Pull { origin: Vec2, aim: f32, power: f32 },
+}
+
 #[cfg_attr(test, derive(Clone))]
 pub struct Golf {
     course: usize,
@@ -67,7 +77,7 @@ pub struct Golf {
     rebounds: fastrand::Rng,
     inside: u32,
     mouse: Vec2,
-    drag: bool,
+    drag: Option<Drag>,
     held: [bool; 4],
     walk: bool,
     eye: Vec2,
@@ -117,7 +127,7 @@ impl Golf {
             rebounds: fastrand::Rng::new(),
             inside: 0,
             mouse: Vec2::ZERO,
-            drag: false,
+            drag: None,
             held: [false; 4],
             walk: false,
             eye: Vec2::ZERO,
@@ -138,7 +148,7 @@ impl Golf {
         self.held = [false; 4];
         self.walk = false;
         self.teleport = None;
-        self.drag = false;
+        self.cancel_drag();
         self.dirty = true;
     }
     pub fn quit(&mut self) {
@@ -372,7 +382,7 @@ impl Golf {
         if self.walk {
             self.eye = (self.eye + axis.clamp_length_max(1.) * STEP * 4.)
                 .clamp(vec2(-14., -4.), vec2(14., 48.))
-        } else if self.ready() && !self.drag {
+        } else if self.ready() && self.drag.is_none() {
             self.aim += axis.x * STEP * 1.35;
             self.power = (self.power + axis.y * STEP * 0.5).clamp(0.05, 1.)
         }
@@ -628,11 +638,35 @@ impl Golf {
         if old != self.target() {
             self.dirty = true
         }
-        if self.drag && self.ready() {
-            let flat = Camera::new(self).aim_point(p, &self.hole);
-            self.aim = (flat.x - self.ball.x).atan2(flat.y - self.ball.y);
-            self.power = (flat.distance(self.ball) / 4.).clamp(0.05, 1.)
+        if !self.ready() {
+            return;
         }
+        let Some(drag) = self.drag else { return };
+        let camera = Camera::new(self);
+        let target = match drag {
+            Drag::Mouse => {
+                let target = camera.aim_point(p, &self.hole);
+                self.power = (target.distance(self.ball) / 4.).clamp(0.05, 1.);
+                target
+            }
+            Drag::Pull { origin, aim, power } => {
+                let pull = origin - p;
+                let length = pull.length();
+                if length <= DEAD_ZONE {
+                    self.aim = aim;
+                    self.power = power;
+                    return;
+                }
+                self.power = ((length - DEAD_ZONE) / (FULL_PULL - DEAD_ZONE)).clamp(0.05, 1.);
+                // Project the opposite direction from the ball, even if the
+                // finger started elsewhere. Keep the projection distance
+                // fixed so adjusting strength on a slope cannot change aim.
+                let ahead = camera.screen(self.ball_center()) + pull / length * FULL_PULL;
+                camera.aim_point(ahead, &self.hole)
+            }
+        };
+        let delta = target - self.ball;
+        self.aim = delta.x.atan2(delta.y);
     }
     fn target(&self) -> Option<KeyCode> {
         use KeyCode::*;
@@ -676,22 +710,39 @@ impl Golf {
     pub fn interactive(&self) -> bool {
         self.target().is_some() || (self.ready() && (100.0..700.).contains(&self.mouse.y))
     }
-    pub fn click(&mut self, down: bool) -> bool {
-        if down {
-            if let Some(k) = self.target() {
-                return self.key(k, true);
-            }
-            if self.ready() && (100.0..700.).contains(&self.mouse.y) {
-                self.drag = true;
-                self.pointer(self.mouse)
-            }
-        } else if self.drag {
-            self.drag = false;
-            if self.mouse.distance(self.ball_screen()) > 12. {
-                self.shoot()
-            }
+    pub fn press(&mut self, touch: bool) -> bool {
+        if let Some(k) = self.target() {
+            return self.key(k, true);
+        }
+        if self.ready() && (100.0..700.).contains(&self.mouse.y) {
+            self.drag = Some(if touch {
+                Drag::Pull {
+                    origin: self.mouse,
+                    aim: self.aim,
+                    power: self.power,
+                }
+            } else {
+                Drag::Mouse
+            });
+            self.pointer(self.mouse);
         }
         false
+    }
+    pub fn release(&mut self) {
+        let origin = match self.drag.take() {
+            Some(Drag::Mouse) => self.ball_screen(),
+            Some(Drag::Pull { origin, .. }) => origin,
+            None => return,
+        };
+        if self.mouse.distance(origin) > DEAD_ZONE {
+            self.shoot();
+        }
+    }
+    pub fn cancel_drag(&mut self) {
+        if let Some(Drag::Pull { aim, power, .. }) = self.drag.take() {
+            self.aim = aim;
+            self.power = power;
+        }
     }
     pub fn key(&mut self, key: KeyCode, down: bool) -> bool {
         use KeyCode::*;
@@ -715,7 +766,7 @@ impl Golf {
                 ArrowDown | KeyS => self.held[3] = down,
                 KeyV | KeyX if down && !self.vr => {
                     self.top = !self.top;
-                    self.drag = false;
+                    self.cancel_drag();
                     self.dirty = true;
                 }
                 KeyX if self.vr => {
@@ -723,7 +774,7 @@ impl Golf {
                     self.hop = 0.;
                 }
                 KeyY if down => self.recall(),
-                Space | Enter if down => self.shoot(),
+                Space | Enter if down && self.drag.is_none() => self.shoot(),
                 KeyP | Escape if down => self.pause(),
                 _ => {}
             }

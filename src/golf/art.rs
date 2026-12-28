@@ -246,7 +246,7 @@ impl Golf {
                 "Tap the arrows to choose a course    •    Finish in the fewest strokes",
             )
         } else {
-            gpu.prompts.choose("Drag toward target    •    Left / right aim    •    Up / down power    •    Space putt    •    V view    •    Esc pause","Stick left / right to aim    •    Up / down for power    •    A to putt    •    X to switch views    •    Start to pause","Drag toward the target and release    •    Drag farther for a stronger putt")
+            gpu.prompts.choose("Drag toward target    •    Left / right aim    •    Up / down power    •    Space putt    •    V view    •    Esc pause","Stick left / right to aim    •    Up / down for power    •    A to putt    •    X to switch views    •    Start to pause","Pull back anywhere to aim    •    Pull farther for power    •    Release to putt")
         };
         c.text(&f.sans, controls, 600., 772., 17., PAPER, 0.);
         gpu.circuit(&c.img);
@@ -356,6 +356,27 @@ impl Golf {
             scene.beam(ball, ball, 7., 405., 0xffffff);
         }
         if self.ready() {
+            // Show the pull on the finger's side of the starting point.
+            // Leave the ball and its projected line of play unobstructed.
+            if let Some(Drag::Pull { origin, .. }) = self.drag {
+                let pull = (self.mouse - origin).clamp_length_max(FULL_PULL);
+                let length = pull.length();
+                if length > DEAD_ZONE {
+                    let dir = pull / length;
+                    let tip = origin + dir * 20.;
+                    let grip = origin + pull;
+                    if length > 30. {
+                        scene.beam(tip, grip, 7., 450., INK);
+                        scene.beam(tip, grip, 3., 451., GOLD);
+                        for side in [-1., 1.] {
+                            let wing = tip + dir * 10. + dir.perp() * 8. * side;
+                            scene.beam(tip, wing, 4., 452., GOLD);
+                        }
+                    }
+                    scene.beam(grip, grip, 18., 453., INK);
+                    scene.beam(grip, grip, 11., 454., GOLD);
+                }
+            }
             // The dotted line may be clipped by a nearby rail.
             let a = vec2(466., 681.);
             let b = vec2(734., 681.);

@@ -42,6 +42,7 @@
 
 ### Mini-Golf
 
+- On touchscreens, pull back anywhere on the green and lift your finger to putt. A longer pull gives the shot more power.
 - Finish nine holes with 45 balls in 4 minutes 30 seconds. A putt in motion can still finish when the clock reaches zero.
 - Scenery now hides the ball in both desktop and VR views. The side camera flies around obstacles and heads for the exit halfway through a covered passage. Watch the ball drop into a recessed cup. In VR, a quick fade takes you to the ball once it stops.
 - The side camera ignores passing animals. Warp rings pull the ball below a sliding door, then the camera flies to the exit to catch the launch.

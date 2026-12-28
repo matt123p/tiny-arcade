@@ -61,9 +61,9 @@ fn roll_and_return_follow_the_settled_ball() {
 fn pause_freezes_the_shot_and_cancels_pointer_capture() {
     let mut g = play(0, 0);
     g.pointer(g.ball_screen() + vec2(240., 0.));
-    g.click(true);
+    g.press(false);
     g.pause();
-    g.click(false);
+    g.release();
     assert_eq!(g.total(), 0);
     g.key(Enter, true);
     g.key(Space, true);
@@ -299,23 +299,23 @@ fn every_hole_can_be_sunk_at_par() {
 fn menu_wraps_and_pointer_plays_one_stroke() {
     let mut g = Golf::new();
     g.pointer(vec2(159., 398.));
-    g.click(true);
-    g.click(false);
+    g.press(false);
+    g.release();
     assert_eq!(g.course, 9);
     g.key(ArrowRight, true);
     g.pointer(vec2(600., 671.));
-    g.click(true);
-    g.click(false);
+    g.press(false);
+    g.release();
     assert!(g.ready());
     let p = g.ball_screen();
     g.pointer(p);
-    g.click(true);
+    g.press(false);
     // Aim up the centre of the projected hillside, through the open sails.
     let target = g.ball + Vec2::Y * 3.2;
     g.pointer(Camera::new(&g).screen(target.extend(g.hole.surface(target).0 + R + 0.035)));
     assert!(g.aim.abs() < 0.001);
     assert!((g.power - 0.8).abs() < 0.001);
-    g.click(false);
+    g.release();
     assert_eq!(g.score[0], 1);
     g.tick(6., None);
     assert_eq!(g.n, 1);
@@ -1229,19 +1229,19 @@ fn switch_view_and_drag_in_both_projections() {
     for top in [true, false] {
         if top {
             g.pointer(vec2(1082., 670.));
-            g.click(true);
-            g.click(false);
+            g.press(false);
+            g.release();
         } else {
             g.key(KeyV, true);
         }
         assert_eq!(g.top, top);
         g.pointer(g.ball_screen());
-        g.click(true);
+        g.press(false);
         let target = g.ball + vec2(0.68, 2.9);
         g.pointer(Camera::new(&g).screen(target.extend(g.hole.surface(target).0 + R + 0.035)));
         assert!((g.direction() * g.power * 4. + g.ball).distance(target) < 0.001);
         g.pointer(g.ball_screen());
-        g.click(false);
+        g.release();
         assert_eq!(g.total(), 0);
     }
     g.key(KeyX, true);
@@ -1787,4 +1787,117 @@ fn play_a_full_portal_shot() {
         frame(&mut g);
     }
     assert!(g.motion.height > 0.);
+}
+
+#[test]
+fn touch_pulls_aim_from_the_ball_with_power_independent_of_view() {
+    for top in [false, true] {
+        let mut g = play(0, 0);
+        g.top = top;
+        let start = vec2(720., 360.);
+        let view = Camera::new(&g);
+        let target = g.ball + vec2(0.38, 1.5);
+        let line =
+            view.screen(target.extend(g.hole.surface(target).0 + R + 0.035)) - g.ball_screen();
+        let dir = line.normalize();
+        g.pointer(start);
+        g.press(true);
+        g.pointer(start - dir * (FULL_PULL + DEAD_ZONE) * 0.5);
+        assert!((g.power - 0.5).abs() < 0.001);
+        assert!(g.direction().dot((target - g.ball).normalize()) > 0.995);
+        let aim = g.direction();
+        g.tick(0.15, None);
+        assert_eq!(Camera::new(&g).eye, view.eye);
+        g.pointer(start - dir * 300.);
+        assert_eq!(g.power, 1.);
+        assert!(g.direction().distance(aim) < 0.001);
+        assert_eq!(g.total(), 0);
+        g.release();
+        assert_eq!(g.total(), 1);
+        assert!(g.velocity.distance(aim * 7.) < 0.001);
+        g.release();
+        assert_eq!(g.total(), 1);
+    }
+}
+
+#[test]
+fn touch_taps_cancelled_pulls_and_controls_never_putt() {
+    let mut g = play(0, 0);
+    let start = vec2(680., 420.);
+    let original = (g.aim, g.power);
+    let check_cancel = |g: &mut Golf, gesture: &dyn std::ops::Fn(&mut Golf)| {
+        g.pointer(start);
+        g.press(true);
+        gesture(g);
+        g.release();
+        assert_eq!(g.total(), 0);
+        assert_eq!((g.aim, g.power), original);
+        assert!(g.drag.is_none());
+    };
+    let pull = |g: &mut Golf| g.pointer(start - Vec2::X * 130.);
+    check_cancel(&mut g, &|g| g.pointer(start + vec2(3., 4.)));
+    check_cancel(&mut g, &|g| {
+        pull(g);
+        g.pointer(start);
+    });
+    check_cancel(&mut g, &|g| {
+        pull(g);
+        g.cancel_drag();
+    });
+    check_cancel(&mut g, &|g| {
+        pull(g);
+        g.key(KeyV, true);
+    });
+    check_cancel(&mut g, &|g| {
+        pull(g);
+        g.pause();
+    });
+    g.key(Enter, true);
+    g.pointer(vec2(1082., 670.));
+    g.press(true);
+    g.pointer(start);
+    g.release();
+    assert!(!g.top && g.ready() && g.total() == 0);
+}
+
+#[test]
+fn touch_pull_from_the_ball_putts_opposite_the_finger() {
+    let mut g = play(0, 0);
+    g.top = true;
+    let p = g.ball_screen();
+    g.pointer(p);
+    g.press(true);
+    g.pointer(p - Vec2::X * FULL_PULL);
+    g.release();
+    assert!(g.velocity.distance(Vec2::Y * 7.) < 0.001);
+    g.tick(0.25, None);
+    assert!(g.ball.y > g.hole.tee.y + 1.);
+}
+
+#[test]
+#[ignore = "needs a graphics adapter"]
+fn preview_touch_pull_in_both_views() {
+    use crate::{Gpu, prompts::Prompts};
+    let mut gpu =
+        futures_lite::future::block_on(Gpu::new(&wgpu::Instance::default(), None, 1200, 800));
+    gpu.prompts = Prompts::Touch;
+    for top in [false, true] {
+        let mut g = play(0, 0);
+        g.top = top;
+        let start = g.ball_screen();
+        let target = g.ball + Vec2::Y * 1.55;
+        let projected = Camera::new(&g).screen(target.extend(g.hole.surface(target).0 + R + 0.035));
+        g.pointer(start);
+        g.press(true);
+        g.pointer(start - (projected - start).normalize() * 145.);
+        for moment in ["pull", "putt"] {
+            let scene = g.render(&gpu, 1200, 800, false);
+            gpu.screenshot(scene, 1200, 800)
+                .save_png(format!("target/golf-touch-{moment}-{top}.png"))
+                .unwrap();
+            g.release();
+            g.tick(0.27, None);
+        }
+        assert_eq!(g.total(), 1);
+    }
 }
