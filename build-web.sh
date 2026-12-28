@@ -2,9 +2,9 @@
 set -eu
 cd "$(dirname "$0")"
 target=wasm32-unknown-unknown
-out=target/web
+out=${TINYARCADE_WEB_OUT:-target/web}
 # The CLI and the Rust crate must agree on the bindgen schema version.
-version=$(awk '/^name = "wasm-bindgen"$/ {getline; gsub(/"/, "", $3); print $3; exit}' Cargo.lock)
+version=$(awk '/^name = "wasm-bindgen"\r?$/ {getline; gsub(/["\r]/, "", $3); print $3; exit}' Cargo.lock)
 bindgen=wasm-bindgen
 if [ "$(wasm-bindgen --version 2>/dev/null || true)" != "wasm-bindgen $version" ]; then
     bindgen=target/web-tools/bin/wasm-bindgen
@@ -17,4 +17,8 @@ mkdir -p "$out/store"
 cp packaging/COPYRIGHT.txt "$out/store/"
 "$bindgen" --target web --no-typescript --out-dir "$out" "target/$target/release/tinyarcade.wasm"
 cp web/index.html web/privacy.html web/controls.js web/controls.css assets/DMSans.ttf assets/TinyArcade.ico CREDITS.md LICENSE COPYING THIRD-PARTY.txt assets/*OFL.txt "$out/"
-echo "Serve with python3 -m http.server 8080 --bind 127.0.0.1 --directory target/web"
+if [ "$out" = target/web ]; then
+    echo "Serve with python3 -m http.server 8080 --bind 127.0.0.1 --directory target/web"
+else
+    echo "Built Tiny Arcade in $out"
+fi

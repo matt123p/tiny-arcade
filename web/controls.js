@@ -157,6 +157,7 @@ export function installControls(canvas, setInputDevices, rallyDevices) {
     stick.classList.toggle('twin', mode === 'siege');
     stick.setAttribute('aria-label', mode === 'siege' ? 'Independent tank treads' : 'Joystick');
     if (mode === 'pinball') mapping[5] = mapping[7] = codes[2];
+    pad.classList.toggle('flippers', mode === 'pinball');
     buttons.forEach((button, i) => {
       // Puddle Dash uses the on-canvas Start button and only needs movement during play.
       button.hidden = !codes[i] || (mode === 'crossing' && i === 0);
@@ -187,6 +188,19 @@ export function installControls(canvas, setInputDevices, rallyDevices) {
     display();
   });
   dialog.addEventListener('close', () => { reset(); canvas.focus(); });
+  // Android Back follows the game's Escape handling, including pause menus.
+  window.addEventListener('arcade-back', event => {
+    if (dialog.open) {
+      dialog.close();
+    } else if (mode !== 'launcher') {
+      reset();
+      send('Escape', true);
+      send('Escape', false);
+    } else {
+      return;
+    }
+    event.preventDefault();
+  });
   controls.addEventListener('contextmenu', event => event.preventDefault());
   canvas.addEventListener('pointerdown', e => { if (e.isTrusted) cursor.hidden = true; });
   window.addEventListener('blur', reset);

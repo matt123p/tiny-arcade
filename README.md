@@ -1,16 +1,16 @@
 # Tiny Arcade
 
-**16 games · Windows, Linux & macOS · Web browsers · Seated VR on Windows & Linux**
+**16 games · Windows, Linux, macOS & Android · Web browsers · Seated VR on Windows & Linux**
 
 Tiny Arcade is a free, open-source collection of 16 games. Race up to three friends, chase a high score or settle in for a hand of [Solitaire](#tiny-arcade-solitaire).
 
 **[New in v1.1.0](changelog.md#v110)** — Race toy cars in [Pocket Rally](#pocket-rally), play 90 holes of [Mini-Golf](#mini-golf) or try ten [Pinball](#pinball) tables. Steer a tank in [Vector Siege](#vector-siege), roll through 36 courses in [Marble Drift](#marble-drift) or claim territory in [Flux Fence](#flux-fence).
 
-**[Play now in your browser](https://matt123p.github.io/tiny-arcade/)** · [Build the desktop app](#build-and-run) · [Set up VR](#seated-vr-on-windows-and-linux)
+**[Play now in your browser](https://matt123p.github.io/tiny-arcade/)** · [Android app](#android) · [Build the desktop app](#build-and-run) · [Set up VR](#seated-vr-on-windows-and-linux)
 
 [![Tiny Arcade launcher with all 16 games and the Enter VR button](docs/Launcher.png)](docs/Launcher.png)
 
-- **Play anywhere.** Jump straight in on a phone, tablet or computer with no install. The desktop app works offline, soundtrack included.
+- **Play anywhere.** Jump straight in on a phone, tablet or computer with no install. The desktop and Android apps work offline, soundtrack included.
 - **Step inside the arcade.** In VR, play Solitaire at a desk overlooking the water or climb through eight changing landscapes in Acorn Ascent. Use motion controllers or stick with your gamepad.
 - **Make the top ten.** Chase a new personal best across twelve arcade games, then put your three initials on the local high-score table.
 - **Play your way.** Grab a controller, use a keyboard and mouse or tap the on-screen joystick. Switch games mid-deal and Solitaire will keep your place.
@@ -160,6 +160,30 @@ cargo run --release --locked
 ```
 
 To play again, run `./target/release/tinyarcade` from the repository root.
+
+### Android
+
+Tiny Arcade runs on Android 8.0 or later with an up-to-date Android System WebView and WebGL 2. The APK bundles the same Rust and WebAssembly game as the browser edition, including all 16 games and their audio. It needs no internet permission. Scores, settings and Solitaire saves stay in the app, separate from your browser.
+
+Tap a tile to play. Rotate for a wider playfield with controls on either side. In Pinball, hold **Launch** and release to shoot, then use one thumb per flipper. Android **Back** closes settings, pauses or backs out of a game, or sends the launcher to the background.
+
+[Android Build](https://github.com/matt123p/tiny-arcade/actions/workflows/android.yml) runs automatically only on pushes to `production`. You can also run it manually from GitHub Actions on a branch of your choice.
+
+For a test APK, download and extract the **TinyArcade-Android** artifact and open `TinyArcade-debug.apk` on the device. Each hosted build uses a fresh debug signing key. To keep saves across updates, build locally with the same key each time.
+
+To build from source, install Rust, JDK 17 or 21, Android SDK Platform 36 and Build Tools 35.0.0. Set `JAVA_HOME` and `ANDROID_HOME` to the JDK and SDK directories. The build uses Bash, supplied by Git for Windows on Windows. From the repository root, run the following commands.
+
+```sh
+rustup target add wasm32-unknown-unknown
+cd android
+sh gradlew assembleDebug
+```
+
+In PowerShell use `.\gradlew.bat assembleDebug` for the last command. Gradle calls `build-web.sh` and writes `android/build/outputs/apk/debug/TinyArcade-debug.apk`. You can also open the `android` directory in Android Studio.
+
+- **Install locally** with `sh gradlew installDebug` on a connected device or emulator.
+- **Test** with `sh gradlew connectedDebugAndroidTest` on a test emulator with WebGL 2. The test taps every game tile and checks the Pinball pause menu. Use a disposable emulator because the Android test runner can remove the app and its saves.
+- **Build a release** with `sh gradlew bundleRelease -PversionCode=1`. Increase the code for each release. The bundle under `android/build/outputs/bundle/release/` needs signing with your upload key before distribution.
 
 ### Web
 

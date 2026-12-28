@@ -18,6 +18,11 @@ Leave the launcher idle for 30 seconds to see all 16 games in turn. The demos le
 
 Windows may show a publisher warning for the unsigned installer. Linux packages require glibc 2.39 or newer. The Mac ZIP is signed locally and may be blocked by macOS. On an Intel Mac, use the browser version.
 
+### Android
+
+- Play all 16 games offline on Android phones and tablets. Rotate between portrait and landscape, and use Android Back to pause or return to a menu.
+- Pinball now puts one flipper under each thumb on touchscreens.
+
 ### Seated VR
 
 - Play all 16 games with an OpenXR headset on Windows or Linux. For Linux VR, use the Debian package. The Snap and Mac builds support desktop play only.
