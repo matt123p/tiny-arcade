@@ -1,14 +1,37 @@
 # Tiny Arcade changelog
 
-## Unreleased
+## v1.1.0
+
+Tiny Arcade grows from 10 to 16 games with Pocket Rally, Mini-Golf, Pinball, Vector Siege, Marble Drift and Flux Fence. [Play in your browser](https://matt123p.github.io/tiny-arcade/) or choose a desktop download for offline play.
+
+Leave the launcher idle for 30 seconds to see all 16 games in turn. The demos leave your scores and saves untouched.
+
+### Choose your download
+
+| Platform | File in Assets | Getting started |
+| --- | --- | --- |
+| Windows on Intel or AMD | `tinyarcade-1.1.0-windows-x64-setup.exe` | Run Setup, then open Tiny Arcade from Start. |
+| Windows on Arm | `tinyarcade-1.1.0-windows-arm64-setup.exe` | Use this installer on Arm-based PCs. |
+| Ubuntu or Debian on Intel or AMD | `tinyarcade_1.1.0_amd64.deb` | Run `sudo apt install ./tinyarcade_1.1.0_amd64.deb` in the download directory. |
+| Ubuntu or Debian on Arm | `tinyarcade_1.1.0_arm64.deb` | Run `sudo apt install ./tinyarcade_1.1.0_arm64.deb` in the download directory. |
+| Mac with Apple silicon | `tinyarcade-1.1.0-mac-arm64.zip` | Unzip and move Tiny Arcade to Applications. |
+
+Windows may show a publisher warning for the unsigned installer. Linux packages require glibc 2.39 or newer. The Mac ZIP is signed locally and may be blocked by macOS. On an Intel Mac, use the browser version.
 
 ### Seated VR
 
+- Play all 16 games with an OpenXR headset on Windows or Linux. For Linux VR, use the Debian package. The Snap and Mac builds support desktop play only.
 - Pinball hardware now renders in 3D beyond the deck edges, keeping raised parts visible from a low seat.
 - Lean to see the skyline shift behind Volt Vixen. The other floating playfields now have subtle depth between scenery, moving pieces and effects.
 
+### Pinball
+
+- Choose from ten animated tables. Trigger three-ball multiball on Sunset Speedway or use the third flipper on Pearl Diver. Each table keeps its own local top ten.
+- In VR, lean over the inclined cabinet and look up at the illustrated backglass for your score. With headphones, you can hear the ball strike bumpers on either side of the table.
+
 ### Pocket Rally
 
+- Race six toy cars over three laps with up to four local players. Two drivers can share a keyboard. Add controllers for three or four players in split screen.
 - All ten circuits now look like places cleared for a toy race. Follow hand-drawn arrows and sticky notes past the [breakfast plates](docs/RallyBreakfast.png), across the snooker felt and around the bedroom rug.
 - Jump from ramps made of rulers, planks and folded packaging. A wooden boardwalk now carries the cars over the surf between the two jumps on Beach Break.
 - Follow raised rails around each VR circuit. The tabletop now includes solid scenery, open cups with handles, glossy spills and textured dunes.
@@ -38,6 +61,7 @@
 
 ### Vector Siege
 
+- Drive a wireframe tank with twin treads or a single stick. In VR, lean into the circular sight to line up a shot.
 - Flank the patrol in a 144-meter arena with more cover and supplies. The radar marks nearby towers and keeps distant enemies in view.
 - Watch the patrol and guardian assemble line by line. A destroyed tank bursts into spinning pieces of its own wireframe. Lose a life and the gunsight breaks apart, then reforms for your next tank.
 

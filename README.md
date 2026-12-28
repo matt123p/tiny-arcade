@@ -2,7 +2,9 @@
 
 **16 games · Windows, Linux & macOS · Web browsers · Seated VR on Windows & Linux**
 
-Race up to three friends in [Pocket Rally](#pocket-rally), roll through 36 courses in [Marble Drift](#marble-drift), drive a wireframe tank in [Vector Siege](#vector-siege), flip through ten tables in [Pinball](#pinball), blast through asteroid belts in [Comet Quarry](#comet-quarry), dodge trains in [Puddle Dash](#puddle-dash) or settle in for a hand of [Solitaire](#tiny-arcade-solitaire). Tiny Arcade brings [90 mini-golf holes](#mini-golf), thirteen arcade games, a reef full of mines and a deck of animated cards together in one free, open-source collection.
+Tiny Arcade is a free, open-source collection of 16 games. Race up to three friends, chase a high score or settle in for a hand of [Solitaire](#tiny-arcade-solitaire).
+
+**[New in v1.1.0](changelog.md#v110)** — Race toy cars in [Pocket Rally](#pocket-rally), play 90 holes of [Mini-Golf](#mini-golf) or try ten [Pinball](#pinball) tables. Steer a tank in [Vector Siege](#vector-siege), roll through 36 courses in [Marble Drift](#marble-drift) or claim territory in [Flux Fence](#flux-fence).
 
 **[Play now in your browser](https://matt123p.github.io/tiny-arcade/)** · [Build the desktop app](#build-and-run) · [Set up VR](#seated-vr-on-windows-and-linux)
 
