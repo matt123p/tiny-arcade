@@ -138,7 +138,6 @@ pub struct Track {
     pub pads: Vec<Pad>,
     pub ramps: Vec<Ramp>,
     pub hazards: Vec<Hazard>,
-    pub props: Vec<super::scenery::props::Prop>,
 }
 impl Track {
     pub fn new(id: usize) -> Self {
@@ -200,7 +199,6 @@ impl Track {
                 })
                 .collect(),
             hazards: Vec::new(),
-            props: Vec::new(),
         };
         // The first four pads are the left lanes. Their right-hand
         // partners offer a different power at the same distance.
@@ -1122,7 +1120,6 @@ impl Race {
         let mut track = Track::new(course);
         let pinball = Pinball::new(&track);
         track.hazards = Hazard::layout(&track, seed);
-        track.props = super::scenery::props::scatter(&track);
         let drivers = std::array::from_fn(|i| {
             let progress = -34. - (i / 2) as f32 * 62.;
             let (p, dir) = track.sample(progress);
@@ -1530,12 +1527,6 @@ mod tests {
         for course in 0..TRACKS.len() {
             let race = Race::new(course, 1, [0, 1, 2, 3, 1, 0], 0);
             let track = &race.track;
-            println!(
-                "course {course}: {} props, {} hazards and boosts",
-                track.props.len(),
-                track.hazards.len()
-            );
-            assert!(track.props.len() as f32 >= track.length / 70.);
             assert!((10..=35).contains(&track.hazards.len()));
             assert!(track.hazards.windows(2).all(|p| p[1].s - p[0].s >= 220.));
             for &surface in track.location.surfaces() {

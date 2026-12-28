@@ -231,7 +231,7 @@ impl Rally {
                 }
             }
             r.players = match mode {
-                "solo" => 1,
+                "solo" | "tabletop" => 1,
                 "duo" => 2,
                 "trio" => 3,
                 _ => 4,
@@ -604,6 +604,18 @@ impl Rally {
             }
         }
         s
+    }
+
+    /// Inspect the full playfield from above, including the moving hazards.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn overview(&self, gpu: &Gpu) -> Scene {
+        gpu.circuit(&desk::draw(&self.race.track, self.course, &gpu.fonts));
+        let mut scene = Scene::arcade(1200, 800, true);
+        self.draw_course(&mut scene, false, 0.);
+        let page = Vec2::new(1200., 800.);
+        let scale = self.race.track.location.scale();
+        scene.camera(page * 0.5, page, page * (scale * 0.5), scale.recip());
+        scene
     }
 
     fn draw_course(&self, s: &mut Scene, ending: bool, elapsed: f32) {

@@ -1,4 +1,5 @@
 //! Paint the surroundings once, then animate small details over the cached board.
+mod doodles;
 pub mod props;
 use super::{
     race::{PAINT, TOY_LENGTH},
@@ -111,6 +112,37 @@ fn wood(c: &mut Canvas) {
 fn desktop(c: &mut Canvas) {
     wood(c);
     let t = c.t;
+    // A wooden ruler pushed parallel to the start straight.
+    c.t = t.pre_translate(RULER.x, RULER.y).pre_rotate(7.);
+    c.fill(&rounded(-88., -7., 178., 19., 3.), INK, 83);
+    c.fill(&rounded(-89., -10., 178., 19., 2.), 0xffdc7c, 255);
+    c.line(&[(-88., 7.), (88., 7.)], 3., 0xc48036, 240);
+    for i in 0..=60 {
+        let x = i as f32 * 2.8 - 84.;
+        c.line(
+            &[(x, -10.), (x, if i % 5 == 0 { 0. } else { -5. })],
+            0.9,
+            INK,
+            220,
+        );
+    }
+    c.dot(83., 2., 3., 0xbd7832, 255);
+    // The notebook has been shoved into the corner with the pens.
+    c.t = t.pre_translate(980., 646.).pre_rotate(8.);
+    c.fill(&rounded(-85., -96., 188., 220., 9.), INK, 66);
+    c.fill(&rounded(-91., -106., 188., 220., 8.), 0x356590, 255);
+    c.fill(&rounded(-87., -103., 179., 210., 6.), PAPER, 255);
+    for j in 0..15 {
+        let y = j as f32 * 12. - 77.;
+        c.line(&[(-78., y), (86., y)], 1., 0x5a9ad3, 113);
+        c.dot(-78., y, 3., INK, 230);
+        c.line(&[(-98., y), (-78., y)], 3., 0x66758c, 255);
+    }
+    c.line(&[(-60., -102.), (-60., 106.)], 1., 0xf46467, 188);
+    c.t = t;
+    // A stitched work mat ties the keyboard, mouse and screen together.
+    c.fill(&rounded(391., 386., 384., 180., 21.), 0x394863, 255);
+    c.stroke(&rounded(397., 392., 372., 168., 17.), 2., 0x99ccd1, 145);
     // Desktop monitor, stand and a little mountain wallpaper.
     c.fill(&rounded(502., 367., 146., 34., 12.), INK, 99);
     c.fill(&rounded(499., 360., 146., 34., 12.), 0x667490, 255);
@@ -209,82 +241,95 @@ fn desktop(c: &mut Canvas) {
     c.t = t;
 }
 
+// Keep the illustrated landmarks and the corresponding VR solids together.
+pub(super) const RULER: Vec2 = vec2(965., 79.);
+pub(super) const PLATES: [(f32, f32, f32); 2] = [(154., 168., -7.), (856., 335., 6.)];
+pub(super) const CUP: Vec2 = vec2(729., 292.);
+pub(super) const BED: (f32, f32, f32) = (600., 637., 3.);
+pub(super) const DECK: Vec2 = vec2(424., 263.);
+pub(super) const BUCKLES: [(f32, f32, f32); 2] = [(411., 460., 18.), (896., 464., -26.)];
+pub(super) const MAP: Vec2 = vec2(638., 344.);
+
+fn plate(c: &mut Canvas, radius: f32) {
+    c.dot(4., 6., radius, INK, 78);
+    c.dot(0., 0., radius, PAPER, 255);
+    rim(c, 0., 0., radius * 0.91, 3., 0x2187a0, 255);
+    rim(c, 0., 0., radius * 0.76, 2., 0xc7cfd2, 255);
+}
+
 fn dining(c: &mut Canvas) {
     for i in 0..16 {
         let u = i as f32 * 78.;
         for w in [38., 48.] {
-            c.line(&[(u, 0.), (u, 800.)], w, 0xca293a, 53);
-            c.line(&[(0., u), (1200., u)], w, 0xca293a, 53);
+            c.line(&[(u, 0.), (u, 800.)], w, 0xca293a, 46);
+            c.line(&[(0., u), (1200., u)], w, 0xca293a, 46);
         }
     }
     let t = c.t;
-    let plate = landmark(Location::Dining, 250., 178.);
-    c.t = t
-        .pre_translate(486., 350.)
-        .pre_rotate(-9.)
-        .pre_scale(plate, plate);
-    c.fill(&rounded(-150., -85., 300., 170., 8.), INK, 60);
-    c.fill(&rounded(-154., -91., 300., 170., 8.), 0x318a92, 255);
-    c.stroke(&rounded(-145., -83., 282., 153., 6.), 2., PAPER, 180);
-    for x in [-115., 108.] {
-        c.line(&[(x, -17.), (x, 60.)], 14., 0x879aac, 255);
-        c.line(&[(x - 3., -17.), (x - 3., 60.)], 6., PAPER, 220);
-        if x < 0. {
-            c.fill(&rounded(x - 12., -40., 24., 26., 8.), 0xc1d0df, 255);
-            for dx in [-10., -3., 4., 10.] {
-                c.line(&[(x + dx, -33.), (x + dx, -63.)], 4., PAPER, 255);
+    let k = landmark(Location::Dining, 250., 178.);
+    for (index, (x, y, a)) in PLATES.into_iter().enumerate() {
+        c.t = t.pre_translate(x, y).pre_rotate(a).pre_scale(k, k);
+        c.fill(&rounded(-150., -85., 300., 170., 8.), INK, 60);
+        c.fill(&rounded(-154., -91., 300., 170., 8.), 0x318a92, 255);
+        c.stroke(&rounded(-145., -83., 282., 153., 6.), 2., PAPER, 180);
+        for x in [-115., 108.] {
+            c.line(&[(x, -17.), (x, 60.)], 14., 0x879aac, 255);
+            c.line(&[(x - 3., -17.), (x - 3., 60.)], 6., PAPER, 220);
+            if x < 0. {
+                c.fill(&rounded(x - 12., -40., 24., 26., 8.), 0xc1d0df, 255);
+                for dx in [-10., -3., 4., 10.] {
+                    c.line(&[(x + dx, -33.), (x + dx, -63.)], 4., PAPER, 255);
+                }
+            } else {
+                c.fill(&rounded(x - 10., -66., 17., 66., 8.), 0xe0ecee, 255);
             }
-        } else {
-            c.fill(&rounded(x - 10., -66., 17., 66., 8.), 0xe0ecee, 255);
+        }
+        plate(c, 89.);
+        if index == 1 {
+            // A short stack with syrup and butter on the second plate.
+            for y in [6., -2., -10.] {
+                c.dot(0., y, 54., 0xbd602e, 255);
+                c.dot(0., y - 4., 53., 0xffbb56, 255);
+                rim(c, 0., y - 4., 47., 3., 0xf09a3c, 255);
+            }
+            for (x, y, r) in [
+                (2., -14., 32.),
+                (-21., -25., 17.),
+                (19., 5., 17.),
+                (-14., 17., 9.),
+            ] {
+                c.dot(x, y, r, 0xce6221, 255);
+            }
+            c.fill(&rounded(-17., -26., 34., 25., 4.), GOLD, 255);
+            c.fill(&rounded(-17., -30., 34., 25., 4.), 0xffee95, 255);
         }
     }
-    c.dot(5., 3., 89., INK, 95);
-    c.dot(0., -4., 89., PAPER, 255);
-    rim(c, 0., -4., 81., 3., 0x2187a0, 255);
-    rim(c, 0., -4., 68., 3., 0xc7cfd2, 255);
-    // A slice of pepperoni pizza.
-    c.poly(&[(-55., -41.), (41., -52.), (14., 55.)], 0xce5b2a);
-    c.poly(&[(-50., -38.), (37., -49.), (14., 49.)], 0xffcc52);
-    c.line(
-        &[(-54., -40.), (-15., -51.), (40., -52.)],
-        16.,
-        0xe9933e,
-        255,
-    );
-    for (x, y) in [(-21., -24.), (16., -30.), (7., 4.)] {
-        c.dot(x, y, 12., 0xd64127, 255);
-    }
-    let mug = landmark(Location::Dining, MUG, 116.);
-    c.t = t
-        .pre_translate(770., 344.)
-        .pre_scale(mug, mug)
-        .pre_translate(-770., -344.);
-    c.dot(776., 354., 64., INK, 75);
-    rim(c, 824., 339., 21., 12., PAPER, 255);
-    c.dot(770., 344., 58., PAPER, 255);
-    c.dot(770., 344., 47., 0x76402c, 255);
-    rim(c, 770., 344., 42., 5., 0xcc8959, 255);
-    for (x, y) in [(747., 321.), (754., 316.), (790., 367.)] {
-        c.dot(x, y, 3., GOLD, 190);
-    }
-    for (x, y) in [
-        (590., 655.),
-        (527., 688.),
-        (648., 695.),
-        (76., 143.),
-        (1123., 686.),
+    c.t = t;
+    // Crumbs lead from the biscuit plate to the ant's hiding spot.
+    for (x, y, r) in [
+        (524., 625., 3.),
+        (532., 620., 1.7),
+        (510., 602., 2.6),
+        (523., 594., 1.4),
+        (501., 584., 2.),
     ] {
-        let cookie = landmark(Location::Dining, COOKIE, 58.);
-        c.t = t
-            .pre_translate(x, y)
-            .pre_scale(cookie, cookie)
-            .pre_translate(-x, -y);
-        c.dot(x + 4., y + 6., 29., INK, 76);
-        c.dot(x, y, 29., 0xdb8e48, 255);
-        c.dot(x, y - 4., 28., 0xffc46c, 255);
-        for (u, v) in [(-12., -10.), (10., -19.), (13., 1.), (-4., 11.)] {
-            c.dot(x + u, y + v, 5., 0x693638, 255);
-        }
+        c.dot(x + 1., y + 1., r, INK, 114);
+        c.dot(x, y, r, 0xc57432, 255);
+    }
+    c.t = t.pre_translate(582., 665.);
+    plate(c, 66.);
+    let mug = landmark(Location::Dining, MUG, 116.);
+    c.t = t.pre_translate(CUP.x, CUP.y).pre_scale(mug, mug);
+    c.dot(6., 10., 79., INK, 75);
+    c.dot(0., 0., 80., PAPER, 255);
+    rim(c, 0., 0., 74., 5., 0x2187a0, 255);
+    rim(c, 54., -5., 21., 12., PAPER, 255);
+    c.dot(3., 4., 58., INK, 65);
+    c.dot(0., 0., 58., PAPER, 255);
+    c.dot(0., 0., 47., 0x76402c, 255);
+    rim(c, 0., 0., 42., 5., 0xcc8959, 255);
+    for (x, y) in [(-23., -23.), (-16., -28.), (20., 23.)] {
+        c.dot(x, y, 3., GOLD, 190);
     }
     c.t = t;
 }
@@ -314,7 +359,10 @@ fn bedroom(c: &mut Canvas, f: &Fonts) {
         }
     }
     // Cropped duvet and pillow at the edge of the rug.
-    c.t = t.pre_translate(630., 635.).pre_rotate(12.);
+    c.t = t
+        .pre_translate(BED.0, BED.1)
+        .pre_rotate(BED.2)
+        .pre_scale(0.87, 0.87);
     c.fill(&rounded(-118., -117., 236., 306., 38.), INK, 85);
     c.fill(&rounded(-124., -125., 236., 306., 38.), 0x3985b4, 255);
     c.fill(&rounded(-103., -105., 194., 99., 30.), 0xacc2db, 255);
@@ -343,16 +391,6 @@ fn bedroom(c: &mut Canvas, f: &Fonts) {
     c.dot(0., -51., 10., INK, 255);
     c.dot(0., 0., 10., 0xff6355, 255);
     c.t = t;
-    let block = landmark(Location::Bedroom, STUD, 22.);
-    for (x, y, angle, color, rows) in [
-        (402., 515., 22., PAINT[2], 3),
-        (902., 508., -22., PAINT[3], 4),
-        (73., 696., 14., PAINT[0], 3),
-        (1138., 152., 29., PAINT[1], 4),
-    ] {
-        c.t = t.pre_translate(x, y).pre_scale(block, block);
-        brick(c, 0., 0., angle, color, rows);
-    }
     let clock = landmark(Location::Bedroom, 120., 134.);
     c.t = t
         .pre_translate(900., 356.)
@@ -378,6 +416,18 @@ fn bedroom(c: &mut Canvas, f: &Fonts) {
     c.t = t;
 }
 fn snooker(c: &mut Canvas) {
+    for y in [0., 751.] {
+        c.fill(&rounded(0., y, 1200., 72., 0.), 0x69352b, 255);
+        for i in 0..7 {
+            let y = y + 10. * i as f32;
+            c.line(&[(0., y), (1200., y)], 3., 0xda7953, 36);
+        }
+    }
+    for x in [162., 301., 440., 760., 899., 1038.] {
+        for y in [48., 771.] {
+            c.poly(&[(x - 5., y), (x, y - 9.), (x + 5., y), (x, y + 9.)], PAPER);
+        }
+    }
     c.stroke(&rounded(14., 92., 1172., 649., 25.), 42., 0x134938, 255);
     c.stroke(&rounded(6., 84., 1188., 667., 24.), 30., 0x713a2c, 255);
     c.stroke(&rounded(12., 90., 1176., 655., 24.), 4., 0xc57a42, 255);
@@ -387,6 +437,14 @@ fn snooker(c: &mut Canvas) {
             c.dot(x, y, 26., 0x080f1b, 255);
         }
     }
+    // A hint in cue chalk inside the bottom-right bend.
+    let felt = c.t;
+    c.t = felt
+        .pre_translate(971., 555.)
+        .pre_rotate(87.)
+        .pre_scale(2., 2.);
+    doodles::turn(c, 0x94cfeb);
+    c.t = felt;
     c.line(&[(390., 115.), (390., 715.)], 2., PAPER, 182);
     let arc: Vec<_> = (0..=32)
         .map(|i| {
@@ -444,17 +502,32 @@ fn snooker(c: &mut Canvas) {
 }
 
 fn vinyl(c: &mut Canvas) {
-    for j in 0..45 {
-        let x = j as f32 * 28.;
-        let h = 43. + (x * 0.03).sin() * 31.;
-        c.line(&[(x, 752.), (x, 752. - h)], 19., 0xff9a92, 140);
-        c.line(&[(x, 81.), (x, 81. + h)], 19., 0x8af1f7, 95);
-    }
+    wood(c);
     let t = c.t;
+    // Leads run behind the speakers and under the deck.
+    for x in SPEAKERS {
+        c.line(
+            &[(x, 401.), (x - 9., 306.), (x - 51., 263.), (471., 244.)],
+            5.,
+            INK,
+            218,
+        );
+    }
+    // Paper sleeves, each with a single pulled halfway out.
+    for (x, y, a) in [(1026., 119., 12.), (233., 291., -17.)] {
+        c.t = t.pre_translate(x, y).pre_rotate(a);
+        c.fill(&rounded(-52., -51., 111., 111., 3.), INK, 79);
+        c.fill(&rounded(-56., -56., 111., 111., 3.), PAPER, 255);
+        c.fill(&rounded(-51., -51., 101., 101., 1.), 0x197b8b, 255);
+        for j in 0..4 {
+            let y = -45. + j as f32 * 10.;
+            c.line(&[(-48., y), (48., y + 37.)], 6., GOLD, 221);
+        }
+    }
     for x in SPEAKERS {
         c.t = t
             .pre_translate(x, WOOFER_Y)
-            .pre_scale(0.86, 0.78)
+            .pre_scale(0.86, 0.72)
             .pre_translate(-x, -WOOFER_Y);
         c.fill(&rounded(x - 70., 326., 140., 230., 14.), 0x110b2c, 255);
         c.fill(&rounded(x - 70., 317., 140., 230., 14.), 0x30344f, 255);
@@ -467,7 +540,7 @@ fn vinyl(c: &mut Canvas) {
     }
     let lp = landmark(Location::Vinyl, 305., 222.);
     c.t = t
-        .pre_translate(573., 471.)
+        .pre_translate(DECK.x, DECK.y)
         .pre_scale(lp, lp)
         .pre_translate(-573., -471.);
     c.fill(&rounded(444., 397., 315., 177., 12.), 0x351f42, 255);
@@ -516,13 +589,13 @@ fn backseat(c: &mut Canvas, f: &Fonts) {
     }
     let t = c.t;
     // Woven lap belt, buckle and release button.
-    for (x, y, angle) in [(449., 379., 18.), (896., 464., -26.)] {
+    for (x, y, angle) in BUCKLES {
         let belt = landmark(Location::Backseat, BUCKLE, 112.);
         c.t = t
             .pre_translate(x, y)
             .pre_rotate(angle)
             .pre_scale(belt, belt);
-        let top = -423. / belt;
+        let top = -540. / belt;
         c.fill(&rounded(-39., top, 78., 125. - top, 5.), 0x111a29, 255);
         for j in -10..=10 {
             let x = j as f32 * 3.4;
@@ -537,7 +610,10 @@ fn backseat(c: &mut Canvas, f: &Fonts) {
         c.text(&f.sans, "PRESS", 0., 26., 15., PAPER, 1.);
         c.t = t;
     }
-    c.t = t.pre_translate(614., 361.).pre_rotate(-12.);
+    c.t = t
+        .pre_translate(MAP.x, MAP.y)
+        .pre_rotate(-12.)
+        .pre_scale(0.86, 0.86);
     c.fill(&rounded(-94., -76., 193., 172., 4.), INK, 110);
     for j in 0..3 {
         let x = -99. + j as f32 * 64.;
@@ -584,8 +660,8 @@ fn backseat(c: &mut Canvas, f: &Fonts) {
         0xea6d48,
         255,
     );
-    c.dot(56., -57., 14., PAINT[0], 255);
-    c.dot(56., -57., 6., PAPER, 255);
+    c.t = c.t.pre_translate(60., -50.).pre_rotate(7.);
+    doodles::flag(c, INK);
     c.t = t;
     // A pair of shades left on the seat.
     let shades = landmark(Location::Backseat, SHADES, 180.);
@@ -666,6 +742,14 @@ fn beach(c: &mut Canvas) {
         c.poly(&coast, rgb);
     }
     let t = c.t;
+    // A finger-drawn turn in the sand alongside the boardwalk.
+    for (offset, ink) in [(3., 0xfff5c2), (0., 0xd89148)] {
+        c.t = t
+            .pre_translate(477., 564. + offset)
+            .pre_rotate(181.)
+            .pre_scale(2.35, 2.35);
+        doodles::turn(c, ink);
+    }
     c.t = t.pre_translate(740., 394.).pre_rotate(16.);
     c.fill(&rounded(-90., -105., 180., 210., 4.), INK, 38);
     c.fill(&rounded(-96., -115., 180., 210., 4.), PAPER, 255);
@@ -701,28 +785,11 @@ fn beach(c: &mut Canvas) {
         c.dot(x * r, y * r, 0.7 + rng.f32() * 1.9, 0xd9873c, 180);
     }
     c.t = t;
-    for (x, y) in [
-        (863., 327.),
-        (73., 130.),
-        (1061., 661.),
-        (936., 585.),
-        (314., 295.),
-    ] {
-        let radius = mm(STARFISH) * 0.5 / Location::Beach.scale();
-        let pts: Vec<_> = (0..10)
-            .map(|j| {
-                let (s, v) = (j as f32 * TAU / 10. + x * 0.04_f32).sin_cos();
-                let r = if j % 2 == 0 { radius } else { radius * 0.4 };
-                (x + r * v, y + r * s)
-            })
-            .collect();
-        c.poly(&pts, 0xe56739);
-        for &(a, b) in pts.iter().step_by(2) {
-            c.dot((a + x) * 0.5, (b + y) * 0.5, 2., GOLD, 255);
-        }
-    }
 }
 fn blackboard(c: &mut Canvas, f: &Fonts) {
+    for y in [0., 745.] {
+        c.fill(&rounded(0., y, 1200., 78., 0.), 0x9b5736, 255);
+    }
     for w in [43., 28., 9.] {
         c.stroke(&rounded(0., 79., 1200., 675., 6.), w, 0xcb804b, 196);
     }
@@ -736,8 +803,12 @@ fn blackboard(c: &mut Canvas, f: &Fonts) {
             4,
         );
     }
+    doodles::chalkboard(c, f);
     let t = c.t;
-    c.t = t.pre_translate(565., 332.).pre_rotate(-5.);
+    c.t = t
+        .pre_translate(526., 325.)
+        .pre_rotate(-5.)
+        .pre_scale(0.85, 0.85);
     c.text(&f.serif, "a² + b² = c²", 0., 0., 39., PAPER, 2.);
     c.line(&[(-123., 32.), (104., 30.)], 3., GOLD, 229);
     c.line(
@@ -747,7 +818,7 @@ fn blackboard(c: &mut Canvas, f: &Fonts) {
         192,
     );
     c.line(&[(-210., 62.), (-195., 62.), (-195., 77.)], 2., PAPER, 203);
-    c.t = t;
+    c.t = t.pre_translate(147., -40.);
     c.line(
         &[
             (832., 317.),
@@ -761,6 +832,7 @@ fn blackboard(c: &mut Canvas, f: &Fonts) {
         GOLD,
         216,
     );
+    c.t = t;
     for (x, y, a, col) in [
         (584., 593., 17., PAPER),
         (628., 631., 15., 0xf995b7),
@@ -786,17 +858,40 @@ fn blackboard(c: &mut Canvas, f: &Fonts) {
 }
 
 pub(super) const SWEETS: [(f32, f32); 5] = [
-    (740., 410.),
-    (358., 346.),
-    (870., 491.),
-    (581., 493.),
-    (500., 318.),
+    (469., 465.),
+    (539., 469.),
+    (817., 434.),
+    (1010., 359.),
+    (498., 393.),
 ];
 fn candy(c: &mut Canvas) {
     for j in -4..12 {
         let x = j as f32 * 126.;
         c.line(&[(x, 0.), (x + 492., 800.)], 52., PAPER, 58);
     }
+    let base = c.t;
+    c.t = base.pre_translate(154., 573.);
+    plate(c, 99.);
+    // An open sweet bag at the head of the trail of wrappers.
+    c.t = base.pre_translate(353., 455.).pre_rotate(-6.);
+    c.fill(&rounded(-87., -38., 187., 92., 12.), INK, 70);
+    c.fill(&rounded(-93., -45., 187., 90., 12.), 0x7a379c, 255);
+    for side in [-1., 1.] {
+        let x = side * 87.;
+        c.line(&[(x, -42.), (x, 42.)], 16., 0xbca0cf, 255);
+        for j in -8..=8 {
+            let y = j as f32 * 5.;
+            c.line(&[(x - 6., y), (x + 6., y)], 2., PAPER, 145);
+        }
+    }
+    c.fill(&rounded(82., -37., 17., 74., 8.), INK, 255);
+    c.dot(0., 0., 38., 0xf24477, 255);
+    c.star(0., 0., 30., GOLD);
+    for x in [-56., 56.] {
+        c.star(x, -17., 9., MINT);
+        c.star(x * 0.91, 14., 6., PAPER);
+    }
+    c.t = base;
     for (i, (x, y)) in SWEETS.into_iter().enumerate() {
         let hue = [0xe83166, 0x8845bb, 0x0badaa, 0xfa7125, 0x419de9][i];
         let t = c.t;
@@ -843,6 +938,25 @@ fn space(c: &mut Canvas) {
             rng.u8(70..210),
         );
     }
+    // Join the stars into an arrow pointing along the opening straight.
+    let arrow = [
+        (494., 186.),
+        (551., 178.),
+        (588., 181.),
+        (577., 163.),
+        (625., 181.),
+        (583., 202.),
+        (588., 181.),
+    ];
+    c.line(&arrow, 2., 0x86dfec, 162);
+    for &(x, y) in &arrow[..6] {
+        c.dot(x, y, 5., MINT, 64);
+        c.star(x, y, 4., PAPER);
+    }
+    // Fine orbit lines give the satellites a home on the star chart.
+    for (x, y, r) in [(547., 662., 122.), (1060., 162., 108.)] {
+        rim(c, x, y, r, 1.6, 0x92d8fc, 90);
+    }
     let t = c.t;
     c.t = t.pre_translate(512., 333.).pre_rotate(-19.);
     c.dot(0., 0., 88., 0x9172d6, 255);
@@ -868,16 +982,16 @@ fn space(c: &mut Canvas) {
         255,
     );
     c.t = t;
-    for (x, y, r) in [
-        (804., 449., 43.),
-        (547., 662., 62.),
-        (88., 690., 39.),
-        (1060., 162., 30.),
+    for (x, y, r, surface, shade) in [
+        (804., 449., 43., 0xb4c0dd, 0x6b769f),
+        (547., 662., 62., 0x66c3dc, 0x47549c),
+        (88., 690., 39., 0xf08059, 0xa44151),
+        (1060., 162., 30., 0xa782e6, 0x60478e),
     ] {
-        c.dot(x, y, r, 0x47549c, 255);
-        c.dot(x - r * 0.1, y - r * 0.1, r * 0.88, 0x76b8da, 255);
+        c.dot(x, y, r, shade, 255);
+        c.dot(x - r * 0.1, y - r * 0.1, r * 0.88, surface, 255);
         for (dx, dy, k) in [(-0.3, -0.4, 0.23), (0.33, 0.15, 0.18), (-0.32, 0.35, 0.13)] {
-            c.dot(x + r * dx, y + r * dy, r * k, 0x4984b8, 255);
+            c.dot(x + r * dx, y + r * dy, r * k, shade, 154);
         }
     }
     c.t = t.pre_translate(346., 441.).pre_rotate(33.);
@@ -932,7 +1046,10 @@ pub fn animate(s: &mut Scene, location: Location, t: f32) {
         Dining => {
             for j in 0..3 {
                 let u = (t * 0.29 + j as f32 / 3.).rem_euclid(1.);
-                let p = vec2(770. + (t * 1.4 + j as f32 * 4.).sin() * 11., 337. - u * 74.);
+                let p = vec2(
+                    CUP.x + (t * 1.4 + j as f32 * 4.).sin() * 11.,
+                    CUP.y - 7. - u * 74.,
+                );
                 s.light(p, 13. + 12. * u, -94., PAPER, 0.4 * (u * TAU * 0.5).sin());
             }
         }
@@ -960,7 +1077,7 @@ pub fn animate(s: &mut Scene, location: Location, t: f32) {
             }
         }
         Vinyl => {
-            let p = vec2(573., 471.);
+            let p = DECK;
             let v = Vec2::from_angle(t * 1.9);
             streak(s, p + v * 13., p + v * 25., 5., -14., tint(PAPER, 0.78));
             for x in SPEAKERS {

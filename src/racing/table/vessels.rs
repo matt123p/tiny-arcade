@@ -114,37 +114,30 @@ impl Vessel<'_> {
 
 pub(super) fn draw(mesh: &mut Vec<WorldVertex>, track: &Track) {
     if track.location == Location::Dining {
-        let mut mug = |p: Vec2, angle, color| {
-            // A darkened copy of the cloth anchors the base to the table.
-            let size = vec2(1200., 800.) * track.location.scale();
-            let center = p + vec2(12., -13.);
-            let shadow = |d: Vec2| {
-                let point = center + d * mm(41.);
-                let uv = point / size;
-                WorldVertex {
-                    p: point.extend(0.16).into(),
-                    color: [-0.74, uv.x, uv.y],
-                }
-            };
-            for i in 0..20 {
-                let edge = |k| shadow(Vec2::from_angle(k as f32 * TAU / 20.));
-                mesh.extend([shadow(Vec2::ZERO), edge(i), edge(i + 1)]);
+        let p = crate::racing::scenery::CUP * track.location.scale();
+        let color = 0xfff4de;
+        // A darkened copy of the cloth anchors the base to the table.
+        let size = vec2(1200., 800.) * track.location.scale();
+        let center = p + vec2(12., -13.);
+        let shadow = |d: Vec2| {
+            let point = center + d * mm(41.);
+            let uv = point / size;
+            WorldVertex {
+                p: point.extend(0.16).into(),
+                color: [-0.74, uv.x, uv.y],
             }
-            let mut v = Vessel {
-                mesh,
-                center: p.extend(0.),
-                axes: Mat3::from_rotation_z(angle) * mm(1.),
-            };
-            v.shell([39., 36., 79.], [color, 0xfffae6, 0x622c1f], true);
-            v.handle(39., 79., color);
         };
-        mug(vec2(770., 344.) * track.location.scale(), 0., 0xfff4de);
-        for prop in &track.props {
-            let (i, p, dir) = prop.placement();
-            if i >= 3 {
-                mug(p, dir.to_angle(), if i == 3 { 0x63d69d } else { 0xd689ff });
-            }
+        for i in 0..20 {
+            let edge = |k| shadow(Vec2::from_angle(k as f32 * TAU / 20.));
+            mesh.extend([shadow(Vec2::ZERO), edge(i), edge(i + 1)]);
         }
+        let mut v = Vessel {
+            mesh,
+            center: p.extend(0.),
+            axes: Mat3::IDENTITY * mm(1.),
+        };
+        v.shell([39., 36., 79.], [color, 0xfffae6, 0x622c1f], true);
+        v.handle(39., 79., color);
     }
     for hazard in &track.hazards {
         let (radius, base, height, color, rim, liquid, handle) = match hazard.kind {

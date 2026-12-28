@@ -480,9 +480,8 @@ pub fn preview(gpu: &Gpu, scene: Scene, game: &str, eye: f32) -> tiny_skia::Pixm
         "quarry" => Screen::Cabinet(Kind::Quarry),
         "ferry" => Screen::Cabinet(Kind::Ferry),
         "prism" | "breakout" | "shield" => Screen::Prism,
-        "solo" | "duo" | "trio" | "race" | "garage" | "courses" | "grid" | "results" | "pause" => {
-            Screen::Racing
-        }
+        "solo" | "duo" | "trio" | "race" | "garage" | "courses" | "grid" | "tabletop"
+        | "results" | "pause" => Screen::Racing,
         "golf" => Screen::Golf,
         "reef" => Screen::Reef,
         "climb" | "ascent" => Screen::Climb,

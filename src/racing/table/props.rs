@@ -153,60 +153,40 @@ impl Prop<'_> {
 }
 
 pub(super) fn draw(mesh: &mut Vec<WorldVertex>, track: &Track, size: Vec2) {
-    for prop in &track.props {
-        let (i, pos, axis) = prop.placement();
+    use crate::racing::scenery::props::{Item::*, placements};
+    for (_, item, pos, axis) in placements(track.location) {
         let mut p = Prop {
             mesh,
             size,
             pos,
             axis,
         };
-        match (track.location, i) {
-            (Desktop, 0 | 1) | (Blackboard, 0) => p.pencil(),
-            (Desktop, 2) => p.block(52., 52., 2.),
-            (Desktop, 3 | 4) => p.block(43., 43., 10.),
-            (Dining, 0) => p.round(25., &[(1., 0.), (1., 7.), (0.85, 9.)]),
-            (Dining, 1) => {
-                p.dome(26., 3.);
-                p.at(-3., 1.).dome(14., 11.);
+        match item {
+            Pencil(_) => p.pencil(),
+            Note(_) => p.block(60., 60., 1.),
+            // Start the food at the height of the plate beneath it.
+            Cookie => p.round(25., &[(1., 4.), (1., 11.), (0.85, 13.)]),
+            Egg => {
+                p.round(26., &[(1., 8.), (0.92, 11.)]);
+                p.at(-3., 1.).dome(14., 19.);
             }
-            (Dining, 2) => p.block(49., 49., 12.),
-            (Dining, _) => {} // Hollow mugs are modelled by vessels.
-            (Bedroom, 0..=2) => p.brick(if i == 0 { 3 } else { 2 }),
-            (Bedroom, _) => p.block(47., 47., 16.),
-            (Snooker, 4) => p.block(36., 36., 22.),
-            (Snooker, _) => p.ball(24., [0.035, 0.24, 0.18]),
-            (Space, 0..=2) => p.ball(if i == 2 { 27. } else { 24. }, [0.04, 0.065, 0.15]),
-            (Vinyl, 0) => p.round(31., &[(1., 0.), (1., 2.)]),
-            (Space, 3) => {
-                p.layers(
-                    &[vec2(-22., -23.), vec2(17., 0.), vec2(-22., 23.)],
-                    &[(1., 0.), (1., 5.)],
-                );
-                p.at(3., 0.).block(48., 22., 21.);
-                p.at(10., 0.).dome(8., 24.);
-            }
-            (Space, _) => {
+            Toast => p.block(49., 49., 20.),
+            Brick(_, n) => p.brick(n),
+            Die => p.block(47., 47., 16.),
+            CueChalk => p.block(36., 36., 22.),
+            Rock => p.ball(27., [0.04, 0.065, 0.15]),
+            Single => p.round(31., &[(1., 0.), (1., 2.)]),
+            Satellite => {
                 p.block(74., 28., 5.);
                 p.block(26., 36., 24.);
                 p.dome(9., 29.);
             }
-            (Vinyl, 1) => p.round(24., &[(1., 0.), (1., 6.)]),
-            (Vinyl, 2) => p.block(37., 58., 30.),
-            (Vinyl, 3 | 4) => p.block(67., 42., 12.),
-            (Backseat, 0 | 1) => p.block(44., 56., 25.),
-            (Backseat, 2) => {
-                p.at(0., -10.).block(62., 6., 9.);
-                for x in [-17., 17.] {
-                    p.at(x, 1.).dome(17., 8.);
-                }
-            }
-            (Backseat, 3 | 4) => p.round(26., &[(1., 0.), (1., 10.)]),
-            (Beach, 0 | 1) => p.round(31., &[(1., 0.), (0.12, 23.)]),
-            (Beach, 2 | 3) => p.star(5, 34., 9.),
-            (Beach, _) => p.star(7, 37., 29.),
-            (Blackboard, 1 | 2) => p.block(57., 24., 0.6),
-            (Blackboard, 4) => {
+            Adapter => p.round(24., &[(1., 0.), (1., 6.)]),
+            Tape(_) => p.block(67., 42., 12.),
+            Ticket => p.block(72., 37., 0.5),
+            Starfish => p.star(5, 34., 9.),
+            Grass => p.star(7, 37., 29.),
+            Square => {
                 for (a, b) in [
                     ((-28., -22.), (-28., 22.)),
                     ((-28., 22.), (28., 22.)),
@@ -215,21 +195,20 @@ pub(super) fn draw(mesh: &mut Vec<WorldVertex>, track: &Track, size: Vec2) {
                     p.bar(a, b, 8., 4.);
                 }
             }
-            (Blackboard, 3) => p.block(62., 27., 25.),
-            (Candy, 0 | 1) => p.candy(21.),
-            (Candy, 2) => p.block(62., 39., 9.),
-            (Candy, _) => p.round(
+            Eraser => p.block(62., 27., 25.),
+            Sweet(_) => p.candy(21.),
+            Chocolate => p.block(62., 39., 9.),
+            Doughnut(_) => p.round(
                 29.,
                 &[
-                    (0.95, 0.),
-                    (1., 7.),
-                    (0.88, 15.),
-                    (0.47, 15.),
-                    (0.31, 9.),
-                    (0.31, 0.1),
+                    (0.95, 4.),
+                    (1., 11.),
+                    (0.88, 19.),
+                    (0.47, 19.),
+                    (0.31, 13.),
+                    (0.31, 4.1),
                 ],
             ),
-            _ => unreachable!("unknown prop index {i}"),
         }
     }
     details::landmarks(mesh, track, size);
@@ -255,7 +234,7 @@ pub(super) fn draw(mesh: &mut Vec<WorldVertex>, track: &Track, size: Vec2) {
         }
         p.pos = vec2(1004., 606.) * scale;
         p.axis = Vec2::from_angle(22f32.to_radians()) * (mm(145.) / 216.);
-        p.block(194., 15., 10.);
+        p.block(194., 15., 16.);
         p.pos = vec2(707., 457.) * scale;
         p.axis = Vec2::from_angle(14f32.to_radians()) * (mm(110.) / 82.);
         let mouse = std::array::from_fn::<_, 16, _>(|i| {
@@ -264,6 +243,7 @@ pub(super) fn draw(mesh: &mut Vec<WorldVertex>, track: &Track, size: Vec2) {
         p.layers(&mouse, &[(1., 0.), (0.97, 15.), (0.8, 30.), (0.44, 36.)]);
         p.axis = Vec2::X * scale;
         p.pos = vec2(573.5, 315.) * scale;
+        // Keep the monitor low enough to see the grid from the near rail.
         p.block(220., 111., 22.);
         p.pos = Vec2::ZERO;
         for edge in [(710., 455.), (742., 394.), (728., 348.), (671., 343.)].windows(2) {
@@ -271,10 +251,14 @@ pub(super) fn draw(mesh: &mut Vec<WorldVertex>, track: &Track, size: Vec2) {
         }
         p.pos = vec2(572., 382.) * scale;
         p.block(138., 22., 9.);
-        for (x, y, angle) in [(512., 532., -4f32), (1007., 671., 23.)] {
+        for (x, y, angle, lift) in [(512., 532., -4f32, 0.), (1007., 671., 23., 6.)] {
             p.pos = vec2(x, y) * scale;
             p.axis = Vec2::from_angle(angle.to_radians()) * (mm(PENCIL) / 80.);
+            let start = p.mesh.len();
             p.pencil();
+            for v in &mut p.mesh[start..] {
+                v.p[2] += mm(lift);
+            }
         }
     }
 }

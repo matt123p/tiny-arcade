@@ -2,6 +2,7 @@ use super::*;
 use crate::racing::{
     hazards::{Kind, Surface},
     race::GAP_CENTER,
+    scenery::{BED, BUCKLES, CUP, DECK, MAP, PLATES, RULER},
     tracks::Obstacle,
     trails::{POCKET_X, POCKET_Y, SPEAKERS},
 };
@@ -21,34 +22,32 @@ pub(super) fn landmarks(mesh: &mut Vec<WorldVertex>, track: &Track, size: Vec2) 
         p.axis = Vec2::from_angle(a.to_radians()) * k;
     };
     match track.location {
-        Desktop => {}
+        Desktop => {
+            place(&mut p, RULER.x, RULER.y, 7., scale);
+            p.block(178., 19., 4.);
+            place(&mut p, 980., 646., 8., scale);
+            p.block(184., 214., 6.);
+        }
         Dining => {
-            place(&mut p, 486., 350., -9., mm(250.) / 178.);
-            p.at(-4., -6.).block(300., 170., 2.);
-            for x in [-115., 108.] {
-                p.at(x, 9.).block(13., 103., 6.);
+            for (index, (x, y, a)) in PLATES.into_iter().enumerate() {
+                place(&mut p, x, y, a, mm(250.) / 178.);
+                p.at(-4., -6.).block(300., 170., 2.);
+                for x in [-115., 108.] {
+                    p.at(x, 9.).block(13., 103., 6.);
+                }
+                for dx in [-10., -3., 4., 10.] {
+                    p.at(-115. + dx, -48.).block(4., 30., 6.);
+                }
+                p.round(89., &[(0.72, 2.), (1., 15.), (0.88, 15.), (0.72, 8.)]);
+                if index == 1 {
+                    p.at(0., -4.)
+                        .round(54., &[(1., 8.), (1., 23.), (0.96, 25.)]);
+                }
             }
-            for dx in [-10., -3., 4., 10.] {
-                p.at(-115. + dx, -48.).block(4., 30., 6.);
-            }
-            p.at(0., -4.)
-                .round(89., &[(0.72, 2.), (1., 15.), (0.88, 15.), (0.72, 8.)]);
-            p.at(0., -12.).layers(
-                &[vec2(-55., -29.), vec2(41., -40.), vec2(14., 67.)],
-                &[(1., 9.), (1., 18.)],
-            );
-            for (x, y) in [
-                (590., 655.),
-                (527., 688.),
-                (648., 695.),
-                (76., 143.),
-                (1123., 686.),
-            ] {
-                place(&mut p, x, y, 0., mm(55.) / 58.);
-                p.dome(29., 9.);
-            }
+            place(&mut p, 582., 665., 0., scale);
+            p.round(66., &[(0.72, 0.), (1., 12.), (0.88, 12.), (0.72, 4.)]);
             // A saucer covers the entire top-down cup including its handle.
-            place(&mut p, 770., 344., 0., mm(78.) / 116.);
+            place(&mut p, CUP.x, CUP.y, 0., mm(78.) / 116.);
             let start = p.mesh.len();
             p.round(83., &[(0.87, 0.), (1., 4.), (0.91, 5.), (0.78, 2.)]);
             for v in &mut p.mesh[start..] {
@@ -60,7 +59,7 @@ pub(super) fn landmarks(mesh: &mut Vec<WorldVertex>, track: &Track, size: Vec2) 
             }
         }
         Bedroom => {
-            place(&mut p, 630., 635., 12., scale);
+            place(&mut p, BED.0, BED.1, BED.2, scale * 0.87);
             p.at(-6., 18.).block(236., 286., 14.);
             p.at(-8., -64.).block(194., 99., 34.);
             p.at(-6., 71.).block(236., 194., 25.);
@@ -73,15 +72,6 @@ pub(super) fn landmarks(mesh: &mut Vec<WorldVertex>, track: &Track, size: Vec2) 
             p.at(0., 12.).dome(56., 72.);
             p.at(0., -60.).dome(65., 94.);
             p.at(0., -44.).dome(27., 106.);
-            for (x, y, a, n) in [
-                (402., 515., 22., 3),
-                (902., 508., -22., 4),
-                (73., 696., 14., 3),
-                (1138., 152., 29., 4),
-            ] {
-                place(&mut p, x, y, a, mm(8.) / 22.);
-                p.brick(n);
-            }
             place(&mut p, 900., 356., 0., mm(120.) / 134.);
             for x in [-42., 42.] {
                 p.at(x, -45.).dome(26., 29.);
@@ -134,13 +124,13 @@ pub(super) fn landmarks(mesh: &mut Vec<WorldVertex>, track: &Track, size: Vec2) 
         Vinyl => {
             for x in SPEAKERS {
                 place(&mut p, x, 483., 0., scale);
-                p.at(0., -40.).block(120., 180., 43.);
-                for (y, r) in [(0., 43.), (-81., 32.)] {
+                p.at(0., -37.).block(120., 166., 43.);
+                for (y, r) in [(0., 43.), (-75., 31.)] {
                     p.at(0., y)
                         .round(r, &[(1., 43.), (1., 49.), (0.5, 45.), (0.31, 51.)]);
                 }
             }
-            place(&mut p, 573., 471., 0., mm(305.) / 222.);
+            place(&mut p, DECK.x, DECK.y, 0., mm(305.) / 222.);
             p.at(28., 4.).block(315., 177., 19.);
             p.round(111., &[(1., 19.), (1., 24.)]);
             p.at(146., -52.).dome(17., 35.);
@@ -149,13 +139,13 @@ pub(super) fn landmarks(mesh: &mut Vec<WorldVertex>, track: &Track, size: Vec2) 
             p.at(74., 42.).block(32., 20., 35.);
         }
         Backseat => {
-            for (x, y, a) in [(449., 379., 18.), (896., 464., -26.)] {
+            for (x, y, a) in BUCKLES {
                 place(&mut p, x, y, a, mm(62.) / 112.);
                 p.at(0., -33.).block(90., 98., 5.);
                 p.at(0., 51.).block(112., 120., 24.);
                 p.at(0., 26.).block(82., 51., 28.);
             }
-            place(&mut p, 614., 361., -12., scale);
+            place(&mut p, MAP.x, MAP.y, -12., scale * 0.86);
             for i in 0..3 {
                 p.at(-67. + i as f32 * 64., 3.)
                     .block(64., 168., if i == 1 { 5. } else { 3. });
@@ -174,16 +164,6 @@ pub(super) fn landmarks(mesh: &mut Vec<WorldVertex>, track: &Track, size: Vec2) 
                 Vec2::from_angle(i as f32 * TAU / 24.) * if i % 2 == 0 { 120. } else { 112. }
             });
             p.layers(&rim, &[(1., 0.), (1., 16.), (0.6, 58.), (0.1, 83.)]);
-            for (x, y) in [
-                (863., 327.),
-                (73., 130.),
-                (1061., 661.),
-                (936., 585.),
-                (314., 295.),
-            ] {
-                place(&mut p, x, y, (x * 0.04).to_degrees(), mm(29.));
-                p.star(5, 1., 8.);
-            }
         }
         Blackboard => {
             for (x, y, a) in [(584., 593., 17.), (628., 631., 15.), (530., 673., -16.)] {
@@ -194,6 +174,10 @@ pub(super) fn landmarks(mesh: &mut Vec<WorldVertex>, track: &Track, size: Vec2) 
             p.pencil();
         }
         Candy => {
+            place(&mut p, 154., 573., 0., scale);
+            p.round(99., &[(0.72, 0.), (1., 15.), (0.88, 15.), (0.72, 4.)]);
+            place(&mut p, 353., 455., -6., scale);
+            p.block(184., 90., 16.);
             for (i, (x, y)) in crate::racing::scenery::SWEETS.into_iter().enumerate() {
                 place(&mut p, x, y, i as f32 * 41. + 13., mm(55.) / 160.);
                 p.candy(51.);
@@ -201,11 +185,11 @@ pub(super) fn landmarks(mesh: &mut Vec<WorldVertex>, track: &Track, size: Vec2) 
         }
         Space => {
             place(&mut p, 512., 333., -19., scale);
-            p.dome(88., 95.);
+            p.dome(88., 54.);
             let ring = std::array::from_fn::<_, 32, _>(|i| {
                 Vec2::from_angle(i as f32 * TAU / 32.) * vec2(147., 25.)
             });
-            p.layers(&ring, &[(1., 50.), (1., 54.), (0.9, 54.), (0.9, 50.)]);
+            p.layers(&ring, &[(1., 29.), (1., 33.), (0.9, 33.), (0.9, 29.)]);
             for (x, y, r) in [
                 (804., 449., 43.),
                 (547., 662., 62.),
@@ -213,7 +197,8 @@ pub(super) fn landmarks(mesh: &mut Vec<WorldVertex>, track: &Track, size: Vec2) 
                 (1060., 162., 30.),
             ] {
                 place(&mut p, x, y, 0., scale);
-                p.ball(r, [0.04, 0.065, 0.15]);
+                // Low relief keeps the far side of the star visible over each planet.
+                p.dome(r, 28.);
             }
             place(&mut p, 346., 441., 33., scale);
             p.at(0., -6.).block(48., 77., 31.);

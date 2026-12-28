@@ -4,7 +4,7 @@ use crate::{
     canvas::*,
     launcher::{GOLD, INK, PAPER},
     racing::{
-        race::{GAP_CENTER, GAP_END, GAP_START, Ramp, Track},
+        race::{GAP_CENTER, GAP_END, GAP_START, Ramp, Track, WIDTH},
         scenery::{PENCIL, mm, pencil},
         tracks::Obstacle,
     },
@@ -21,6 +21,30 @@ fn frame(c: &mut Canvas, track: &Track, ramp: Ramp) {
 
 pub(super) fn underlay(c: &mut Canvas, track: &Track, f: &Fonts) {
     let t = c.t;
+    // A curved boardwalk carries the track over the surf between the two jumps.
+    if let [inlet, spade] = track.ramps.as_slice()
+        && inlet.over == Obstacle::Inlet
+        && spade.over == Obstacle::Spade
+    {
+        let start = inlet.s + GAP_END;
+        let span = spade.s - start;
+        let count = (span / 35.).ceil() as usize;
+        let ends = |i| {
+            let s = start + span * i as f32 / count as f32;
+            let (p, axis) = track.sample(s);
+            let across = axis.perp() * (WIDTH + 14.);
+            [(p - across).into(), (p + across).into()]
+        };
+        let mut edge = ends(0);
+        for i in 1..=count {
+            let next = ends(i);
+            let plank = path(&[edge[0], edge[1], next[1], next[0]], true);
+            c.fill(&plank, [0xffdc99, 0xf3c58b, 0xf6cf93][i % 3], 255);
+            c.stroke(&plank, 2., 0x824b36, 220);
+            c.line(&edge, 1., PAPER, 200);
+            edge = next;
+        }
+    }
     for &ramp in &track.ramps {
         if ramp.over == Obstacle::Books {
             frame(c, track, ramp);
@@ -89,6 +113,76 @@ pub(super) fn crossing(c: &mut Canvas, track: &Track, ramp: Ramp, f: &Fonts) {
     for j in -6..=6 {
         let x = j as f32 * 11.;
         c.line(&[(x - 2., y - 2.), (x + 2., y + 2.)], 5., GOLD, 255);
+    }
+}
+
+// The orange arrow strip is taped onto whatever was handy. The inclined
+// portion stays 44 × 108 in world units to match the solid VR wedge.
+pub(super) fn takeoff(c: &mut Canvas, over: Obstacle) {
+    use Obstacle::*;
+    c.fill(&rounded(-45., -56., 51., 112., 3.), INK, 243);
+    match over {
+        Inlet | Spade => {
+            // Three sun-bleached planks with nail heads and grain.
+            for y in [-36., 0., 36.] {
+                c.fill(&rounded(-44., y - 17., 46., 34., 3.), 0xf1b867, 255);
+                c.line(
+                    &[(-41., y - 12.), (-21., y - 9.), (0., y - 12.)],
+                    2.,
+                    0xa6643b,
+                    180,
+                );
+                for x in [-39., -3.] {
+                    c.dot(x, y + 11., 2.4, INK, 212);
+                }
+            }
+        }
+        Books | Train | Bricks | Pencils => {
+            // A pair of wooden school rulers, complete with scale marks.
+            for side in [-1., 1.] {
+                let y = side * 27.;
+                c.fill(&rounded(-44., y - 26., 45., 52., 2.), GOLD, 255);
+                for j in 0..9 {
+                    let x = -42. + j as f32 * 5.;
+                    let tick = if j % 4 == 0 { 10. } else { 5. };
+                    c.line(
+                        &[(x, y + side * 25.), (x, y + side * (25. - tick))],
+                        1.4,
+                        INK,
+                        215,
+                    );
+                }
+            }
+        }
+        Fork | Belt | Chocolate => {
+            // Folded carton, road map or foil wrapper.
+            let paper = match over {
+                Fork => 0xffe497,
+                Belt => 0xacd79a,
+                _ => 0xeac6f6,
+            };
+            c.fill(&rounded(-44., -54., 46., 108., 2.), paper, 255);
+            for y in [-46., 46.] {
+                c.line(
+                    &[(-43., y), (-25., y + 3.), (0., y - 2.)],
+                    4.,
+                    0x297d9a,
+                    230,
+                );
+                c.line(&[(-43., y + 5.), (0., y + 5.)], 2., PAPER, 237);
+            }
+            for j in -10..=10 {
+                let y = j as f32 * 5.;
+                c.line(&[(0., y), (3., y + 2.)], 2., PAPER, 210);
+            }
+        }
+    }
+    for y in [-22., 22.] {
+        c.fill(&rounded(-44., y - 16., 44., 32., 2.), 0xef6216, 255);
+        c.line(&[(-43., y - 14.), (-1., y - 14.)], 2., GOLD, 235);
+        for x in [-37., -21.] {
+            c.line(&[(x, y - 10.), (x + 10., y), (x, y + 10.)], 4., PAPER, 255);
+        }
     }
 }
 

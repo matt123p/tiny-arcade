@@ -1424,7 +1424,7 @@ fn preview(file: &str, args: &[String]) {
         }
         Some(
             mode @ ("solo" | "duo" | "trio" | "race" | "garage" | "courses" | "pause" | "results"
-            | "grid"),
+            | "grid" | "tabletop"),
         ) => {
             let course = args
                 .get(1)
@@ -1436,7 +1436,12 @@ fn preview(file: &str, args: &[String]) {
             let [w, h] = [1200, 800];
             #[cfg(any(target_os = "windows", target_os = "linux"))]
             let [w, h] = if eye.is_some() { vr::BOARD } else { [w, h] };
-            racing::Rally::preview(mode, course, seconds).render_view(&gpu, w, h, vr)
+            let mut rally = racing::Rally::preview(mode, course, seconds);
+            if mode == "tabletop" && !vr {
+                rally.overview(&gpu)
+            } else {
+                rally.render_view(&gpu, w, h, vr)
+            }
         }
         Some("golf") => golf::Golf::preview(args).render(&gpu, 1200, 800, vr),
         Some("reef") => {

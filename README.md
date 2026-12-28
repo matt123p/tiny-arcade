@@ -345,7 +345,9 @@ Press **C** or click the map to [compare all ten circuits](docs/RallyCourses.png
 
 Your car accelerates automatically. Steer with **Left / Right**, hold **Up** for extra speed, use **Down** to brake or reverse and tap **Space** to jump. Press **Esc** to pause.
 
-**Orange ramps** launch you automatically. Line up before take-off and carry enough speed to clear the striped landing edge. If you fall short, your car returns just beyond the obstacle.
+On [Dinner Dash](docs/RallyBreakfast.png), weave between the breakfast plates and jump the fallen fork. Watch for [spilled coffee](docs/RallyCoffee.png) on Desktop Dash and [tipped paint pots](docs/RallyPaint.png) on Bedroom Floor.
+
+**Look for white arrows on orange tape.** Ramps made from rulers, planks and folded packaging launch you automatically. Line up before take-off and carry enough speed to clear the striped landing edge. If you fall short, your car returns just beyond the obstacle.
 
 **Try the five jumps on [Bedroom Floor](docs/RallyBooks.png).** Leap from one storybook to the next, clear a toy train, a wall of building bricks and a bundle of pencils, then jump between the last two books. Look for the orange dots on the course map to plan your approach.
 
@@ -638,6 +640,7 @@ cargo run --release --locked -- --reef
 cargo run --release --locked -- --rally
 cargo run --release --locked -- --preview target/courses.png courses 10
 cargo run --release --locked -- --preview target/rally.png solo 1 2.6
+cargo run --release --locked -- --preview target/breakfast.png tabletop 2 4.2
 cargo run --release --locked -- --preview target/golf.png golf 1 1 0.4
 cargo run --release --locked -- --preview target/top.png golf 2 4 top
 cargo run --release --locked -- --preview target/course.png --vr golf 4 1

@@ -27,16 +27,7 @@ fn icon_x(kind: Kind) -> f32 {
 }
 
 pub fn markings(scene: &mut Scene, track: &Track) {
-    for prop in &track.props {
-        #[cfg(any(target_os = "linux", target_os = "windows"))]
-        if scene.model_mesh.is_some()
-            && track.location == super::tracks::Location::Dining
-            && prop.placement().0 >= 3
-        {
-            continue;
-        }
-        prop.draw(scene, SPRITE_Y);
-    }
+    super::scenery::props::draw(scene, track.location, SPRITE_Y);
     for item in &track.hazards {
         if let Kind::Area(area) = item.kind {
             spills::draw(scene, track.location, area, item.pos, item.dir);
@@ -150,23 +141,39 @@ pub fn draw(track: &Track, course: usize, f: &Fonts) -> Pixmap {
         &track.path.iter().map(|p| (p.x, p.y)).collect::<Vec<_>>(),
         true,
     );
-    c.t = t.pre_translate(4., 8.);
-    c.stroke(&curve, WIDTH * 2. + 20., 0x24192f, 94);
-    c.t = t;
-    let asphalt = match track.location.road() {
-        super::tracks::Road::Smooth => 0x394358,
-        super::tracks::Road::Loose => 0x785643,
-        super::tracks::Road::Sticky => 0x614262,
-        super::tracks::Road::Damp => 0x28485b,
+    // The cars run directly on the cloth, wood, felt or sand. A wash
+    // quiets the pattern under them without hiding the material.
+    use super::tracks::Location::*;
+    let (wash, opacity) = match info.location {
+        Desktop => (0x663627, 103),
+        Dining => (0x61313e, 135),
+        Bedroom => (0x342561, 126),
+        Snooker => (0x053631, 96),
+        Vinyl => (0x301e4e, 113),
+        Backseat => (0x142941, 106),
+        Beach => (0xb06729, 122),
+        Blackboard => (0x143433, 105),
+        Candy => (0x9d3763, 118),
+        Space => (0x53539b, 133),
     };
-    for (extra, col) in [
-        (18., 0x252a3a),
-        (12., 0xfff3cb),
-        (-10., 0x232a3c),
-        (-16., 0x424b61),
-        (-28., asphalt),
-    ] {
-        c.stroke(&curve, WIDTH * 2. + extra, col, 255);
+    c.stroke(&curve, WIDTH * 2., wash, opacity);
+    // Lay two narrow strips of tape along the collision boundaries.
+    for side in [-1., 1.] {
+        let count = (track.length / 10.).ceil() as usize;
+        let edge = (0..count)
+            .map(|i| {
+                let s = track.length * i as f32 / count as f32;
+                let (p, _) = track.sample(s);
+                let tangent = track.sample(s + 6.).0 - track.sample(s - 6.).0;
+                (p + tangent.normalize().perp() * (side * WIDTH)).into()
+            })
+            .collect::<Vec<_>>();
+        let tape = path(&edge, true);
+        c.t = t.pre_translate(3., 4.);
+        c.stroke(&tape, 20., 0x24192f, 79);
+        c.t = t;
+        c.stroke(&tape, 18., 0x252a3a, 255);
+        c.stroke(&tape, 11., 0xfff3cb, 255);
     }
     // Worn-in rubber on the approach and along the inside of each bend.
     for side in [-1., 1.] {
@@ -198,19 +205,7 @@ pub fn draw(track: &Track, course: usize, f: &Fonts) -> Pixmap {
         c.t = t
             .pre_translate(v.x, v.y)
             .pre_rotate(dir.to_angle().to_degrees());
-        c.fill(&rounded(-44., -55., 51., 110., 5.), INK, 255);
-        c.gradient(
-            &rounded(-43., -52., 44., 104., 3.),
-            -52.,
-            52.,
-            &[(0., 0xe8601a), (0.5, 0xffaa35), (1., 0xe8601a)],
-        );
-        for y in [-32., 0., 32.] {
-            for x in [-36., -20.] {
-                c.line(&[(x, y - 11.), (x + 10., y), (x, y + 11.)], 4., PAPER, 255);
-            }
-        }
-        c.line(&[(0., -51.), (0., 51.)], 4., 0xffeb82, 255);
+        jumps::takeoff(&mut c, ramp.over);
     }
     c.t = t;
     let start = track.path[0];
