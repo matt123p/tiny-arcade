@@ -41,18 +41,18 @@ public class ArcadeTest {
             "document.querySelector('#status')?.textContent || document.querySelector('canvas')?.dataset.controls"));
     }
 
-    // Tap the real WebView, accounting for the canvas margins in both orientations.
-    private void tapTile(ActivityScenario<ArcadeActivity> app, int tile) throws Exception {
+    // Use real touch events, accounting for the canvas margins in both orientations.
+    private void tap(ActivityScenario<ArcadeActivity> app, String selector, double u, double v) throws Exception {
         JSONArray rect = new JSONArray(evaluate(app,
-            "(() => { const r = document.querySelector('canvas').getBoundingClientRect();" +
+            "(() => { const r = document.querySelector('" + selector + "').getBoundingClientRect();" +
             "return [r.x, r.y, r.width, r.height, devicePixelRatio]; })()"));
         int[] origin = new int[2];
         app.onActivity(activity -> {
             ViewGroup content = activity.findViewById(android.R.id.content);
             content.getChildAt(0).getLocationOnScreen(origin);
         });
-        double x = rect.getDouble(0) + (tile % 8 + 0.5) * rect.getDouble(2) / 8;
-        double y = rect.getDouble(1) + (tile < 8 ? 0.33 : 0.64) * rect.getDouble(3);
+        double x = rect.getDouble(0) + u * rect.getDouble(2);
+        double y = rect.getDouble(1) + v * rect.getDouble(3);
         long start = SystemClock.uptimeMillis();
         for (int action : new int[]{MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP}) {
             MotionEvent event = MotionEvent.obtain(start, SystemClock.uptimeMillis(), action,
@@ -72,16 +72,84 @@ public class ArcadeTest {
         for (int i = 0; i < layouts.length; i++) {
             try (var app = ActivityScenario.launch(ArcadeActivity.class)) {
                 await(app, mode + " === 'launcher' && !document.querySelector('#status')");
-                tapTile(app, i);
+                tap(app, "canvas", (i % 8 + 0.5) / 8, i < 8 ? 0.33 : 0.64);
                 await(app, mode + "?.startsWith('" + layouts[i] + "')");
-                if (layouts[i].equals("tables")) {
-                    // Wait for the incoming scene to finish fading in.
-                    SystemClock.sleep(1200);
-                    evaluate(app, "document.querySelector('[data-action=main]').click()");
-                    await(app, mode + " === 'pinball'");
-                    device.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
-                    await(app, mode + " === 'paused'");
+                String layout = layouts[i];
+                // A fresh game or picker must never expose Escape as a Pause button.
+                await(app, "document.querySelector('#back').offsetWidth === 0" +
+                    " || document.querySelector('#back').textContent === 'Back'");
+                SystemClock.sleep(1200); // Let the incoming scene finish fading in.
+                if (layout.equals("prism")) {
+                    tap(app, "#paddle", 0.8, 0.5);
+                    String readout = "Number(document.querySelector('#paddle').getAttribute('aria-valuenow'))";
+                    await(app, readout + " > 75");
+                    tap(app, "canvas", 0.18, 0.52);
+                    SystemClock.sleep(500);
+                    await(app, readout + " > 75");
+                    // A court tap must leave the ball ready to serve.
+                    await(app, "document.querySelector('#back').offsetWidth === 0");
+                } else if (layout.equals("siege")) {
+                    await(app, "(() => {" +
+                        "const [l,r] = [...document.querySelectorAll('.tread')].map(t => t.getBoundingClientRect());" +
+                        "const fire = document.querySelector('#actions [data-action=main]').getBoundingClientRect();" +
+                        "return l.width > 0 && l.right < innerWidth/2 && r.left > innerWidth/2" +
+                        " && fire.bottom < r.top && fire.left < r.right && fire.right > r.left; })()");
+                } else if (layout.equals("flight")) {
+                    await(app, "[...document.querySelectorAll('.turn')].filter(b => b.offsetWidth > 0" +
+                        " && b.getBoundingClientRect().right < innerWidth/2).length === 2" +
+                        " && [...document.querySelectorAll('#actions button')].filter(b => b.offsetWidth > 0" +
+                        " && b.getBoundingClientRect().left > innerWidth/2).map(b => b.textContent).join() === 'Boost,Fire'");
                 }
+
+                String paused = "paused";
+                if (layout.equals("cards")) {
+                    device.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
+                    paused = "board-paused";
+                } else if (layout.equals("reef")) {
+                    tap(app, "canvas", 0.5, 447.0 / 800);
+                    tap(app, "canvas", 890.0 / 1200, 48.0 / 800);
+                    paused = "board-paused";
+                } else if (layout.equals("garage")) {
+                    tap(app, "canvas", 940.0 / 1200, 602.0 / 800);
+                    await(app, mode + " === 'driving'");
+                    tap(app, "canvas", 1120.0 / 1200, 39.0 / 800);
+                    paused = "resume";
+                } else if (layout.equals("tables")) {
+                    await(app, "document.querySelector('#pad').hidden");
+                    tap(app, "canvas", 148.0 / 1200, 270.0 / 800);
+                    await(app, mode + " === 'pinball'");
+                    await(app, "(() => {" +
+                        "const box = key => document.querySelector('[data-action=' + key + ']').getBoundingClientRect();" +
+                        "const l = box('second'), r = box('third'), launch = box('main');" +
+                        "return document.querySelector('#stick').offsetWidth === 0 && l.width > 0" +
+                        " && l.right < innerWidth/2 && r.left > innerWidth/2" +
+                        " && launch.bottom < r.top && launch.left < r.right && launch.right > r.left; })()");
+                    tap(app, "#back", 0.5, 0.5);
+                } else if (layout.equals("golf-menu")) {
+                    await(app, "document.querySelector('#pad').hidden");
+                    tap(app, "canvas", 0.5, 671.0 / 800);
+                    await(app, mode + " === 'golf' && document.querySelector('#pad').hidden" +
+                        " && document.querySelector('#putt-hint').getClientRects().length > 0");
+                    tap(app, "canvas", 0.55, 0.5);
+                    await(app, "!document.querySelector('canvas').hasAttribute('data-golf-hint')");
+                    tap(app, "canvas", 963.0 / 1200, 48.0 / 800);
+                } else {
+                    if (layout.equals("prism")) {
+                        tap(app, "[data-action=main]", 0.5, 0.5);
+                    } else {
+                        double startY = layout.equals("shooter") ? 505 : 462;
+                        tap(app, "canvas", 0.5, startY / 800);
+                    }
+                    await(app, "document.querySelector('#back').offsetWidth > 0");
+                    tap(app, "#back", 0.5, 0.5);
+                }
+                await(app, mode + " === '" + paused + "'");
+                if (layout.equals("garage")) {
+                    tap(app, "canvas", 0.5, 577.0 / 800);
+                } else {
+                    tap(app, "canvas", 720.0 / 1200, 669.0 / 800);
+                }
+                await(app, mode + " === 'launcher'");
             }
         }
     }

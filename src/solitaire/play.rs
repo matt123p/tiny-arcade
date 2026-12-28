@@ -483,7 +483,7 @@ impl Play {
             return;
         }
         match (self.modal, b) {
-            (Some(Modal::Paused), Quit) => {}
+            (Some(Modal::Paused | Modal::Won), Quit) => {}
             (_, Quit) => return,
             (None, _) | (_, Confirm | Cancel) => {}
             (Some(Modal::Won | Modal::Scores(_)), Scores(_))
@@ -953,6 +953,14 @@ mod tests {
         g.pointer(at);
         g.down(false);
         g.up();
+    }
+
+    #[test]
+    fn win_panel_can_quit_to_the_arcade() {
+        let mut g = Play::new(FIRST);
+        g.modal = Some(Modal::Won);
+        click(&mut g, vec2(756., 487.));
+        assert!(g.return_to_arcade && g.modal.is_none());
     }
 
     #[test]

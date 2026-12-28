@@ -33,7 +33,7 @@ Press **Esc** during play to pause and see the game’s high scores or your Mini
 
 Click the **four gold squares** to return to the launcher. Look at the top left, or at the bottom of the side panel in Prism Break.
 
-When you lose a life in an arcade game, the action pauses briefly to show what happened. The last hit stays visible a little longer before the game shows your result or asks for initials.
+When you lose a life in an arcade game, the action pauses briefly to show what happened. The last hit stays visible a little longer before the game shows your result or asks for initials. On the game-over panel, choose **Retry** to start again or **Quit** to return to the launcher.
 
 In the desktop build, press **F3** anywhere to show or hide the FPS counter and its rolling 30-second chart. The overlay starts off and samples rendered frames every quarter second.
 
@@ -106,7 +106,7 @@ Other devices exposing the OpenXR Simple Controller profile have basic right-han
 
 Use a keyboard on any device, including phones and iPads. In the browser, click or tap the game if it needs keyboard focus.
 
-The browser shows the on-screen joystick only on phones and tablets. Touch laptops keep the full playfield. The main menu, Solitaire and Reef Sweep use direct touch and leave the joystick hidden. In other games, the joystick appears automatically if enabled. Hold a direction with one thumb and use the action buttons with the other. The labels change for each game. Tap the board directly to play cards, reveal tiles or use menus.
+The Android app and mobile browser show touch controls for each game. Touch laptops keep the full playfield. The main menu, Solitaire, Reef Sweep, Mini-Golf and the Pinball table picker use direct touch. Pause appears during play. Choose **Resume** to keep playing or **Quit Game** to return to the launcher. Hold a direction with one thumb and use the action buttons with the other. The labels change for each game. Tap the board directly to play cards, reveal tiles or use menus.
 
 Tap the **sliders** button to open **Controller settings**. Turn off **On-screen joystick** to use the full screen. The sliders stay at the lower left so you can switch it back on. The browser remembers your choice.
 
@@ -263,7 +263,7 @@ A glancing hit on a rail or bumper puts sidespin on the ball. That spin can chan
 
 Ease off near the flag to let the ball roll over the rim and drop into the cup. A fast ball can roll straight over the cup, and a putt that catches the edge needs to arrive more slowly than one down the middle. Hard banks can come off the rail a little faster or slower each time. A soft bank gives you a more predictable rebound.
 
-- **Touch** — Start anywhere on the playfield and [pull back to aim](docs/GolfTouch.png). The ball travels opposite your pull. Pull farther for more power, then lift your finger to putt. Slide back to your starting point to cancel.
+- **Touch** — Start anywhere on the playfield and [pull back to aim](docs/GolfTouch.png). The ball travels opposite your pull. Pull farther for more power, then lift your finger to putt. Slide back to your starting point to cancel. On the first tee, a hand shows how to pull back from the ball, opposite the dotted aiming line. The hint returns after 30 seconds of inactivity while the ball is ready.
 - **Mouse** — Drag from the ball toward your target. Drag farther for more power. Release to putt, or drag back to the ball to cancel.
 - **Keyboard or gamepad** — Choose a course with left or right and press Enter or A. Aim with left and right, adjust power with up and down, then press Space or A to putt. The yellow dots and power bar grow with shot strength.
 - **VR** — Use the left stick to aim and adjust power. The dotted guide follows the ramp and the bar beside the putter shows shot strength. Squeeze the right trigger to putt. Once the ball settles, the view briefly fades and you land beside it in a ring of sparks. Hold the left trigger, point at the ground and release to teleport to the cyan marker. Hold X and use the stick to walk. Press Y to return to the ball. On Index, use left A and left B for walking and returning. The red flag marks your current hole.
@@ -305,6 +305,8 @@ Reveal every safe tile to clear the reef. The first reveal and its immediate nei
 
 ![Comet Quarry with glowing rock outlines and loose diamond-shaped gems](docs/CometQuarry.png)
 
+On touchscreens, hold the curved arrows on the left to turn. Hold **Boost** on the right to thrust and **Fire** to shoot. You can turn while firing or boosting.
+
 Press **Space** to launch. Turn with **← / →**, thrust with **↑**, brake with **↓** and hold **Space** to fire. WASD works too. You keep drifting after you release thrust. The ship, shots and rocks wrap around the edges.
 
 Break every rock to clear the belt. The jagged outlines mark solid rocks. Large rocks split in two for 40 points, medium rocks for 70. Small rocks release diamond-shaped gems and earn 120. Fly through a loose gem within seven seconds for 275 more. The dotted circle protects you for two seconds after launch or a crash.
@@ -312,6 +314,8 @@ Break every rock to clear the belt. The jagged outlines mark solid rocks. Large 
 ## Ember Ferry
 
 ![Ember Ferry flying between the orange edges of a wireframe cavern](docs/EmberFerry.png)
+
+On touchscreens, use the two arrows on the left to tilt the ferry. Tap **Boost** on the right to lift or soften a landing. Hold **Fire** to shoot.
 
 Press **Space** to start. Tilt with **← / →**, then tap **↑** to thrust in that direction. Release the tilt control to level out. Hold **↓** to brake. WASD also works. Hold **Space** to fire downwards and steer to angle the shots.
 
@@ -356,7 +360,7 @@ Race through **36 courses in six levels**. Travel from Dawn Peaks through Jade F
 - Choose any starting level with **← / →**, the D-pad or a tap on its number. Press **Space** or **Enter** to start. Each level leads straight into the next. Restart returns to your chosen level.
 - Steer with **arrows** or **WASD**. Tap **↓ + →** for the first stretch of Daybreak, brake with **Space** before the bend, then tap **↓ + ←**. Short taps let you adjust your line while the marble coasts.
 - With a controller, use the stick or D-pad and hold **A** to brake. On touchscreens use the joystick and **Brake**.
-- Brake before the pale blue ice. The marble keeps sliding after you release the controls. Watch the red patrol lines and cross when the sentry moves away.
+- Brake before reaching the pale blue tiles. The brakes have no effect on ice and start working again as soon as the marble reaches dry ground. Watch the red patrol lines and cross when the sentry moves away.
 - Daybreak starts with **26 seconds**. Each course adds its own time allowance. Keep all spare time within a level and carry up to **10 seconds** into the next level. A fall costs two seconds and returns you to the last checkpoint. A gold clock adds three seconds and 250 points.
 - With **5 seconds** left, the marble turns gold and the timer flashes once a second. Collect a clock to turn the marble blue again if you get back above five seconds.
 - Each new turn checkpoint earns 100 points. A finish earns 1,000 points plus 25 per second showing on the clock. Finish Zenith, course 36, to win.
@@ -402,6 +406,7 @@ Choose one of [ten tables](docs/Pinball.md#the-lineup) with the arrow keys and E
 
 - Each table has one special feature. **Sunset Speedway** starts three-ball multiball when you finish two pit ramps or shoot the lit star lane. **Pearl Diver** gives you a third flipper, operated with the left control. Check the instructions below the flippers for each table’s trick.
 - Look for highlights and shadows on raised bumpers, flippers and walls. The illustrated scenery lies flat under the ball. Hit both star posts for a seven-second ball save.
+- On touchscreens, tap a table to play. Each flipper has a button on its own side of the screen. Hold **Launch** above the right flipper and release to shoot.
 - **Hold Space until the power bar reaches the green mark, then release.** A quick tap leaves the ball in place. A weak shot rolls back for another try. The green mark takes 0.6 seconds and full power takes one second. Controller A and the on-screen Launch button send the same Space input. A ball saved in the first four seconds returns to the plunger for another shot.
 - Flip with the **left and right Shift keys**, **arrow keys**, **controller triggers** or the corresponding side of the screen. Hold a flipper up to cradle a slow ball, then lower it. The first quarter of the flipper gives no extra push. Let the ball roll to the middle and flip to shoot up that side, or wait for the tip to send a harder shot across the table.
 - A freshly launched ball skids before it rolls. Rubber grips a spinning ball more than a metal rail does, so two balls arriving at the same point can rebound at different angles.
@@ -414,6 +419,8 @@ Choose one of [ten tables](docs/Pinball.md#the-lineup) with the arrow keys and E
 ## Prism Break
 
 ![Prism Break on the Aurora court](docs/PrismBreak.png)
+
+On touchscreens, slide the handle below the court to position the paddle and tap **Serve** to launch. Touches inside the court leave the paddle and ball alone.
 
 Move the paddle with the **mouse**, **← / →** or **A / D**. Follow the dotted guide and **click** or press **Space** to serve. Hit near the middle of the paddle for a steep return or use either end to send the ball across the court.
 
@@ -442,7 +449,7 @@ Choose **Twin treads** or **Single stick** before starting or retrying. Click or
 
 **Single stick** uses **↑ / ↓** to drive forward and reverse and **← / →** to turn. Use the left stick, D-pad or on-screen joystick the same way. Move diagonally to turn while driving. Fire with Space, A, the right trigger or the on-screen Fire button.
 
-**Twin treads** is the default. On a touchscreen, slide the L and R levers independently.
+**Twin treads** is the default. On a touchscreen, slide the **L** lever on the left and **R** lever on the right independently. **Fire** sits above the right tread.
 
 | Action | Keyboard | Gamepad or VR controllers |
 | --- | --- | --- |

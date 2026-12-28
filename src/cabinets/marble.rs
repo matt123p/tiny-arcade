@@ -247,7 +247,8 @@ impl Race {
         let steer = vec2(stick.y + stick.x, stick.y - stick.x).normalize_or_zero();
         let tile = self.tile();
         let ice = tile.is_some_and(|t| t.ice);
-        let drag = if input.fire {
+        let braking = input.fire && !ice;
+        let drag = if braking {
             14.
         } else if ice {
             0.32
@@ -256,7 +257,7 @@ impl Race {
         };
         let thrust = if ice { 5.5 } else { 12. };
         // Each sheet drops slightly along screen Y. Static friction holds a stopped ball.
-        let gravity = if self.velocity.length() > 0.18 && !input.fire {
+        let gravity = if self.velocity.length() > 0.18 && !braking {
             tile.map_or(Vec2::ZERO, |t| t.slope)
         } else {
             Vec2::ZERO
@@ -924,10 +925,35 @@ mod tests {
         assert_eq!(c.board.best(), c.events.points);
     }
     #[test]
+    fn brake_cannot_slow_the_marble_or_cancel_the_slope_on_ice() {
+        let run = |fire| {
+            let mut r = Race::new(3);
+            r.pos = vec2(3., 0.);
+            r.velocity = Vec2::X * 4.;
+            let mut e = Events::default();
+            for _ in 0..HZ / 4 {
+                assert!(r.tile().unwrap().ice);
+                r.step(
+                    &Input {
+                        fire,
+                        ..Input::default()
+                    },
+                    &mut e,
+                );
+            }
+            (r.pos, r.velocity)
+        };
+        let coast = run(false);
+        assert!(coast.1.x > 4.);
+        assert_eq!(run(true), coast);
+    }
+
+    #[test]
     fn braking_reduces_slide_and_sentries_knock_the_ball_away() {
         let mut r = Race::new(3);
         let mut events = Events::default();
-        r.pos = vec2(3., 0.);
+        r.pos = vec2(1., 0.);
+        assert!(!r.tile().unwrap().ice);
         r.velocity = Vec2::X * 4.;
         r.step(&Input::default(), &mut events);
         let coast = r.velocity.x;

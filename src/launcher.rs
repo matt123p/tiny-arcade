@@ -817,10 +817,10 @@ mod tests {
 
         let mut prism = prism::Prism::preview(false, 1, None);
         prism.key(KeyCode::Space, true);
-        prism.pointer(vec2(1120., 719.));
+        prism.pointer(vec2(1120., 719.), false);
         assert!(!prism.interactive());
-        prism.pointer(vec2(1055., 719.));
-        assert!(prism.interactive() && prism.click() && prism.paused());
+        prism.pointer(vec2(1055., 719.), false);
+        assert!(prism.interactive() && prism.click(false) && prism.paused());
 
         let mut initials = shooter::Patrol::preview("initials", 1, None);
         initials.pointer(home);

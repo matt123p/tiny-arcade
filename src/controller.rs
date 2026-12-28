@@ -55,6 +55,7 @@ fn bindings(mode: &str, stick: Vec2, pressed: impl Fn(Button) -> bool) -> Input 
                     | "reef"
                     | "coil"
                     | "crossing"
+                    | "over"
                     | "paused"
                     | "board-paused"
             ) {
@@ -77,7 +78,7 @@ fn bindings(mode: &str, stick: Vec2, pressed: impl Fn(Button) -> bool) -> Input 
     let (main, secondary) = match mode {
         "launcher" => (Enter, Some(ContextMenu)),
         "about" => (ArrowRight, Some(Tab)),
-        "resume" | "race" | "paused" | "board-paused" | "scores" => (Enter, None),
+        "resume" | "race" | "over" | "paused" | "board-paused" | "scores" => (Enter, None),
         "cards" => (Space, Some(Space)),
         "volt" => (Space, Some(KeyZ)),
         "golf" => (Space, Some(KeyX)),
@@ -109,7 +110,7 @@ fn bindings(mode: &str, stick: Vec2, pressed: impl Fn(Button) -> bool) -> Input 
         match mode {
             "about" => input.keys.push(KeyP),
             "golf" => input.keys.push(KeyY),
-            "volt" | "siege" | "siege-steer" => input.keys.push(KeyC),
+            "volt" | "siege" | "siege-steer" | "over" => input.keys.push(KeyC),
             "cards" => input.keys.push(KeyZ),
             _ => {}
         }
@@ -118,6 +119,7 @@ fn bindings(mode: &str, stick: Vec2, pressed: impl Fn(Button) -> bool) -> Input 
         && matches!(
             mode,
             "shooter"
+                | "over"
                 | "climb"
                 | "crossing"
                 | "prism"
@@ -136,12 +138,11 @@ fn bindings(mode: &str, stick: Vec2, pressed: impl Fn(Button) -> bool) -> Input 
         input.keys.push(KeyL);
     }
     if pressed(East) || pressed(Start) {
-        let key = if !pressed(East) && matches!(mode, "paused" | "board-paused") {
-            KeyP
-        } else if !pressed(East) && mode == "launcher" {
-            Enter
-        } else {
-            Escape
+        let key = match mode {
+            _ if pressed(East) => Escape,
+            "launcher" => Enter,
+            "cards" | "scores" | "about" => Escape,
+            _ => KeyP,
         };
         if !input.keys.contains(&key) {
             input.keys.push(key);
@@ -163,6 +164,7 @@ fn hand_bindings(mode: &str, h: crate::vr::Hands, stick_mode: &mut bool, old: &I
                 | "race"
                 | "resume"
                 | "about"
+                | "over"
                 | "paused"
                 | "board-paused"
                 | "scores"
@@ -508,7 +510,7 @@ mod tests {
             ("crossing", South, Space),
             ("volt", LeftTrigger2, KeyZ),
             ("prism", South, Space),
-            ("flight", RightTrigger2, Space), // Comet Quarry and Ember Ferry
+            ("flight", RightTrigger2, Space),
             ("coil", South, Space),
             ("reef", West, KeyF),
             ("golf", LeftTrigger2, KeyX),
@@ -612,7 +614,9 @@ mod tests {
             ..Default::default()
         };
         let idle = Input::default();
-        for mode in ["launcher", "cards", "reef", "paused", "about", "scores"] {
+        for mode in [
+            "launcher", "cards", "reef", "paused", "over", "about", "scores",
+        ] {
             let input = hand_bindings(mode, h, &mut stick_mode, &idle);
             assert_eq!(input.pointer, h.pointer);
             assert!(input.click && input.keys.is_empty());
@@ -736,7 +740,10 @@ mod tests {
         assert_eq!(action("volt", West), [KeyZ]);
         assert_eq!(action("volt", North), [KeyC]);
         assert_eq!(action("about", North), [KeyP]);
-        assert_eq!(action("volt", Start), [Escape]);
+        for mode in ["volt", "prism", "tables", "pinball", "golf-menu", "over"] {
+            assert_eq!(action(mode, Start), [KeyP]);
+            assert_eq!(action(mode, East), [Escape]);
+        }
         assert_eq!(action("paused", Start), [KeyP]);
         assert_eq!(action("reef", West), [KeyF]);
     }

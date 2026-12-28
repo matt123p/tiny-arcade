@@ -14,6 +14,26 @@ pub use visuals::attract;
 use visuals::{DIM, ICE, INK, PINK, WHITE, power_color};
 use winit::keyboard::KeyCode;
 
+// The browser slider reports absolute positions. Consume each change once so
+// switching to a keyboard or controller immediately gives it control.
+#[cfg(target_arch = "wasm32")]
+thread_local! {
+    static SLIDER: std::cell::Cell<Option<f32>> = const { std::cell::Cell::new(None) };
+    static POSITION: std::cell::Cell<f32> = const { std::cell::Cell::new(0.5) };
+}
+
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn prism_slider(value: f32) {
+    SLIDER.set(Some(value));
+}
+
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn prism_position() -> f32 {
+    POSITION.get()
+}
+
 const MUTE_FILE: &str = "prism-mute.txt";
 const TABLE: &str = "prism-scores.txt";
 const PANEL: f32 = 1055.;
@@ -112,16 +132,31 @@ impl Prism {
             crate::music::Theme::Prism
         }
     }
+    pub fn playing(&self) -> bool {
+        self.game.phase == Phase::Playing
+    }
+    pub fn over(&self) -> bool {
+        self.game.phase == Phase::Over
+    }
     pub fn paused(&self) -> bool {
         self.game.phase == Phase::Paused
     }
     pub fn focus_lost(&mut self) {
         self.game.pause();
     }
-    pub fn pointer(&mut self, p: Vec2) {
+    #[cfg(any(test, target_arch = "wasm32"))]
+    fn slide(&mut self, value: f32) {
+        if !self.board.visible() && matches!(self.game.phase, Phase::Ready | Phase::Playing) {
+            let width = self.game.width();
+            self.game.target =
+                Some(LEFT + width / 2. + value.clamp(0., 1.) * (RIGHT - LEFT - width));
+        }
+    }
+    pub fn pointer(&mut self, p: Vec2, touch: bool) {
         self.mouse = p;
         if !self.board.visible()
             && matches!(self.game.phase, Phase::Ready | Phase::Playing)
+            && !touch
             && p.x <= RIGHT + 20.
         {
             self.game.target = Some(p.x);
@@ -142,7 +177,9 @@ impl Prism {
             Some(Pause)
         } else if self.paused() {
             crate::pause::button(p, Pause, Quit)
-        } else if self.game.phase != Phase::Playing
+        } else if self.over() {
+            crate::pause::EndButtons::PRISM.button(p, Action, Quit)
+        } else if self.game.phase == Phase::Ready
             && hit(p, MID, (TOP + FLOOR) * 0.5, RIGHT - LEFT, FLOOR - TOP)
         {
             Some(Action)
@@ -174,7 +211,7 @@ impl Prism {
         }
         self.game.action();
     }
-    pub fn click(&mut self) -> bool {
+    pub fn click(&mut self, touch: bool) -> bool {
         if self.board.visible() {
             self.board.click(self.mouse);
             return false;
@@ -191,6 +228,7 @@ impl Prism {
                 return true;
             }
             Some(Button::Pause) => self.toggle_pause(),
+            Some(Button::Action) if touch && self.game.phase == Phase::Ready => {}
             Some(Button::Action) => self.action(),
             None => {}
         }
@@ -230,18 +268,24 @@ impl Prism {
         false
     }
     pub fn tick(&mut self, dt: f32, audio: Option<&Audio>) -> bool {
+        #[cfg(target_arch = "wasm32")]
+        if let Some(value) = SLIDER.take() {
+            self.slide(value);
+        }
         let animate = !self.paused() && !self.board.visible();
         if animate {
             self.lights.advance(dt);
         }
+        let playing = self.playing();
         let g = &mut self.game;
-        let playing = g.phase == Phase::Playing;
         let stage = g.stage;
         self.elapsed += dt;
         while self.elapsed >= STEP {
             self.elapsed -= STEP;
             g.step();
         }
+        #[cfg(target_arch = "wasm32")]
+        POSITION.set((g.x - LEFT - g.width() / 2.) / (RIGHT - LEFT - g.width()));
         if g.stage != stage {
             self.lights.shuffle();
         }
@@ -517,7 +561,7 @@ fn overlay(f: &Fonts, h: &Hud, board: &Board) -> tiny_skia::Pixmap {
             "Mouse or ← → to move    ·    Space to serve    ·    \
              B for lights    ·    Esc / P to pause    ·    L for scores",
             "Stick to move    ·    A to serve    ·    Start to pause    ·    Select for scores",
-            "Drag to move the paddle or use the joystick",
+            "Slide to move the paddle    ·    Tap Serve to launch",
         );
         c.text(font, controls, MID, 783., 14., DIM, 0.3);
     }
@@ -544,8 +588,11 @@ fn overlay(f: &Fonts, h: &Hud, board: &Board) -> tiny_skia::Pixmap {
                 }
                 c.text(
                     font,
-                    h.prompts
-                        .choose("Click or press Space to serve", "Serve   ·   A", "Serve"),
+                    h.prompts.choose(
+                        "Click or press Space to serve",
+                        "Serve   ·   A",
+                        "Tap Serve below",
+                    ),
                     MID,
                     557.,
                     18.,
@@ -559,24 +606,12 @@ fn overlay(f: &Fonts, h: &Hud, board: &Board) -> tiny_skia::Pixmap {
                 c.fill(&panel, INK, 251);
                 c.stroke(&panel, 2., ICE, 255);
                 c.text(font, "GAME OVER", MID, 370., 34., WHITE, 2.);
-                if h.prompts == crate::prompts::Prompts::Touch {
-                    let retry = rounded(MID - 110., 413., 220., 50., 16.);
-                    c.fill(&retry, INK, 255);
-                    c.stroke(&retry, 2., ICE, 255);
-                }
-                c.text(
-                    font,
-                    h.prompts.choose(
-                        "Click or press Space to play again",
-                        "Play again   ·   A",
-                        "Play again",
-                    ),
-                    MID,
-                    438.,
-                    19.,
-                    ICE,
-                    0.,
-                );
+                let hot = match h.hover {
+                    Some(Button::Action) => Some(false),
+                    Some(Button::Quit) => Some(true),
+                    _ => None,
+                };
+                crate::pause::EndButtons::PRISM.draw(&mut c, f, h.prompts, ICE, hot);
             }
             Phase::Playing | Phase::Paused => {}
         }
@@ -623,21 +658,53 @@ mod tests {
         assert_ne!(p.lights.selection(), second);
         let restart = p.lights.selection();
         p.game.phase = Phase::Over;
-        p.pointer(vec2(MID, 400.));
-        p.click();
+        p.pointer(vec2(MID - 102., 438.), false);
+        p.click(false);
         assert_ne!(p.lights.selection(), restart);
+    }
+
+    #[test]
+    fn court_touches_never_steer_or_serve_and_slider_reaches_both_edges() {
+        let mut p = Prism::new(Board::default());
+        p.pointer(vec2(730., 600.), true);
+        assert!(!p.click(true));
+        p.tick(0.3, None);
+        assert_eq!(p.game.phase, Phase::Ready);
+        assert_eq!(p.game.x, MID);
+        p.slide(0.);
+        p.tick(0.4, None);
+        let edge = LEFT + p.game.width() / 2.;
+        assert_eq!(p.game.x, edge);
+        p.key(Space, true);
+        p.key(Space, false);
+        p.pointer(vec2(850., 520.), true);
+        assert!(!p.click(true));
+        p.tick(0.1, None);
+        assert_eq!(p.game.phase, Phase::Playing);
+        assert_eq!(p.game.x, edge);
+        p.slide(1.);
+        p.tick(0.5, None);
+        assert_eq!(p.game.x, RIGHT - p.game.width() / 2.);
+        p.pointer(vec2(1004., 659.), true);
+        assert!(!p.click(true) && p.paused());
+        p.slide(0.);
+        assert_eq!(p.game.target, None);
+        p.game.phase = Phase::Over;
+        p.pointer(vec2(MID + 102., 438.), true);
+        assert!(p.click(true));
+        assert_eq!(p.game.phase, Phase::Ready);
     }
 
     #[test]
     fn pointer_keyboard_and_focus_switch_cleanly() {
         let mut p = Prism::new(Board::default());
-        p.pointer(vec2(730., 600.));
+        p.pointer(vec2(730., 600.), false);
         p.tick(0.25, None);
         assert_eq!(p.game.x, 730.);
         p.key(ArrowLeft, true);
         p.tick(0.1, None);
         assert!(p.game.x < 660.);
-        p.click();
+        p.click(false);
         p.tick(0.2, None);
         p.focus_lost();
         assert!(p.paused());

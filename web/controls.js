@@ -4,6 +4,7 @@ const layouts = {
   demo: [['Return to menu', 'Enter']],
   launcher: [['Play', 'Enter'], ['About', 'ContextMenu']],
   about: [['Next', 'ArrowRight'], ['Section', 'Tab'], ['Privacy', 'KeyP']],
+  over: [['Retry', 'Enter']],
   scores: [['OK', 'Enter']],
   cards: [['Select', 'Click'], ['Draw', 'Space'], ['Undo', 'KeyZ']],
   garage: [['Ready', 'Space']],
@@ -23,7 +24,7 @@ const layouts = {
   prism: [['Serve', 'Space']],
   flux: [['Draw', 'Space']],
   marble: [['Brake', 'Space']],
-  flight: [['Fire', 'Space']],
+  flight: [['Fire', 'Space'], ['Boost', 'ArrowUp']],
   coil: [['Boost', 'Space']],
   golf: [['Putt', 'Space'], ['View', 'KeyV']],
   'golf-menu': [['Select', 'Space']],
@@ -32,7 +33,7 @@ const layouts = {
 const preference = 'tinyarcade:joystick';
 const clamp = (x, min, max) => Math.max(min, Math.min(max, x));
 
-export function installControls(canvas, setInputDevices, rallyDevices) {
+export function installControls(canvas, setInputDevices, rallyDevices, prismSlider, prismPosition) {
   const controls = document.querySelector('#controls');
   const settings = document.querySelector('#settings');
   const dialog = document.querySelector('#controller-settings');
@@ -40,6 +41,7 @@ export function installControls(canvas, setInputDevices, rallyDevices) {
   const status = document.querySelector('#connection');
   const pad = document.querySelector('#pad');
   const stick = document.querySelector('#stick');
+  const paddle = document.querySelector('#paddle');
   const knob = stick.querySelector('span');
   const cursor = document.querySelector('#pad-cursor');
   const buttons = ['main', 'second', 'third', 'back'].map(name =>
@@ -62,6 +64,7 @@ export function installControls(canvas, setInputDevices, rallyDevices) {
   let connected = '';
   let unavailable = !navigator.getGamepads;
   let stickId, originX, originY, radius, stickX = 0, stickY = 0, cursorX = .5, cursorY = .5;
+  let paddleId, paddleValue;
   let previous = 0, waitForRelease = false;
   const sources = new Map();
   let held = new Set();
@@ -75,9 +78,11 @@ export function installControls(canvas, setInputDevices, rallyDevices) {
     controls.hidden = !mobile && !connected;
     pad.hidden = !mobile || !toggle.checked ||
       (['garage','driving','resume','race'].includes(mode) && canvas.dataset.rallyTouch === 'off') ||
-      ['demo', 'launcher', 'about', 'cards', 'reef', 'board-paused', 'paused', 'scores'].includes(mode);
+      ['demo', 'launcher', 'about', 'cards', 'reef', 'golf', 'golf-menu', 'tables',
+       'board-paused', 'paused', 'resume', 'scores', 'over'].includes(mode);
     controls.classList.toggle('compact', pad.hidden);
     document.body.classList.toggle('pad-on', !pad.hidden);
+    document.body.classList.toggle('paddle-on', !pad.hidden && mode === 'prism');
     document.querySelector('#bindings').hidden = !connected;
     settings.classList.toggle('connected', !!connected);
     status.textContent = connected ? 'Connected · ' + connected :
@@ -130,6 +135,7 @@ export function installControls(canvas, setInputDevices, rallyDevices) {
       if (lever.pointer !== undefined && lever.hasPointerCapture(lever.pointer)) lever.releasePointerCapture(lever.pointer);
       lever.pointer = undefined;
     }
+    paddleId = undefined;
     stickId = undefined;
     stickX = stickY = 0;
     knob.style.transform = '';
@@ -139,33 +145,38 @@ export function installControls(canvas, setInputDevices, rallyDevices) {
 
   function layout() {
     const name = canvas.dataset.controls || 'launcher';
+    const back = name === 'garage' || name === 'race';
+    buttons[3].hidden = !back && !canvas.hasAttribute('data-can-pause');
     if (name === mode) { display(); return; }
     if (mode) reset();
     mode = name;
     display();
     const actions = layouts[mode];
     codes = actions.map(action => action[1]);
-    if (!['demo', 'launcher', 'resume', 'board-paused'].includes(mode)) codes[3] = 'Escape';
-    const start = ['paused','board-paused'].includes(mode) ? 'KeyP' :
-      ['launcher','resume','race'].includes(mode) ? 'Enter' : 'Escape';
+    // Escape also exits from ready screens. Only Back should ever send it.
+    codes[3] = back ? 'Escape' : 'KeyP';
+    const start = ['launcher','resume','race'].includes(mode) ? 'Enter' :
+      ['cards','about','scores'].includes(mode) ? 'Escape' : 'KeyP';
     // Standard gamepad order: A/B/X/Y, shoulders, triggers, Select, Start.
-    const hasScores = ['shooter', 'climb', 'crossing', 'prism', 'pinball', 'tables', 'siege', 'siege-steer', 'volt', 'flight', 'flux', 'marble', 'coil', 'cards'].includes(mode);
+    const hasScores = ['over', 'shooter', 'climb', 'crossing', 'prism', 'pinball', 'tables', 'siege', 'siege-steer', 'volt', 'flight', 'flux', 'marble', 'coil', 'cards'].includes(mode);
     const select = hasScores ? 'KeyL' : undefined;
     mapping = [codes[0], 'Escape', codes[1], codes[2], codes[1], codes[0],
       codes[1], codes[0], select, start];
-    if (mode === 'siege' || mode === 'siege-steer') mapping[3] = 'KeyC';
+    if (mode === 'siege' || mode === 'siege-steer' || mode === 'over') mapping[3] = 'KeyC';
+    pad.dataset.layout = mode;
+    if (mode === 'prism') showPaddle(.5);
     stick.classList.toggle('twin', mode === 'siege');
-    stick.setAttribute('aria-label', mode === 'siege' ? 'Independent tank treads' : 'Joystick');
+    stick.setAttribute('aria-label', mode === 'siege' ? 'Independent tank treads' : mode === 'flight' ? 'Rotate' : 'Joystick');
     if (mode === 'pinball') mapping[5] = mapping[7] = codes[2];
-    pad.classList.toggle('flippers', mode === 'pinball');
     buttons.forEach((button, i) => {
       // Puddle Dash uses the on-canvas Start button and only needs movement during play.
-      button.hidden = !codes[i] || (mode === 'crossing' && i === 0);
-      button.textContent = i < 3 ? actions[i]?.[0] :
-        mode === 'paused' ? 'Arcade' : ['about','scores','race','garage'].includes(mode) ? 'Back' : 'Pause';
+      if (i < 3) button.hidden = !codes[i] || (mode === 'crossing' && i === 0);
+      button.textContent = i < 3 ? actions[i]?.[0] : back ? 'Back' : 'Pause';
     });
     buttons[0].classList.toggle('solo', actions.length === 1);
-    document.querySelector('#bindings').textContent = mode === 'siege' || mode === 'siege-steer' ?
+    document.querySelector('#bindings').textContent = mode === 'flight' ?
+      'Left stick / D-pad · Turn, thrust and brake    A · Fire    Start · Pause' :
+      mode === 'siege' || mode === 'siege-steer' ?
       (mode === 'siege' ? 'Both sticks · Independent treads' : 'Left stick or D-pad · Drive and turn') +
       '\nA / RT · Fire    Y · Change controls before starting\nStart · Pause' :
       mode === 'driving' ?
@@ -176,7 +187,34 @@ export function installControls(canvas, setInputDevices, rallyDevices) {
       ['A', 'X', 'Y'][i] + ' · ' + name).join('    ') + '\nB · Back    Start · Pause / resume';
   }
   layout();
-  new MutationObserver(layout).observe(canvas, {attributes:true, attributeFilter:['data-controls','data-rally-touch']});
+  new MutationObserver(layout).observe(canvas, {attributes:true, attributeFilter:['data-controls','data-rally-touch','data-can-pause']});
+
+  // The SVG and game share a 1200 by 800 coordinate system. Keep the
+  // fingertip on the projected pull even when the camera moves.
+  const hint = document.querySelector('#putt-hint');
+  function placeHint() {
+    if (!canvas.dataset.golfHint) return;
+    const [x, y, dx, dy] = canvas.dataset.golfHint.split(' ').map(Number);
+    hint.firstElementChild.setAttribute('transform', 'translate(' + x + ' ' + y + ')');
+    hint.style.setProperty('--pull-x', dx + 'px');
+    hint.style.setProperty('--pull-y', dy + 'px');
+    const distance = Math.hypot(dx, dy);
+    const start = Math.min(23 / distance, 1);
+    for (const path of hint.querySelectorAll('.pull-trail path')) {
+      path.setAttribute('d', 'M' + dx * start + ' ' + dy * start + 'L' + dx + ' ' + dy);
+    }
+    const above = y > 188 && dy > -30;
+    const labelX = above ? 0 : (dx < 0 ? 135 : -135);
+    hint.querySelector('.putt-label').setAttribute('transform',
+      'translate(' + (clamp(x + labelX, 88, 1112) - x) + ' ' + (above ? -70 : 0) + ')');
+    // Angle the wrist away from the lower HUD. On horizontal pulls, keep
+    // it upright so the knuckles don't cross back over the ball.
+    const tilt = x + dx > 1090 ? 50 : y + dy > 600 ? -44 : -16;
+    hint.querySelector('.glove').setAttribute('transform',
+      'rotate(' + tilt + ') translate(0 19) scale(.8)');
+  }
+  new MutationObserver(placeHint).observe(canvas, {attributes:true, attributeFilter:['data-golf-hint']});
+  placeHint();
 
   function openSettings() {
     reset();
@@ -214,26 +252,61 @@ export function installControls(canvas, setInputDevices, rallyDevices) {
     element.setPointerCapture(event.pointerId);
   }
 
-  buttons.forEach((button, i) => {
+  function bindButton(button, code) {
     button.addEventListener('pointerdown', e => {
       capture(button, e);
-      setInput(e.pointerId, [codes[i]]);
+      setInput(e.pointerId, [code()]);
     });
     button.addEventListener('lostpointercapture', e => setInput(e.pointerId, []));
     button.addEventListener('click', e => {
-      if (e.detail === 0 && !e.pointerType && codes[i]) {
+      if (e.detail === 0 && !e.pointerType && code()) {
         canvas.focus();
-        send(codes[i], true);
-        send(codes[i], false);
+        send(code(), true);
+        send(code(), false);
       }
     });
+  }
+  buttons.forEach((button, i) => bindButton(button, () => codes[i]));
+
+  for (const [symbol, direction] of [['↶', 'Left'], ['↷', 'Right']]) {
+    const turn = document.createElement('button');
+    turn.className = 'turn';
+    turn.setAttribute('aria-label', 'Rotate ' + direction.toLowerCase());
+    turn.textContent = symbol;
+    bindButton(turn, () => 'Arrow' + direction);
+    stick.append(turn);
+  }
+
+  function showPaddle(value) {
+    value = Math.round(clamp(value, 0, 1) * 1000) / 1000;
+    if (value === paddleValue) return;
+    paddleValue = value;
+    paddle.style.setProperty('--position', value * 100 + '%');
+    paddle.setAttribute('aria-valuenow', Math.round(value * 100));
+  }
+  function slidePaddle(e) {
+    if (e.pointerId !== paddleId) return;
+    const box = paddle.getBoundingClientRect();
+    const value = clamp((e.clientX - box.left) / box.width, 0, 1);
+    showPaddle(value);
+    prismSlider(value);
+  }
+  paddle.addEventListener('pointerdown', e => {
+    if (paddleId !== undefined) return;
+    capture(paddle, e);
+    paddleId = e.pointerId;
+    slidePaddle(e);
+  });
+  paddle.addEventListener('pointermove', slidePaddle);
+  paddle.addEventListener('lostpointercapture', e => {
+    if (paddleId === e.pointerId) paddleId = undefined;
   });
 
   const stickThreshold = .10;
   function directions(x, y, deadZone = stickThreshold) {
     if (mode === 'cards' || Math.hypot(x,y) < deadZone) return [];
     const keys = [];
-    const cardinal = ['launcher','about','scores','reef','flux','coil','crossing','paused','board-paused'].includes(mode);
+    const cardinal = ['launcher','about','scores','reef','flux','coil','crossing','paused','board-paused','over'].includes(mode);
     const threshold = cardinal ? 1 : .45;
     if (Math.abs(x) >= Math.abs(y) * threshold) keys.push(x < 0 ? 'ArrowLeft' : 'ArrowRight');
     if (Math.abs(y) > Math.abs(x) * threshold) keys.push(y < 0 ? 'ArrowUp' : 'ArrowDown');
@@ -286,7 +359,7 @@ export function installControls(canvas, setInputDevices, rallyDevices) {
     });
   }
   stick.addEventListener('pointerdown', e => {
-    if (mode === 'siege' || stickId !== undefined) return;
+    if (mode === 'siege' || mode === 'flight' || stickId !== undefined) return;
     capture(stick,e);
     const box = stick.getBoundingClientRect();
     radius = box.width * .25;
@@ -351,6 +424,7 @@ export function installControls(canvas, setInputDevices, rallyDevices) {
       return;
     }
     if (!active) return;
+    if (mode === 'prism' && !pad.hidden && paddleId === undefined) showPaddle(prismPosition());
     let x = 0, y = 0;
     if (device) {
       const pressed = n => !!device.buttons[n]?.pressed;

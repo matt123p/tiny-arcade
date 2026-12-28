@@ -120,7 +120,9 @@ pub fn button(p: Vec2, phase: Phase) -> Option<Button> {
         Some(Button::Pause)
     } else if phase == Phase::Paused {
         crate::pause::button(p, Button::Start, Button::Quit)
-    } else if phase != Phase::Playing && hit(p, 600., 462., 232., 50.) {
+    } else if phase == Phase::Over {
+        crate::pause::EndButtons::STAGE.button(p, Button::Start, Button::Quit)
+    } else if phase == Phase::Ready && hit(p, 600., 462., 232., 50.) {
         Some(Button::Start)
     } else {
         None
@@ -451,8 +453,8 @@ pub fn overlay(f: &Fonts, h: &Hud, board: &Board, style: Style) -> Pixmap {
         );
         c.fill(&panel, bg, 250);
         c.stroke(&panel, 2.5, GOLD, 255);
-        let (title, desc, action) = match h.phase {
-            Phase::Ready => (name, desc, "Start"),
+        let (title, desc) = match h.phase {
+            Phase::Ready => (name, desc),
             Phase::Over
                 if matches!(
                     style,
@@ -466,10 +468,9 @@ pub fn overlay(f: &Fonts, h: &Hud, board: &Board, style: Style) -> Pixmap {
                 (
                     "All courses clear!",
                     "Time remaining has been added to your score.",
-                    "Race again",
                 )
             }
-            Phase::Over => ("Game over", tip, "Try again"),
+            Phase::Over => ("Game over", tip),
             Phase::Playing | Phase::Paused => unreachable!(),
         };
         c.text(&f.serif, title, 600., 354., 41., PAPER, -1.);
@@ -479,16 +480,25 @@ pub fn overlay(f: &Fonts, h: &Hud, board: &Board, style: Style) -> Pixmap {
         } else {
             c.text(font, desc, 600., 406., 17., MUTED, 0.);
         }
-        c.fill(
-            &rounded(484., 437., 232., 50., 16.),
-            if h.hover == Some(Button::Start) {
-                PAPER
-            } else {
-                GOLD
-            },
-            255,
-        );
-        c.text(font, &h.prompts.action(action), 600., 462., 19., bg, 0.);
+        if h.phase == Phase::Over {
+            let hot = match h.hover {
+                Some(Button::Start) => Some(false),
+                Some(Button::Quit) => Some(true),
+                _ => None,
+            };
+            crate::pause::EndButtons::STAGE.draw(&mut c, f, h.prompts, GOLD, hot);
+        } else {
+            c.fill(
+                &rounded(484., 437., 232., 50., 16.),
+                if h.hover == Some(Button::Start) {
+                    PAPER
+                } else {
+                    GOLD
+                },
+                255,
+            );
+            c.text(font, &h.prompts.action("Start"), 600., 462., 19., bg, 0.);
+        }
         if let Some(choice) = choice {
             choice.draw(&mut c, f);
         }

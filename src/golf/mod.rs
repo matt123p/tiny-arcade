@@ -38,6 +38,7 @@ enum Phase {
 // Logical screen pixels. Even the overhead tee has room for a full pull.
 const DEAD_ZONE: f32 = 12.;
 const FULL_PULL: f32 = 160.;
+const HINT_INTERVAL: u32 = 30 * HZ;
 
 #[derive(Clone, Copy)]
 enum Drag {
@@ -66,6 +67,7 @@ pub struct Golf {
     lip: Vec2,
     hop: f32,
     ticks_left: u32,
+    idle_ticks: u32,
     failed: bool,
     start: Vec2,
     aim: f32,
@@ -116,6 +118,7 @@ impl Golf {
             lip: Vec2::ZERO,
             hop: 0.,
             ticks_left: SECONDS * HZ,
+            idle_ticks: 0,
             failed: false,
             start: Vec2::ZERO,
             aim: 0.,
@@ -172,6 +175,8 @@ impl Golf {
     fn begin(&mut self, n: usize) {
         self.enter(Phase::Play);
         self.n = n;
+        // Show the first gesture just after tee-off. Later holes wait for inactivity.
+        self.idle_ticks = if n == 0 { HINT_INTERVAL - HZ / 2 } else { 0 };
         if n == 0 {
             self.rest = 0.;
             self.ticks_left = SECONDS * HZ;
@@ -262,6 +267,21 @@ impl Golf {
             && self.velocity == Vec2::ZERO
             && self.spin == Vec3::ZERO
             && self.delay <= 0.
+    }
+    #[cfg(any(target_arch = "wasm32", test))]
+    pub fn putt_hint(&self) -> Option<(Vec2, Vec2)> {
+        if self.idle_ticks < HINT_INTERVAL || self.drag.is_some() || !self.ready() {
+            return None;
+        }
+        // Project the aim onto the same raised surface as the dotted guide.
+        // The finger travels backwards from the ball, opposite the shot.
+        let view = Camera::new(self);
+        let ball = view.screen(self.ball_center());
+        let ahead = self.ball + self.direction();
+        let target = view.screen(ahead.extend(self.hole.surface(ahead).0 + R + 0.035));
+        let back = (ball - target).normalize_or(Vec2::NEG_X);
+        let length = DEAD_ZONE + self.power * (FULL_PULL - DEAD_ZONE);
+        Some((ball, back * length))
     }
     pub(crate) fn demo(vr: bool) -> Self {
         let mut game = Self::new();
@@ -368,8 +388,17 @@ impl Golf {
         let seconds = self.seconds();
         self.ticks_left = self.ticks_left.saturating_sub(1);
         self.dirty |= seconds != self.seconds();
-        if self.ready() && self.exhausted() {
+        let ready = self.ready();
+        if ready && self.exhausted() {
             return;
+        }
+        if ready && self.drag.is_none() && !self.held.contains(&true) {
+            self.idle_ticks += 1;
+            if self.idle_ticks == HINT_INTERVAL + 3 * HZ {
+                self.idle_ticks = 3 * HZ;
+            }
+        } else {
+            self.idle_ticks = 0;
         }
         if self.spin != Vec3::ZERO {
             self.orientation =
@@ -390,7 +419,7 @@ impl Golf {
         if self.walk {
             self.eye = (self.eye + axis.clamp_length_max(1.) * STEP * 4.)
                 .clamp(vec2(-14., -4.), vec2(14., 48.))
-        } else if self.ready() && self.drag.is_none() {
+        } else if ready && self.drag.is_none() {
             self.aim += axis.x * STEP * 1.35;
             self.power = (self.power + axis.y * STEP * 0.5).clamp(0.05, 1.)
         }
@@ -694,12 +723,17 @@ impl Golf {
         if launcher::hit(p, 1118., 48., 118., 44.) {
             return Some(KeyM);
         }
-        if launcher::hit(p, 600., 671., 272., 58.)
-            && matches!(self.phase, Phase::Choose | Phase::Result)
-        {
-            return Some(Enter);
+        if self.phase == Phase::Result {
+            for (x, key, height) in [(408., KeyR, 54.), (600., KeyC, 48.), (792., KeyQ, 48.)] {
+                if launcher::hit(p, x, 671., 174., height) {
+                    return Some(key);
+                }
+            }
         }
         if self.phase == Phase::Choose {
+            if launcher::hit(p, 600., 671., 272., 58.) {
+                return Some(Enter);
+            }
             if launcher::hit(p, 159., 398., 72., 72.) {
                 return Some(ArrowLeft);
             }
@@ -719,6 +753,7 @@ impl Golf {
         self.target().is_some() || (self.ready() && (100.0..700.).contains(&self.mouse.y))
     }
     pub fn press(&mut self, touch: bool) -> bool {
+        self.idle_ticks = 0;
         if let Some(k) = self.target() {
             return self.key(k, true);
         }
@@ -754,7 +789,13 @@ impl Golf {
     }
     pub fn key(&mut self, key: KeyCode, down: bool) -> bool {
         use KeyCode::*;
-        if self.paused() && key == KeyQ && down {
+        if down {
+            self.idle_ticks = 0;
+        }
+        if down
+            && ((self.paused() && key == KeyQ)
+                || (self.phase == Phase::Result && matches!(key, KeyQ | Escape)))
+        {
             self.quit();
             return true;
         }
@@ -796,7 +837,8 @@ impl Golf {
                 }
                 (Phase::Choose, Space | Enter) => self.begin(0),
                 (Phase::Choose, Escape) => return true,
-                (Phase::Result, Space | Enter | Escape) => {
+                (Phase::Result, KeyR | Space | Enter) => self.begin(0),
+                (Phase::Result, KeyC) => {
                     self.course = (self.course + 1) % 10;
                     self.quit()
                 }

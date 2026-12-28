@@ -386,11 +386,10 @@ pub(super) fn overlay(f: &Fonts, h: &Hud, best: u32, board: &crate::leaderboard:
         let panel = rounded(306., 382., 588., 170., 24.);
         c.fill(&panel, 0x101335, 249);
         c.stroke(&panel, 1.7, 0x9f8bff, 210);
-        let (title, desc, action) = match h.phase {
+        let (title, desc) = match h.phase {
             Phase::Ready => (
                 "NOVA PATROL",
                 "Defend the pink line. Catch gold diamonds for triple fire.",
-                "Launch",
             ),
             Phase::Over => (
                 "GAME OVER",
@@ -399,7 +398,6 @@ pub(super) fn overlay(f: &Fonts, h: &Hud, best: u32, board: &crate::leaderboard:
                 } else {
                     "The fleet crossed the line."
                 },
-                "Play again",
             ),
             Phase::Playing | Phase::Paused => unreachable!(),
         };
@@ -412,16 +410,33 @@ pub(super) fn overlay(f: &Fonts, h: &Hud, best: u32, board: &crate::leaderboard:
         }
         c.t = t;
         c.text(&f.sans, desc, 600., 461., 17., 0xc8d4ff, 0.);
-        c.fill(
-            &rounded(474., 480., 252., 50., 15.),
-            if h.hover == Some(Button::Start) {
-                WHITE
-            } else {
-                ICE
-            },
-            255,
-        );
-        c.text(&f.sans, &h.prompts.action(action), 600., 505., 18., INK, 0.);
+        if h.phase == Phase::Over {
+            let hot = match h.hover {
+                Some(Button::Start) => Some(false),
+                Some(Button::Quit) => Some(true),
+                _ => None,
+            };
+            crate::pause::EndButtons::NOVA.draw(&mut c, f, h.prompts, ICE, hot);
+        } else {
+            c.fill(
+                &rounded(474., 480., 252., 50., 15.),
+                if h.hover == Some(Button::Start) {
+                    WHITE
+                } else {
+                    ICE
+                },
+                255,
+            );
+            c.text(
+                &f.sans,
+                &h.prompts.action("Launch"),
+                600.,
+                505.,
+                18.,
+                INK,
+                0.,
+            );
+        }
     } else if h.clear {
         c.text(
             &f.sans,

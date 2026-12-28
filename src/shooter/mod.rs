@@ -78,6 +78,12 @@ impl Patrol {
         self.elapsed = 0.;
         self.lights.shuffle();
     }
+    pub fn playing(&self) -> bool {
+        self.game.phase == Phase::Playing
+    }
+    pub fn over(&self) -> bool {
+        self.game.phase == Phase::Over
+    }
     pub fn paused(&self) -> bool {
         self.game.phase == Phase::Paused
     }
@@ -157,7 +163,9 @@ impl Patrol {
             Some(Button::Pause)
         } else if self.paused() {
             crate::pause::button(p, Button::Start, Button::Quit)
-        } else if self.game.phase != Phase::Playing && hit(p, 600., 505., 252., 50.) {
+        } else if self.over() {
+            crate::pause::EndButtons::NOVA.button(p, Button::Start, Button::Quit)
+        } else if self.game.phase == Phase::Ready && hit(p, 600., 505., 252., 50.) {
             Some(Button::Start)
         } else {
             None
@@ -250,7 +258,7 @@ impl Patrol {
         if animate {
             self.lights.advance(dt);
         }
-        let playing = self.game.phase == Phase::Playing;
+        let playing = self.playing();
         let wave = self.game.wave;
         if playing && self.game.score == 0 {
             self.new_record = false;
@@ -398,7 +406,7 @@ mod tests {
         assert_ne!(p.lights.selection(), second);
         let restart = p.lights.selection();
         p.game.phase = Phase::Over;
-        p.pointer(vec2(600., 505.));
+        p.pointer(vec2(498., 505.));
         p.mouse(true);
         assert_ne!(p.lights.selection(), restart);
     }

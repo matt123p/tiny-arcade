@@ -32,6 +32,12 @@ impl Crossing {
         self.game = Game::new();
         self.elapsed = 0.;
     }
+    pub fn playing(&self) -> bool {
+        self.game.phase == Phase::Playing
+    }
+    pub fn over(&self) -> bool {
+        self.game.phase == Phase::Over
+    }
     pub fn paused(&self) -> bool {
         self.game.phase == Phase::Paused
     }
@@ -178,8 +184,8 @@ impl Crossing {
         false
     }
     pub fn tick(&mut self, dt: f32, audio: Option<&Audio>) -> bool {
+        let playing = self.playing();
         let g = &mut self.game;
-        let playing = g.phase == Phase::Playing;
         self.elapsed += dt;
         while self.elapsed >= STEP {
             g.step();

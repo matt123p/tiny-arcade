@@ -30,6 +30,21 @@ mod tests {
     use super::*;
     use winit::keyboard::KeyCode::*;
     #[test]
+    fn game_over_replays_the_same_table_or_quits_to_the_arcade() {
+        let mut p = Pinball::new(false);
+        p.select(5);
+        p.key(Enter, true);
+        p.g.phase = Phase::Over;
+        p.mouse = vec2(478., 562.);
+        assert!(!p.click(false, true));
+        assert_eq!((p.g.id, p.g.phase, p.menu), (5, Phase::Ready, false));
+        p.g.phase = Phase::Over;
+        p.mouse = vec2(682., 562.);
+        assert!(p.click(false, true));
+        assert!(p.menu);
+    }
+
+    #[test]
     fn play_from_selector_to_scores() {
         let mut p = Pinball::new(false);
         p.key(ArrowDown, true);
@@ -291,6 +306,7 @@ struct Hud {
     muted: bool,
     prompts: Prompts,
     hot: bool,
+    end_hover: Option<bool>,
 }
 pub struct Pinball {
     g: Game,
@@ -379,6 +395,9 @@ impl Pinball {
         self.upload = true;
         self.hud = None;
     }
+    pub fn over(&self) -> bool {
+        self.g.phase == Phase::Over
+    }
     pub fn pause(&mut self) {
         if !self.menu && self.g.phase != Phase::Over {
             self.paused = true;
@@ -402,8 +421,9 @@ impl Pinball {
             self.hud = None;
         } else if self.paused {
             self.paused = false;
-        } else if self.g.phase == Phase::Over {
+        } else if self.over() {
             self.quit();
+            self.menu = false;
         }
     }
     fn scores(&mut self) {
@@ -455,12 +475,23 @@ impl Pinball {
                 self.select(i);
                 self.action();
             }
-        } else if hit(p, 184., 650., 220., 42.) && self.g.phase == Phase::Ready {
+        } else if hit(p, 184., 650., 220., 42.)
+            && matches!(self.g.phase, Phase::Ready | Phase::Over)
+        {
             self.quit();
         } else if hit(p, 1015., 624., 268., 48.) {
             self.scores();
         } else if hit(p, 1015., 684., 268., 48.) {
             crate::storage::toggle_mute(MUTE, &mut self.muted);
+        } else if self.over() {
+            match crate::pause::EndButtons::PINBALL.button(p, false, true) {
+                Some(true) => {
+                    self.quit();
+                    return true;
+                }
+                Some(false) => self.action(),
+                None => {}
+            }
         } else if hit(p, 1015., 744., 268., 48.) {
             self.pause();
         } else if matches!(self.g.phase, Phase::Ready | Phase::Live) {
@@ -496,7 +527,10 @@ impl Pinball {
         }
         match k {
             Escape if !self.menu && !self.paused && self.g.phase != Phase::Over => self.pause(),
-            Escape if self.g.phase == Phase::Over => self.quit(),
+            Escape if self.over() => {
+                self.quit();
+                return true;
+            }
             Escape | F1 => {
                 self.pause();
                 return true;
@@ -637,6 +671,11 @@ impl Pinball {
             muted: self.muted,
             prompts: gpu.prompts,
             hot: HOME.hit(self.mouse),
+            end_hover: if self.over() {
+                crate::pause::EndButtons::PINBALL.button(self.mouse, false, true)
+            } else {
+                None
+            },
         };
         if std::mem::take(&mut self.board.dirty) || self.hud.as_ref() != Some(&hud) {
             gpu.overlay(&art::overlay(&gpu.fonts, self, &hud));

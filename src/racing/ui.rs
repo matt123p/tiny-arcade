@@ -105,6 +105,7 @@ fn buttons(r: &Rally) -> Vec<Button> {
         }
         Stage::Finish if r.time < finish::PODIUM => add(Skip, 1120., 39., 116., "Skip"),
         Stage::Finish | Stage::Results => {
+            add(Home, 150., 727., 144., "Quit");
             add(Garage, 344., 727., 220., "Exit to garage");
             add(Start, 574., 727., 212., "Replay race");
             add(NextRace, 832., 727., 268., "Next race");
@@ -569,15 +570,27 @@ fn racing(c: &mut Canvas, r: &Rally, f: &Fonts) {
             c.text(&f.sans, power.name(), x + 110., 52., 14., power.color(), 0.);
         }
     }
-    c.text(
-        &f.sans,
-        &timer(seconds.max(0) as u32),
-        999.,
-        39.,
-        23.,
-        GOLD,
-        0.,
-    );
+    // Keep the start signal in the timing strip, clear of every player's car.
+    if r.driving() && seconds <= 0 {
+        let label = if seconds < 0 {
+            (-seconds).to_string()
+        } else {
+            "GO!".into()
+        };
+        let color = if seconds < 0 { GOLD } else { MINT };
+        c.fill(&rounded(949., 10., 100., 58., 13.), color, 255);
+        c.text(&f.sans, &label, 999., 39., 36., INK, 0.);
+    } else {
+        c.text(
+            &f.sans,
+            &timer(seconds.max(0) as u32),
+            999.,
+            39.,
+            23.,
+            GOLD,
+            0.,
+        );
+    }
     c.fill(&rounded(0., 754., 1200., 46., 0.), INK, 255);
     c.label(&f.sans, TRACKS[r.course].name, 16., 777., 15., GOLD);
     for (i, &left) in countdown.iter().enumerate().take(r.players) {
@@ -701,23 +714,6 @@ fn racing(c: &mut Canvas, r: &Rally, f: &Fonts) {
         c.text(&f.sans, "OVERVIEW", center.x, y, 13., MINT, 1.);
     }
     match r.stage {
-        Stage::Driving if seconds <= 0 => {
-            c.fill(&rounded(526., 338., 148., 124., 32.), INK, 242);
-            let label = if seconds < 0 {
-                (-seconds).to_string()
-            } else {
-                "GO!".into()
-            };
-            c.text(
-                &f.sans,
-                &label,
-                600.,
-                400.,
-                65.,
-                if seconds < 0 { GOLD } else { MINT },
-                0.,
-            );
-        }
         Stage::Finish => finish::banner(c, r, f),
         Stage::Pause => {
             c.fill(&rounded(0., 0., 1200., 800., 0.), 0x040b1e, 167);
@@ -817,6 +813,7 @@ pub(super) fn draw(r: &Rally, f: &Fonts) -> Pixmap {
         );
         if podium_visible(r) {
             let hint = match action {
+                Home => "Q".to_owned(),
                 Garage => "Esc".to_owned(),
                 Start => "R".to_owned(),
                 NextRace => format!("Return   ·   {}", TRACKS[r.next_course()].name),

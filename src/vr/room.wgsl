@@ -707,8 +707,9 @@ fn timing(p:vec2f)->vec3f {
     if inside(p,l.body) {return pointer(front(p).rgb,p);}
     if p.y<0. || p.y>169. || abs(p.x-600.)>600. {return vec3f(1.,.74,.28);}
     if l.palette[0].z>0. {
-        let q=(p-vec2f(600,124))*1.55+vec2f(600,400);
-        if inside(q,vec4f(526,338,148,124)) {
+        // Enlarge the start signal from the clock slot on the lower rail.
+        let q=(p-vec2f(600,124))*.75+vec2f(999,39);
+        if inside(q,vec4f(949,10,100,58)) {
             let start=front(q);
             return start.rgb+(1.-start.a)*ink;
         }

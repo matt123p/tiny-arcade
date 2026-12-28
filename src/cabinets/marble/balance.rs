@@ -86,19 +86,20 @@ fn finish_level(first: u32, run: u32, slower: bool) -> bool {
 }
 
 #[test]
-#[ignore = "plays 1,200 simulated levels"]
+#[ignore = "plays 12,000 simulated levels"]
 fn delayed_input_difficulty_curve() {
+    const RUNS: u32 = 1000;
     for slower in [false, true] {
         let rates: Vec<_> = (0..LEVELS.len() as u32)
             .map(|i| {
-                (1..=100)
+                (1..=RUNS)
                     .filter(|&run| finish_level(i * PER_LEVEL + 1, run, slower))
                     .count()
             })
             .collect();
-        println!("Level completions out of 100 (slower={slower}): {rates:?}");
-        assert!(rates[1] >= 85);
+        println!("Level completions out of {RUNS} (slower={slower}): {rates:?}");
+        assert!(rates[1] * 100 >= 85 * RUNS as usize);
         assert!(rates.windows(2).all(|pair| pair[0] >= pair[1]));
-        assert!(rates[5] >= 15);
+        assert!(rates[5] * 100 >= 15 * RUNS as usize);
     }
 }

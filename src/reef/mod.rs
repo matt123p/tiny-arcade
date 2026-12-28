@@ -309,6 +309,17 @@ impl Reef {
         (vec2(600., 447.) - dimensions * size * 0.5, size)
     }
 
+    fn buttons(&self) -> impl Iterator<Item = (Action, f32, f32)> {
+        let over = matches!(self.board.phase, Phase::Lost(_) | Phase::Won);
+        BUTTONS.into_iter().map(move |(action, x, w)| {
+            let action = if over && action == Action::Pause {
+                Action::Quit
+            } else {
+                action
+            };
+            (action, x, w)
+        })
+    }
     fn enabled(&self, action: Action) -> bool {
         match action {
             Action::Pause => matches!(self.board.phase, Phase::Playing | Phase::Paused),
@@ -321,7 +332,7 @@ impl Reef {
         if HOME.hit(self.mouse) {
             return Some(Action::Home);
         }
-        for (action, x, w) in BUTTONS {
+        for (action, x, w) in self.buttons() {
             if self.enabled(action) && hit(self.mouse, x, 48., w, 46.) {
                 return Some(action);
             }
@@ -583,6 +594,19 @@ mod tests {
             assert!(r.flips.iter().all(Option::is_none));
             assert!(r.bursts.is_empty());
         }
+    }
+
+    #[test]
+    fn finished_boards_offer_retry_and_quit() {
+        let mut r = Reef::preview(1);
+        r.board.phase = Phase::Lost(0);
+        r.pointer(vec2(1022., 48.));
+        assert!(!r.click(false));
+        assert_eq!(r.board.phase, Phase::Ready);
+        r.board.phase = Phase::Won;
+        r.pointer(vec2(890., 48.));
+        assert!(r.click(false));
+        assert_eq!(r.board.phase, Phase::Ready);
     }
 
     #[test]

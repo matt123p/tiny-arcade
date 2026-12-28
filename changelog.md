@@ -18,10 +18,16 @@ Leave the launcher idle for 30 seconds to see all 16 games in turn. The demos le
 
 Windows may show a publisher warning for the unsigned installer. Linux packages require glibc 2.39 or newer. The Mac ZIP is signed locally and may be blocked by macOS. On an Intel Mac, use the browser version.
 
+### Touch controls and game menus
+
+- **Pause** no longer exits a game. The touch button appears only when you can pause. Choose **Resume** to keep playing or **Quit Game** to return to the launcher.
+- At game over, choose **Retry** or **Quit**. In Pinball, **Retry** keeps you on the same table.
+- In Comet Quarry and Ember Ferry, use the arrows on the left to turn and **Boost** and **Fire** on the right.
+- In Prism Break, move the paddle with the slider below the court and tap **Serve** to launch. Touches inside the court leave the paddle and ball alone.
+
 ### Android
 
 - Play all 16 games offline on Android phones and tablets. Rotate between portrait and landscape, and use Android Back to pause or return to a menu.
-- Pinball now puts one flipper under each thumb on touchscreens.
 
 ### Seated VR
 
@@ -31,11 +37,13 @@ Windows may show a publisher warning for the unsigned installer. Linux packages 
 
 ### Pinball
 
+- Tap a table to play. On touchscreens, each flipper has a button on its own side. Hold **Launch** above the right flipper and release to shoot.
 - Choose from ten animated tables. Trigger three-ball multiball on Sunset Speedway or use the third flipper on Pearl Diver. Each table keeps its own local top ten.
 - In VR, lean over the inclined cabinet and look up at the illustrated backglass for your score. With headphones, you can hear the ball strike bumpers on either side of the table.
 
 ### Pocket Rally
 
+- The countdown and **GO!** now appear in the race clock so you can see your car on the starting grid.
 - Race six toy cars over three laps with up to four local players. Two drivers can share a keyboard. Add controllers for three or four players in split screen.
 - All ten circuits now look like places cleared for a toy race. Follow hand-drawn arrows and sticky notes past the [breakfast plates](docs/RallyBreakfast.png), across the snooker felt and around the bedroom rug.
 - Jump from ramps made of rulers, planks and folded packaging. A wooden boardwalk now carries the cars over the surf between the two jumps on Beach Break.
@@ -56,7 +64,8 @@ Windows may show a publisher warning for the unsigned installer. Linux packages 
 
 - Choose any of six starting levels and race through 36 courses. Later levels feature faster sentries, longer routes and icy bridges.
 - Explore six landscapes from Dawn Peaks to Lava Rift. In VR, the course floats in front of you with solid bridges, marbles and clocks.
-- A short tap rolls the marble farther. Brake before turns and collect clocks to carry up to ten spare seconds into the next level.
+- A short tap rolls the marble farther. Brake before reaching the pale blue tiles. The brakes have no effect on ice.
+- Collect clocks to carry up to ten spare seconds into the next level.
 - Play with a keyboard, gamepad or touch joystick. [Marble Drift](README.md#marble-drift) has a local top ten and a score table on the VR wall.
 
 ### Controller fixes
@@ -66,13 +75,15 @@ Windows may show a publisher warning for the unsigned installer. Linux packages 
 
 ### Vector Siege
 
+- With **Twin treads** on a touchscreen, control each tread on its own side of the screen. **Fire** sits above the right tread.
 - Drive a wireframe tank with twin treads or a single stick. In VR, lean into the circular sight to line up a shot.
 - Flank the patrol in a 144-meter arena with more cover and supplies. The radar marks nearby towers and keeps distant enemies in view.
 - Watch the patrol and guardian assemble line by line. A destroyed tank bursts into spinning pieces of its own wireframe. Lose a life and the gunsight breaks apart, then reforms for your next tank.
 
 ### Mini-Golf
 
-- On touchscreens, pull back anywhere on the green and lift your finger to putt. A longer pull gives the shot more power.
+- Pull and release replaces the on-screen joystick. Drag back anywhere on the green and lift your finger to putt. Pull farther for more power.
+- On the first tee, an animated hand pulls back from your ball, opposite the dotted aiming line. The hint follows the ball in both camera views and returns after 30 seconds of inactivity while the ball is ready.
 - Finish nine holes with 45 balls in 4 minutes 30 seconds. A putt in motion can still finish when the clock reaches zero.
 - Scenery now hides the ball in both desktop and VR views. The side camera flies around obstacles and heads for the exit halfway through a covered passage. Watch the ball drop into a recessed cup. In VR, a quick fade takes you to the ball once it stops.
 - The side camera ignores passing animals. Warp rings pull the ball below a sliding door, then the camera flies to the exit to catch the launch.

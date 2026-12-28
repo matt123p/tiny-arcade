@@ -10,6 +10,23 @@ fn play(course: usize, hole: usize) -> Golf {
 }
 
 #[test]
+fn round_result_allows_retry_courses_and_quit() {
+    let mut g = play(3, 1);
+    g.enter(Phase::Result);
+    g.pointer(vec2(408., 671.));
+    assert!(!g.press(true));
+    assert_eq!((g.course, g.n, g.phase), (3, 0, Phase::Play));
+    g.enter(Phase::Result);
+    g.pointer(vec2(600., 671.));
+    assert!(!g.press(true));
+    assert_eq!(g.phase, Phase::Choose);
+    g.enter(Phase::Result);
+    g.pointer(vec2(792., 671.));
+    assert!(g.press(true));
+    assert_eq!(g.phase, Phase::Choose);
+}
+
+#[test]
 fn last_putt_resolves_before_limits_and_pause_stops_clock() {
     let mut g = play(0, 8);
     g.save_records = false;
@@ -1787,6 +1804,68 @@ fn play_a_full_portal_shot() {
         frame(&mut g);
     }
     assert!(g.motion.height > 0.);
+}
+
+#[test]
+fn touch_hint_starts_on_the_real_ball_and_pulls_against_the_aim() {
+    let mut g = play(0, 0);
+    g.tick(0.6, None);
+    for top in [false, true] {
+        g.top = top;
+        for pos in [g.hole.tee, g.hole.cup - Vec2::Y] {
+            g.ball = pos;
+            g.follow = Follow::new(&g);
+            g.reset_aim();
+            let (start, pull) = g.putt_hint().unwrap();
+            assert_eq!(start, g.ball_screen());
+            assert!(pull.x < 0.);
+            assert!(pull.length() > DEAD_ZONE && pull.length() <= FULL_PULL);
+            if top {
+                assert!(pull.y.abs() < 0.01);
+            } else {
+                assert!(pull.y > 0.);
+            }
+            let mut demo = g.clone();
+            demo.pointer(start);
+            demo.press(true);
+            demo.pointer(start + pull);
+            assert!((demo.power - g.power).abs() < 0.001);
+            assert!(demo.direction().dot(g.direction()) > 0.95);
+        }
+    }
+}
+
+#[test]
+fn first_tee_and_idle_hints_never_move_the_ball_or_interrupt_a_pull() {
+    let mut g = play(0, 0);
+    let tee = (g.ball, g.aim, g.power);
+    g.tick(0.6, None);
+    assert!(g.putt_hint().is_some());
+    g.tick(3., None);
+    assert!(g.putt_hint().is_none());
+    assert_eq!((g.ball, g.aim, g.power), tee);
+    g.pointer(vec2(700., 410.));
+    g.press(true);
+    g.tick(31., None);
+    assert!(g.putt_hint().is_none());
+    g.release();
+    g.tick(29.9, None);
+    assert!(g.putt_hint().is_none());
+    g.tick(0.2, None);
+    assert!(g.putt_hint().is_some());
+    g.press(true);
+    assert!(g.putt_hint().is_none());
+    g.release();
+    assert_eq!(g.total(), 0);
+    g.begin(1);
+    g.tick(1., None);
+    assert!(g.putt_hint().is_none());
+    g.pause();
+    g.tick(31., None);
+    g.key(Enter, true);
+    assert!(g.putt_hint().is_none());
+    g.tick(30.1, None);
+    assert!(g.putt_hint().is_some());
 }
 
 #[test]

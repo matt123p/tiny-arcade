@@ -525,7 +525,7 @@ pub(super) fn overlay(f: &Fonts, p: &Pinball, h: &Hud) -> Pixmap {
             _ => format!("{}×   CHAIN", h.chain.max(1)),
         };
         c.text(font, &status, 184., 263., 17., t.gold, 1.);
-        if g.phase == Phase::Ready {
+        if matches!(g.phase, Phase::Ready | Phase::Over) {
             c.text(font, "Change table   T", 184., 658., 16., t.neon, 0.);
         }
         c.text(font, "PERSONAL BEST", 184., 694., 15., MUTED, 2.);
@@ -624,18 +624,26 @@ pub(super) fn overlay(f: &Fonts, p: &Pinball, h: &Hud) -> Pixmap {
             ),
             (744., "Pause   P"),
         ] {
+            if y == 744. && p.over() {
+                continue;
+            }
             let r = rounded(881., y - 24., 268., 48., 12.);
             c.fill(&r, DARK, 246);
             c.stroke(&r, 1.5, t.neon, 180);
             c.text(font, label, 1015., y, 18., PAPER, 0.);
         }
-        if g.phase != Phase::Live {
+        if p.over() {
+            let panel = rounded(370., 475., 420., 128., 16.);
+            c.fill(&panel, DARK, 250);
+            c.stroke(&panel, 2., t.gold, 255);
+            c.text(font, &status, 580., 507., 25., t.gold, 1.);
+            crate::pause::EndButtons::PINBALL.draw(&mut c, f, h.prompts, t.gold, h.end_hover);
+        } else if g.phase != Phase::Live {
             let r = rounded(425., 507., 310., 87., 16.);
             c.fill(&r, DARK, 246);
             c.stroke(&r, 2., t.gold, 255);
             c.text(font, &status, 580., 537., 25., t.gold, 1.);
             let msg = match g.phase {
-                Phase::Over => "Select to change tables",
                 Phase::Ready if h.charged => "Longer hold, stronger shot",
                 Phase::Ready if h.pulling => "Reach the green mark",
                 Phase::Ready => h.prompts.choose(

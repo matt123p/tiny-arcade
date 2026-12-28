@@ -205,7 +205,9 @@ impl Golf {
                         GOLD,
                         0.,
                     );
-                    button(&mut c, 600., 671., 272., 58., "Courses", Enter);
+                    button(&mut c, 408., 671., 174., 54., "Retry", KeyR);
+                    button(&mut c, 600., 671., 174., 48., "Courses", KeyC);
+                    button(&mut c, 792., 671., 174., 48., "Quit", KeyQ);
                 }
             }
         }

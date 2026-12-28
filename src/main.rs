@@ -107,7 +107,7 @@ struct Arcade {
     mouse: Vec2,
     touch_id: Option<u64>,
     #[cfg(target_arch = "wasm32")]
-    control_mode: &'static str,
+    web_controls: (&'static str, bool, Option<(Vec2, Vec2)>),
     #[cfg(not(target_arch = "wasm32"))]
     controller: controller::Controller,
     dirty: bool,
@@ -183,7 +183,7 @@ impl Arcade {
             mouse: Vec2::splat(-500.),
             touch_id: None,
             #[cfg(target_arch = "wasm32")]
-            control_mode: "",
+            web_controls: ("", false, None),
             #[cfg(not(target_arch = "wasm32"))]
             controller: controller::Controller::new(),
             dirty: true,
@@ -459,6 +459,10 @@ impl Arcade {
         );
         self.pointer(vec2(600., 400.) + (pos - 0.5) * render::extent(size.width, size.height));
     }
+    fn touch_input(&self) -> bool {
+        // Some WebViews also deliver finger taps as untyped mouse events.
+        self.touch_id.is_some() || self.gpu.prompts == prompts::Prompts::Touch
+    }
     fn pointer(&mut self, p: Vec2) {
         self.mouse = p;
         if self.about.open {
@@ -478,7 +482,7 @@ impl Arcade {
             Screen::Golf => self.golf.pointer(p),
             Screen::Reef => self.reef.pointer(p),
             Screen::Pinball => self.pinball.mouse = p,
-            Screen::Prism => self.prism.pointer(p),
+            Screen::Prism => self.prism.pointer(p, self.touch_input()),
             Screen::Cabinet(k) => self.cabinets[k as usize].pointer(p),
         }
     }
@@ -587,13 +591,15 @@ impl Arcade {
             Screen::Golf if !right => {
                 if !down {
                     self.golf.release();
-                } else if self.golf.press(self.touch_id.is_some()) {
+                } else if self.golf.press(self.touch_input()) {
                     self.switch(Screen::Launcher);
                 }
             }
             Screen::Reef if down && self.reef.click(right) => self.switch(Screen::Launcher),
             Screen::Pinball if self.pinball.click(right, down) => self.switch(Screen::Launcher),
-            Screen::Prism if !right && down && self.prism.click() => self.switch(Screen::Launcher),
+            Screen::Prism if !right && down && self.prism.click(self.touch_input()) => {
+                self.switch(Screen::Launcher)
+            }
             Screen::Crossing if !right && down && self.crossing.click() => {
                 self.switch(Screen::Launcher)
             }
@@ -641,15 +647,24 @@ impl Arcade {
                 return;
             }
         }
-        if down && matches!(self.layout(), "paused" | "board-paused") {
-            if pause::direction(code).is_some() {
+        let menu = self.layout();
+        if down && matches!(menu, "paused" | "board-paused" | "over") {
+            if menu == "over" && code == Escape {
+                self.quit_game();
+                return;
+            }
+            // Marble Drift still offers the starting-level selector at game over.
+            let level_key = menu == "over"
+                && self.screen == Screen::Cabinet(cabinets::Kind::Marble)
+                && matches!(code, ArrowLeft | ArrowRight | KeyA | KeyD);
+            if !level_key && pause::direction(code).is_some() {
                 self.pause_quit = !self.pause_quit;
                 self.window.request_redraw();
                 return;
             }
-            if matches!(code, Enter | Space | NumpadEnter | KeyP) {
+            if matches!(code, Enter | Space | NumpadEnter) || (code == KeyP && menu != "over") {
                 if code != KeyP && self.pause_quit {
-                    self.quit_paused_game();
+                    self.quit_game();
                     return;
                 }
                 code = Enter;
@@ -762,6 +777,7 @@ impl Arcade {
             Screen::Pinball if self.pinball.board.visible() => "scores",
             Screen::Prism if self.prism.board.visible() => "scores",
             Screen::Cabinet(k) if self.cabinets[k as usize].scores_visible() => "scores",
+            _ if self.end_buttons().is_some() => "over",
             Screen::Solitaire | Screen::Reef if self.paused() => "board-paused",
             Screen::Racing if self.paused() => "resume",
             _ if self.paused() => "paused",
@@ -805,13 +821,47 @@ impl Arcade {
                 canvas.set_attribute("data-rally-touch", value).unwrap();
             }
         }
-        if mode != self.control_mode {
-            self.control_mode = mode;
+        // Only offer Pause while the corresponding game accepts it. The
+        // golf, cards and reef interfaces have their own in-game controls.
+        let can_pause = mode != "scores"
+            && match self.screen {
+                Screen::Shooter => self.patrol.playing(),
+                Screen::Climb => self.climb.playing(),
+                Screen::Crossing => self.crossing.playing(),
+                Screen::Prism => self.prism.playing(),
+                Screen::Cabinet(k) => self.cabinets[k as usize].playing(),
+                Screen::Pinball => mode == "pinball",
+                Screen::Racing => mode == "driving",
+                _ => false,
+            };
+        let hint = if mode == "golf" && self.gpu.prompts == prompts::Prompts::Touch {
+            self.golf.putt_hint()
+        } else {
+            None
+        };
+        let controls = (mode, can_pause, hint);
+        if self.web_controls != controls {
             let doc = web_sys::window().unwrap().document().unwrap();
-            doc.get_element_by_id("arcade")
-                .unwrap()
-                .set_attribute("data-controls", mode)
-                .unwrap();
+            let canvas = doc.get_element_by_id("arcade").unwrap();
+            if mode != self.web_controls.0 {
+                canvas.set_attribute("data-controls", mode).unwrap();
+            }
+            if can_pause != self.web_controls.1 {
+                if can_pause {
+                    canvas.set_attribute("data-can-pause", "").unwrap();
+                } else {
+                    canvas.remove_attribute("data-can-pause").unwrap();
+                }
+            }
+            if hint != self.web_controls.2 {
+                if let Some((ball, pull)) = hint {
+                    let gesture = format!("{} {} {} {}", ball.x, ball.y, pull.x, pull.y);
+                    canvas.set_attribute("data-golf-hint", &gesture).unwrap();
+                } else {
+                    canvas.remove_attribute("data-golf-hint").unwrap();
+                }
+            }
+            self.web_controls = controls;
         }
     }
 
@@ -1253,7 +1303,7 @@ impl ApplicationHandler<Ready> for App {
             WindowEvent::Resized(size) if size.width > 0 && size.height > 0 => t.configure(),
             // Some touchscreens also send mouse events for the same finger.
             WindowEvent::CursorMoved { .. } | WindowEvent::MouseInput { .. }
-                if t.screen == Screen::Golf && t.touch_id.is_some() =>
+                if matches!(t.screen, Screen::Golf | Screen::Prism) && t.touch_id.is_some() =>
             {
                 return;
             }

@@ -180,7 +180,7 @@ impl Reef {
         c.fill(&rounded(0., 0., 1200., 148., 0.), SEA, 255);
         HOME.draw(&mut c, false);
         c.text(&f.serif, "Reef Sweep", 179., 48., 30., PAPER, -1.);
-        for (action, x, w) in BUTTONS {
+        for (action, x, w) in self.buttons() {
             let (title, selected) = match action {
                 Action::Level(i) => (LEVELS[i], i == self.level),
                 Action::Mode => (
@@ -196,6 +196,10 @@ impl Reef {
                     self.paused(),
                 ),
                 Action::Sound => (if self.muted { "FX off" } else { "FX on" }, false),
+                Action::Quit => ("Quit", false),
+                Action::Restart if matches!(self.board.phase, Phase::Lost(_) | Phase::Won) => {
+                    ("Retry", true)
+                }
                 Action::Restart => ("New board", false),
                 _ => unreachable!(),
             };
@@ -239,7 +243,7 @@ impl Reef {
                 gpu.prompts.choose(
                     "Reef cleared!   ·   R to play again",
                     "Reef cleared!   ·   A to replay",
-                    "Reef cleared!   ·   Tap New board",
+                    "Reef cleared!   ·   Tap Retry",
                 ),
                 MINT,
             ),
@@ -247,7 +251,7 @@ impl Reef {
                 gpu.prompts.choose(
                     "Mine hit!   ·   R to try again",
                     "Mine hit!   ·   A to retry",
-                    "Mine hit!   ·   Tap New board",
+                    "Mine hit!   ·   Tap Retry",
                 ),
                 CORAL,
             ),

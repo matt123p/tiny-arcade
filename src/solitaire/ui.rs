@@ -179,8 +179,9 @@ fn buttons(p: &Play) -> Vec<Control> {
             }
             Modal::Help => vec![Control(Confirm, 600., 594., 166., "Got it")],
             Modal::Won => vec![
-                Control(scores, 501., 487., 178., "High scores"),
-                Control(Confirm, 699., 487., 178., "Play again"),
+                Control(scores, 450., 487., 160., "High scores"),
+                Control(Confirm, 613., 487., 144., "Play again"),
+                Control(Quit, 756., 487., 120., "Quit"),
             ],
             Modal::Scores(_) => vec![
                 Control(Scores(false), 512., 191., 162., "Draw One"),

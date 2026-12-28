@@ -340,6 +340,7 @@ impl Rally {
             (Stage::Pause, Enter | Space | NumpadEnter) => self.pause_focus,
             (Stage::Pause | Stage::Results, KeyR) => Start,
             (Stage::Pause, KeyG) | (Stage::Results, Escape) => Garage,
+            (Stage::Results, KeyQ) => Home,
             (Stage::Results, Enter | Space) => NextRace,
             _ => return false,
         };
@@ -736,6 +737,30 @@ mod tests {
         r.pointer(Vec2::new(x, y));
         r.mouse(true);
         r.mouse(false)
+    }
+
+    #[test]
+    fn race_start_leaves_the_center_unobstructed_and_results_allow_quit() {
+        let mut r = Rally::new();
+        r.act(Action::Start);
+        let fonts = crate::canvas::Fonts::new();
+        for time in [-1., 0., 0.95] {
+            r.race.time = time;
+            let hud = ui::draw(&r, &fonts);
+            let scale = hud.width() / 1200;
+            let pixel = |x: u32, y: u32| hud.pixel(x * scale, y * scale).unwrap();
+            for y in 338..462 {
+                assert!((526..674).all(|x| pixel(x, y).alpha() == 0));
+            }
+            // The digits change, but the colored background should fill most of the clock.
+            let signal = (15..63)
+                .map(|y| (955..1043).filter(|&x| pixel(x, y).green() > 170).count())
+                .sum::<usize>();
+            assert!(signal > 2500, "only {signal} lit pixels at {time}s");
+        }
+        r.stage = Stage::Results;
+        assert!(click(&mut r, 150., 727.));
+        assert_eq!(r.stage, Stage::Garage);
     }
 
     #[test]

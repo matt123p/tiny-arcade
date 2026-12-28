@@ -347,6 +347,12 @@ impl Cabinet {
     pub(crate) fn quit(&mut self) {
         self.restart();
     }
+    pub fn playing(&self) -> bool {
+        self.phase == Phase::Playing
+    }
+    pub fn over(&self) -> bool {
+        self.phase == Phase::Over
+    }
     pub fn paused(&self) -> bool {
         self.phase == Phase::Paused
     }
@@ -355,7 +361,7 @@ impl Cabinet {
         if let World::Coil(g) = &mut self.world {
             g.clear_input();
         }
-        if self.phase == Phase::Playing {
+        if self.playing() {
             self.phase = Phase::Paused;
         }
     }
@@ -752,7 +758,7 @@ impl Cabinet {
                 gpu.prompts.choose(
                     "← → Turn    ↑ Thrust    ↓ Brake    Space Fire",
                     "Stick to turn, thrust and brake    ·    A to fire",
-                    "Joystick to turn, thrust and brake    ·    Hold Fire to shoot",
+                    "Turn with the arrows    ·    Hold Boost to thrust    ·    Hold Fire to shoot",
                 ),
                 "ROCKS",
                 q.rocks.len(),
@@ -761,11 +767,15 @@ impl Cabinet {
             World::Ferry(f) => (
                 0x351e3a,
                 "Collect every rescue pod, then land on the striped pad.",
-                "Brake to land slowly. Shoot the sentries or dodge their fire.",
+                gpu.prompts.choose(
+                    "Brake to land slowly. Shoot the sentries or dodge their fire.",
+                    "Brake to land slowly. Shoot the sentries or dodge their fire.",
+                    "Tap Boost to soften your landing. Fire at the sentries.",
+                ),
                 gpu.prompts.choose(
                     "← → Tilt    ↑ Lift    ↓ Brake    Space Fire",
                     "Stick to tilt, lift and brake    ·    A to fire",
-                    "Joystick to tilt, lift and brake    ·    Hold Fire to shoot",
+                    "Tilt with the arrows    ·    Tap Boost to lift    ·    Hold Fire to shoot",
                 ),
                 "PODS",
                 f.pods.len(),
@@ -833,7 +843,7 @@ impl Cabinet {
             World::Marble(r) => (
                 0x171938,
                 "Race six courses per level. Bank time at each finish.",
-                "Tap to steer. Brake early on ice. Gold clocks add 3 seconds.",
+                "Brakes don’t work on ice. Gold clocks add 3 seconds.",
                 prompts.choose(
                     "Arrows / WASD Roll    Space Brake",
                     "Stick to roll    ·    A to brake",
@@ -1178,6 +1188,25 @@ mod tests {
             }
         }
     }
+    #[test]
+    fn every_cabinet_has_separate_retry_and_quit_targets() {
+        for kind in Kind::ALL {
+            let mut c = Cabinet::new(kind, 1);
+            c.phase = Phase::Over;
+            c.events.points = 50;
+            c.pointer(vec2(600., 462.));
+            assert!(!c.click());
+            assert_eq!(c.phase, Phase::Over);
+            c.pointer(vec2(498., 462.));
+            assert!(c.interactive() && !c.click());
+            assert_eq!((c.phase, c.events.points), (Phase::Playing, 0));
+            c.phase = Phase::Over;
+            c.pointer(vec2(702., 462.));
+            assert!(c.interactive() && c.click());
+            assert_eq!(c.phase, Phase::Ready);
+        }
+    }
+
     #[test]
     fn quit_discards_the_run_and_keeps_the_music_selection() {
         for kind in Kind::ALL {
