@@ -6,7 +6,7 @@ Tiny Arcade is a free, open-source collection of 16 games. Race up to three frie
 
 **[New in v1.1.0](changelog.md#v110)** — Race toy cars in [Pocket Rally](#pocket-rally), play 90 holes of [Mini-Golf](#mini-golf) or try ten [Pinball](#pinball) tables. Steer a tank in [Vector Siege](#vector-siege), roll through 36 courses in [Marble Drift](#marble-drift) or claim territory in [Flux Fence](#flux-fence).
 
-**[Play now in your browser](https://matt123p.github.io/tiny-arcade/)** · [Android app](#android) · [Build the desktop app](#build-and-run) · [Set up VR](#seated-vr-on-windows-and-linux)
+**[Play now in your browser](https://matt123p.github.io/tiny-arcade/)** · [Touchscreen guide](#playing-on-a-touchscreen) · [Android app](#android) · [Build the desktop app](#build-and-run) · [Set up VR](#seated-vr-on-windows-and-linux)
 
 [![Tiny Arcade launcher with all 16 games and the Enter VR button](docs/Launcher.png)](docs/Launcher.png)
 
@@ -38,6 +38,25 @@ When you lose a life in an arcade game, the action pauses briefly to show what h
 In the desktop build, press **F3** anywhere to show or hide the FPS counter and its rolling 30-second chart. The overlay starts off and samples rendered frames every quarter second.
 
 The build label below the GitHub icon shows GitVersion’s full version for `main` builds. Store releases and GitHub Pages use the release version configured in `Cargo.toml`. Local development builds use `gitversion` when available, otherwise they show the local commit or package version. See the [changelog](changelog.md) for release notes.
+
+## Playing on a touchscreen
+
+You can play all 16 games in your browser on **any iOS or Android phone or tablet**, including iPhones and iPads. [Open Tiny Arcade](https://matt123p.github.io/tiny-arcade/) and tap a game to start. There’s nothing to install. Use an up-to-date browser with WebGL 2 enabled.
+
+Play in portrait or turn your device sideways for a wider view. The controls change with each game. In [Ember Ferry](#ember-ferry) and [Comet Quarry](#comet-quarry), steer with the joystick on the left and use **Boost** and **Fire** on the right. You can turn and shoot at the same time.
+
+[![Ember Ferry in landscape with the joystick on the left and Boost above Fire on the right](docs/EmberFerryTouch.png)](docs/EmberFerryTouch.png)
+
+- Drag cards directly on the board in **[Solitaire](#tiny-arcade-solitaire)**. In **[Reef Sweep](#reef-sweep)**, tap a tile to reveal it or switch to **Flag mode** to mark a mine.
+- **[Mini-Golf](#mini-golf)** lets you [pull back to aim](docs/GolfTouch.png) anywhere on the playfield. Pull farther for more power, then lift your finger to putt.
+- **[Prism Break](#prism-break)** uses a short slider on the left to move the paddle. Tap **Serve** to launch the ball.
+- **[Pinball](#pinball)** gives each thumb a flipper. Hold **Launch** above the right flipper and release when the power bar reaches the green mark.
+
+Tap **Pause** during play, then choose **Resume** or **Quit Game**. To switch games and keep your place, tap the **four gold squares** at the top left.
+
+Tap the **sliders** icon to open **Controller settings**. Turn off **On-screen joystick** to hide the touch controls. The browser remembers your choice, and the sliders stay at the lower left so you can turn the controls back on.
+
+The [Android app](#android) has the same touch controls and lets you play offline.
 
 ## Seated VR on Windows and Linux
 
@@ -106,9 +125,7 @@ Other devices exposing the OpenXR Simple Controller profile have basic right-han
 
 Use a keyboard on any device, including phones and iPads. In the browser, click or tap the game if it needs keyboard focus.
 
-The Android app and mobile browser show touch controls for each game. Touch laptops keep the full playfield. The main menu, Solitaire, Reef Sweep, Mini-Golf and the Pinball table picker use direct touch. Pause appears during play. Choose **Resume** to keep playing or **Quit Game** to return to the launcher. Hold a direction with one thumb and use the action buttons with the other. The labels change for each game. Tap the board directly to play cards, reveal tiles or use menus.
-
-Tap the **sliders** button to open **Controller settings**. Turn off **On-screen joystick** to use the full screen. The sliders stay at the lower left so you can switch it back on. The browser remembers your choice.
+Phones and tablets show [touch controls](#playing-on-a-touchscreen) automatically. Touchscreen laptops keep the full playfield.
 
 Connect a USB joystick or pair a Bluetooth controller, then press a button. Windows, macOS and Linux support controllers in the desktop app and in the [browser arcade](https://matt123p.github.io/tiny-arcade/). In a browser, including on mobile, the device must be available through the Gamepad API. A green dot on the sliders shows the browser has detected it. Controllers work with the on-screen joystick hidden.
 
