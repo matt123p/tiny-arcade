@@ -39,11 +39,11 @@ The Windows jobs use NSIS 3 and test installation and removal silently on each r
 
 ## Publish to stores
 
-Open **Actions → [Publish to Stores](../.github/workflows/publish-stores.yml) → Run workflow** on `main`. Choose one or more of **Snap Store**, **Microsoft Store** and **Mac App Store**. Leave the tag blank for the latest published GitHub Release or enter a tag such as `v1.0.0`. All checkboxes start unchecked.
+Open **Actions → [Publish to Stores](../.github/workflows/publish-stores.yml) → Run workflow** on `main` or `production`. Choose one or more of **Snap Store**, **Microsoft Store** and **Mac App Store**. Leave the tag blank for the latest published GitHub Release or enter a tag such as `v1.0.0`. All checkboxes start unchecked.
 
 Select **Build and verify only** to test the selected builds without submitting packages. Leave it unchecked to publish. Start a fresh run after a workflow fix because rerunning an old job uses the original workflow revision.
 
-The workflow verifies the release is public, is not a prerelease, matches the Cargo version and belongs to the history of `production`. It builds the game from that exact tagged commit. The Snap summary and description come from the `main` commit used to start the run. Only a manual dispatch can publish to stores. Pushing a branch or publishing a GitHub Release cannot trigger store submissions.
+The workflow verifies the release is public, is not a prerelease, matches the Cargo version and belongs to the history of `production`. It builds the game from that exact tagged commit. The Snap summary and description come from the selected branch’s commit at the start of the run. Only a manual dispatch can publish to stores. Pushing a branch or publishing a GitHub Release cannot trigger store submissions.
 
 Each store runs independently. Check each job before retrying and select only the stores still needed. A successful submission can still be waiting for certification or review. Set credentials under **Settings → Secrets and variables → Actions** for the stores you use.
 

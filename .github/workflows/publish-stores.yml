@@ -40,11 +40,14 @@ jobs:
       sha: ${{ steps.resolve.outputs.sha }}
       version: ${{ steps.resolve.outputs.version }}
     steps:
-      - name: Check selection
+      - name: Check workflow branch and store selection
         env:
           SELECTED: ${{ inputs.snap || inputs.microsoft || inputs.mac }}
         run: |
-          [[ "$GITHUB_REF" == refs/heads/main ]] || { echo "::error::Run this workflow from main."; exit 1; }
+          if [[ "$GITHUB_REF" != refs/heads/main && "$GITHUB_REF" != refs/heads/production ]]; then
+            echo "::error::Run this workflow from main or production. Got $GITHUB_REF. Enter release tags in the tag input."
+            exit 1
+          fi
           [[ "$SELECTED" == true ]] || { echo "::error::Choose at least one store."; exit 1; }
       - uses: actions/checkout@v6
         with:
