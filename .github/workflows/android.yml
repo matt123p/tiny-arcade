@@ -21,7 +21,7 @@ jobs:
           java-version: '21'
       - name: Prepare Android and Rust
         run: |
-          sdkmanager 'platforms;android-36' 'build-tools;35.0.0'
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;35.0.0'
           rustup target add wasm32-unknown-unknown
       - name: Build and check the app
         working-directory: android
