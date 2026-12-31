@@ -6,12 +6,13 @@ issues: https://github.com/matt123p/tiny-arcade/issues
 contact: https://github.com/matt123p/tiny-arcade/issues
 base: core24
 version: '@VERSION@'
-summary: 16 offline games including Pocket Rally, Pinball and Mini-Golf
+summary: 16 offline games including Solitaire, Pocket Rally and Pinball
 description: |
-  Race your friends around a desk in Pocket Rally, steer a marble across narrow bridges in Marble Drift or settle down with a hand of Solitaire. Tiny Arcade brings 16 games to your Linux desktop, all playable offline.
+  Settle down with a hand of Klondike Solitaire, race your friends around a desk in Pocket Rally or steer a marble across narrow bridges in Marble Drift. Tiny Arcade brings 16 games to your Linux desktop, all playable offline.
 
   **Games**
 
+  - Solitaire – Enjoy classic Klondike with configurable rules, beautiful scenery and animated card backs.
   - Pocket Rally – Race six toy cars on ten tabletop tracks with up to four local players.
   - Mini-Golf – Play 90 holes across ten courses.
   - Pinball – Flip through ten tables and chase multiball bonuses.
@@ -27,7 +28,6 @@ description: |
   - Puddle Dash – Dodge traffic, avoid trains and cross rivers on moving logs.
   - Acorn Ascent – Climb platforms, dodge rolling acorns and rescue your friend.
   - Reef Sweep – Explore an underwater world of hidden mines and logical puzzles.
-  - Solitaire – Enjoy classic Klondike with configurable rules, beautiful scenery and animated card backs.
 
   **Features**
 

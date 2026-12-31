@@ -188,7 +188,7 @@ const GAMES: &[Shot] = &[
 const MAC: &[Screen] = &[
     Launcher, Racing, Pinball, Golf, MARBLE, SIEGE, FLUX, VOLT, Crossing, Solitaire,
 ];
-const SNAP: &[Screen] = &[Launcher, Racing, MARBLE, Pinball, Golf];
+const SNAP: &[Screen] = &[Launcher, Solitaire, Racing, Pinball, Golf];
 
 fn featured(game: Screen) -> &'static Shot {
     if game == Launcher {

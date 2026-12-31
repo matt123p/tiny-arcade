@@ -26,7 +26,7 @@ if [[ "${1:-}" == --snap ]]; then
     media="$root/store/snap"
     mkdir -p "$media"
     install -m644 packaging/COPYRIGHT.txt store/snap/{icon,banner}.png \
-        store/snap/{01-Tiny-Arcade,02-Pocket-Rally,03-Marble-Drift,04-Pinball,05-Mini-Golf}.png "$media/"
+        store/snap/{01-Tiny-Arcade,02-Solitaire,03-Pocket-Rally,04-Pinball,05-Mini-Golf}.png "$media/"
     mkdir -p "$root/snap/gui"
     cp "$icon" "$root/snap/gui/tiny-arcade.png"
     sed -e 's|^Exec=.*|Exec=tiny-arcade|' -e 's|^Icon=.*|Icon=${SNAP}/meta/gui/tiny-arcade.png|' "$desktop" > "$root/snap/gui/tiny-arcade.desktop"
